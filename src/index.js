@@ -22,7 +22,7 @@ window.initializeClient = function(configJson) {
     
     // Now that we're initialized, connect to server
     connectSSE();
-    refreshToolList();
+    // Note: Tool discovery will happen when user requests it, not automatically
   } catch (e) {
     fmCallScript("HandleMCP_Error", "Invalid config: " + e.message);
   }
@@ -51,10 +51,13 @@ function getManagementModeUI() {
       <div class="tools-section">
         <div class="section-header">
           <h3>Available Tools (${availableTools.length})</h3>
-          <input type="text" id="tool-search" placeholder="Search tools..." class="search-input">
+          <div class="header-controls">
+            <button id="refresh-tools-btn" class="secondary">Refresh Tools</button>
+            <input type="text" id="tool-search" placeholder="Search tools..." class="search-input">
+          </div>
         </div>
         <div id="tools-list" class="tools-list">
-          <div class="loading">Loading tools...</div>
+          <div class="no-tools">Click "Refresh Tools" to discover available tools</div>
         </div>
       </div>
       
@@ -133,6 +136,7 @@ function setupManagementModeHandlers() {
   const clearLogBtn = document.getElementById('clear-log-btn');
   const clearInputBtn = document.getElementById('clear-input-btn');
   const clearHistoryBtn = document.getElementById('clear-history-btn');
+  const refreshToolsBtn = document.getElementById('refresh-tools-btn');
   const toolSearch = document.getElementById('tool-search');
   const toolSelector = document.getElementById('tool-selector');
   const historySearch = document.getElementById('history-search');
@@ -182,6 +186,10 @@ function setupManagementModeHandlers() {
   
   if (clearHistoryBtn) {
     clearHistoryBtn.addEventListener('click', clearHistory);
+  }
+  
+  if (refreshToolsBtn) {
+    refreshToolsBtn.addEventListener('click', refreshToolList);
   }
 }
 

@@ -93,6 +93,19 @@ body {
   margin-bottom: 12px;
 }
 
+.header-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.header-controls button {
+  width: auto;
+  margin-bottom: 0;
+  padding: 4px 8px;
+  font-size: 11px;
+}
+
 .search-input {
   width: 150px;
   padding: 4px 8px;
@@ -208,7 +221,7 @@ h3 {
   color: #721c24;
 }
 
-.loading {
+.loading, .no-tools {
   text-align: center;
   color: #666;
   font-style: italic;
