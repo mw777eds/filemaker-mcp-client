@@ -207,7 +207,7 @@ function connectSSE(retryMs = 5000) {
   
   updateConnectionStatus("Connecting...");
   
-  sse = new EventSource(`${MCP_SERVER}/sse`);
+  sse = new EventSource(MCP_SERVER);
   
   sse.onopen = () => {
     logToFileMaker("SSE connected");
