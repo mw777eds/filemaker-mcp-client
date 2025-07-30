@@ -2,19 +2,23 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-      <style>
-     @import "./src/style.css";
- </style>
-    <title>JSDev</title>
+    <style>
+      @import "./src/style.css";
+    </style>
+    <title>MCP Client</title>
   </head>
   <body>
-    <h1>Alright. You're set.</h1>
-      <h2 class="tintedBlackLeft">Now build something amazing!</h2>
-      <p>JS in FM is amazing</p>
-    <button type="button">Click Me!</button>
+    <div id="mcp-container">
+      <div class="status-bar">
+        <span id="connection-status">Initializing...</span>
+        <span id="mode-indicator"></span>
+      </div>
+      <div id="content-area">
+        <!-- Dynamic content will be inserted here based on mode -->
+      </div>
+    </div>
     <script type="module">
       import "./src/index.js";
     </script>
-
   </body>
 </html>
