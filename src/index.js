@@ -207,7 +207,7 @@ function connectSSE(retryMs = 5000) {
   
   updateConnectionStatus("Connecting...");
   
-  sse = new EventSource(`${MCP_SERVER}/mcp/sse`);
+  sse = new EventSource(`${MCP_SERVER}/sse`);
   
   sse.onopen = () => {
     logToFileMaker("SSE connected");
@@ -250,7 +250,7 @@ function refreshToolList() {
     return;
   }
   
-  fetch(`${MCP_SERVER}/mcp/tools`, {
+  fetch(`${MCP_SERVER}/tools`, {
     headers: { Authorization: AUTH_TOKEN }
   })
     .then(res => {
@@ -283,7 +283,7 @@ window.callToolFromFileMaker = function(jsonString) {
   
   logActivity("Calling tool", payload);
   
-  fetch(`${MCP_SERVER}/mcp/invoke`, {
+  fetch(`${MCP_SERVER}/invoke`, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
