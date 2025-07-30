@@ -1,17 +1,39 @@
 📄 SPECIFICATION — FileMaker MCP Web Viewer Client
 
-(with SSE, Dynamic Tool Discovery, and Generic Tool Invocation)
+(with SSE, Dynamic Tool Discovery, Generic Tool Invocation, and Dual-Mode Operation)
 
 ⸻
 
 Purpose
 
 Create a robust Web Viewer-based MCP client for FileMaker that:
+	•	Operates in two distinct modes: Server Management Mode and Tool Usage Mode
 	•	Listens for tool calls from the MCP server via SSE
 	•	Allows FileMaker to call any tool on the MCP server (including server admin and data tools)
 	•	Discovers all tools dynamically
 	•	Loads configuration dynamically from FileMaker on startup
 	•	Supports robust error handling and reconnect logic
+
+⸻
+
+Operating Modes
+
+**Server Management Mode**
+	•	Activated when server has management tools like `retrieve_profile`, `update_profile`, etc.
+	•	Full UI for interacting with and testing MCP server tools
+	•	Tool discovery and testing interface
+	•	Real-time tool call monitoring and debugging
+	•	Manual tool invocation capabilities
+	•	Status displays and error reporting
+
+**Tool Usage Mode**
+	•	Activated when server has application-specific tools (non-management)
+	•	Minimal UI focused on debugging and status
+	•	Primarily handles SSE tool calls from server
+	•	Limited interactive capabilities
+	•	Streamlined for production use
+
+Mode detection is currently manual but can be automated by checking for presence of management tools like `retrieve_profile`.
 
 ⸻
 
@@ -34,11 +56,13 @@ On Web Viewer load:
 
 {
   "MCP_SERVER": "https://mcp.example.com",
-  "AUTH_TOKEN": "Bearer xxxxx"
+  "AUTH_TOKEN": "Bearer xxxxx",
+  "MODE": "management"
 }
 
 
-	•	The config shape is always { "MCP_SERVER": string, "AUTH_TOKEN": string }
+	•	The config shape is { "MCP_SERVER": string, "AUTH_TOKEN": string, "MODE": "management" | "usage" }
+	•	MODE determines UI complexity and available features
 
 ⸻
 
@@ -56,10 +80,27 @@ function initializeClient(configJson) {
     const config = JSON.parse(configJson);
     MCP_SERVER = config.MCP_SERVER;
     AUTH_TOKEN = config.AUTH_TOKEN || "";
+    CLIENT_MODE = config.MODE || "usage";
+    
+    // Initialize UI based on mode
+    initializeUI(CLIENT_MODE);
+    
     connectSSE();
     refreshToolList();
   } catch (e) {
     fmCallScript("HandleMCP_Error", "Invalid config: " + e.message);
+  }
+}
+
+// Initialize UI based on operating mode
+function initializeUI(mode) {
+  const container = document.getElementById('mcp-container');
+  if (mode === 'management') {
+    // Full UI with tool testing, status displays, manual invocation
+    container.innerHTML = getManagementModeUI();
+  } else {
+    // Minimal UI for debugging and status only
+    container.innerHTML = getUsageModeUI();
   }
 }
 
