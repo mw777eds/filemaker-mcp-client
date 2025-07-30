@@ -193,7 +193,7 @@ function setupManagementModeHandlers() {
   }
 }
 
-// SSE connect/retry logic with exponential backoff
+// SSE connect/retry logic with exponential backoff using fetch streaming
 function connectSSE(retryMs = 5000) {
   if (!isInitialized) {
     console.log("Client not initialized yet, skipping SSE connection");
@@ -206,60 +206,114 @@ function connectSSE(retryMs = 5000) {
   }
   
   updateConnectionStatus("Connecting...");
-  
-  // For SSE connections, we need to handle auth differently since EventSource doesn't support custom headers
-  // Check if we can append auth as query parameter or if server expects unauthenticated SSE
   console.log("Attempting SSE connection to:", MCP_SERVER);
   
-  // Try to create SSE connection - the server may handle auth differently for SSE
-  sse = new EventSource(MCP_SERVER);
-  
-  sse.onopen = () => {
+  // Use fetch with streaming to support Bearer auth headers
+  fetch(MCP_SERVER, {
+    method: 'GET',
+    headers: {
+      'Accept': 'text/event-stream',
+      'Cache-Control': 'no-cache',
+      'Authorization': AUTH_TOKEN
+    }
+  })
+  .then(response => {
+    if (!response.ok) {
+      throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+    }
+    
     console.log("SSE connection opened successfully");
     logToFileMaker("SSE connected");
     updateConnectionStatus("Connected");
-  };
-  
-  sse.onmessage = (event) => {
-    try {
-      const data = JSON.parse(event.data);
-      logActivity("Received tool call", data);
-      
-      // Add to history as inbound call - handle different message formats
-      const toolName = data.method === "tools/call" ? data.params?.name : data.tool_name;
-      const toolInput = data.params?.arguments || data.input;
-      
-      addToHistory('inbound', toolName, toolInput, null);
-      
-      fmCallScript("HandleMCP_ToolCall", JSON.stringify(data));
-    } catch (e) {
-      fmCallScript("HandleMCP_Error", "Invalid SSE message: " + e.message);
+    
+    const reader = response.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = '';
+    
+    function readStream() {
+      reader.read().then(({ done, value }) => {
+        if (done) {
+          console.log("SSE stream ended");
+          logToFileMaker("SSE stream ended");
+          updateConnectionStatus("Disconnected");
+          
+          // Retry connection
+          if (retryMs < 30000) {
+            setTimeout(() => connectSSE(Math.min(retryMs * 2, 30000)), retryMs);
+          } else {
+            logToFileMaker("SSE connection abandoned after multiple failures");
+            updateConnectionStatus("Connection abandoned");
+          }
+          return;
+        }
+        
+        // Decode the chunk and add to buffer
+        buffer += decoder.decode(value, { stream: true });
+        
+        // Process complete SSE messages
+        const lines = buffer.split('\n');
+        buffer = lines.pop() || ''; // Keep incomplete line in buffer
+        
+        for (const line of lines) {
+          if (line.startsWith('data: ')) {
+            const data = line.slice(6); // Remove 'data: ' prefix
+            if (data.trim()) {
+              try {
+                const parsedData = JSON.parse(data);
+                logActivity("Received tool call", parsedData);
+                
+                // Add to history as inbound call - handle different message formats
+                const toolName = parsedData.method === "tools/call" ? parsedData.params?.name : parsedData.tool_name;
+                const toolInput = parsedData.params?.arguments || parsedData.input;
+                
+                addToHistory('inbound', toolName, toolInput, null);
+                
+                fmCallScript("HandleMCP_ToolCall", JSON.stringify(parsedData));
+              } catch (e) {
+                console.error("Failed to parse SSE data:", data, e);
+                fmCallScript("HandleMCP_Error", "Invalid SSE message: " + e.message);
+              }
+            }
+          }
+        }
+        
+        // Continue reading
+        readStream();
+      }).catch(error => {
+        console.error("SSE read error:", error);
+        logToFileMaker("SSE read error: " + error.message);
+        updateConnectionStatus("Connection failed");
+        
+        // Retry connection
+        if (retryMs < 30000) {
+          setTimeout(() => connectSSE(Math.min(retryMs * 2, 30000)), retryMs);
+        } else {
+          logToFileMaker("SSE connection abandoned - check server URL and auth token");
+          updateConnectionStatus("Connection abandoned");
+        }
+      });
     }
-  };
-  
-  sse.onerror = (err) => {
-    console.log("SSE connection error. ReadyState:", sse.readyState);
-    console.log("Error event:", err);
     
-    // ReadyState 2 means CLOSED - connection failed
-    if (sse.readyState === EventSource.CLOSED) {
-      logToFileMaker("SSE connection closed by server - possibly auth issue");
-      updateConnectionStatus("Auth/Connection failed");
-    } else {
-      logToFileMaker("SSE connection failed");
-      updateConnectionStatus("Connection failed");
-    }
+    // Start reading the stream
+    readStream();
     
-    sse.close();
+    // Store the reader for potential cleanup
+    sse = { reader, close: () => reader.cancel() };
     
-    // Only retry if we haven't hit too many failures
+  })
+  .catch(error => {
+    console.error("SSE connection error:", error);
+    logToFileMaker("SSE connection failed: " + error.message);
+    updateConnectionStatus("Auth/Connection failed");
+    
+    // Retry connection
     if (retryMs < 30000) {
       setTimeout(() => connectSSE(Math.min(retryMs * 2, 30000)), retryMs);
     } else {
       logToFileMaker("SSE connection abandoned - check server URL and auth token");
       updateConnectionStatus("Connection abandoned");
     }
-  };
+  });
 }
 
 // Dynamic tool discovery
