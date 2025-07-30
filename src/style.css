@@ -5,7 +5,7 @@ body {
   font-size: 14px;
   line-height: 1.4;
   color: #333;
-  background-color: #f5f5f5;
+  background-color: #ffffff;
   margin: 0;
   padding: 0;
   overflow: hidden;
@@ -19,33 +19,37 @@ body {
 
 /* Status Bar */
 .status-bar {
-  background-color: #006690;
-  color: #fff;
+  background-color: #f8f9fa;
+  color: #333;
   padding: 8px 12px;
   display: flex;
   justify-content: space-between;
   align-items: center;
   font-size: 12px;
   font-weight: 500;
+  border-bottom: 1px solid #e9ecef;
 }
 
 #connection-status {
   padding: 2px 8px;
   border-radius: 3px;
-  background-color: rgba(255, 255, 255, 0.2);
+  background-color: #e9ecef;
+  color: #666;
 }
 
 #connection-status.connected {
-  background-color: #28a745;
+  background-color: #d4edda;
+  color: #155724;
 }
 
 #connection-status.connecting {
-  background-color: #ffc107;
-  color: #000;
+  background-color: #fff3cd;
+  color: #856404;
 }
 
 #connection-status.reconnecting {
-  background-color: #dc3545;
+  background-color: #f8d7da;
+  color: #721c24;
 }
 
 /* Content Area */
@@ -103,17 +107,18 @@ body {
 .status-section,
 .debug-section {
   background: #fff;
-  border: 1px solid #ddd;
-  border-radius: 4px;
-  padding: 12px;
+  border: 1px solid #e9ecef;
+  border-radius: 6px;
+  padding: 16px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
 }
 
 h3 {
   margin: 0 0 12px 0;
   font-size: 14px;
   font-weight: 600;
-  color: #006690;
-  border-bottom: 1px solid #eee;
+  color: #495057;
+  border-bottom: 1px solid #e9ecef;
   padding-bottom: 6px;
 }
 
@@ -124,22 +129,23 @@ h3 {
 }
 
 .tool-item {
-  padding: 8px;
-  border: 1px solid #eee;
-  border-radius: 3px;
-  margin-bottom: 6px;
+  padding: 12px;
+  border: 1px solid #e9ecef;
+  border-radius: 4px;
+  margin-bottom: 8px;
+  background-color: #fafafa;
 }
 
 .tool-item strong {
   display: block;
-  color: #006690;
+  color: #495057;
   font-size: 13px;
 }
 
 .tool-item p {
   margin: 4px 0 0 0;
   font-size: 12px;
-  color: #666;
+  color: #6c757d;
 }
 
 .loading {
@@ -153,14 +159,14 @@ h3 {
 select, textarea, button {
   width: 100%;
   margin-bottom: 8px;
-  padding: 6px 8px;
-  border: 1px solid #ddd;
-  border-radius: 3px;
+  padding: 8px 12px;
+  border: 1px solid #ced4da;
+  border-radius: 4px;
   font-size: 13px;
 }
 
 select {
-  height: 32px;
+  height: 36px;
 }
 
 textarea {
@@ -170,21 +176,22 @@ textarea {
 }
 
 button {
-  background-color: #0091CE;
+  background-color: #495057;
   color: #fff;
-  border: 1px solid #0091CE;
+  border: 1px solid #495057;
   cursor: pointer;
   font-weight: 500;
 }
 
 button:hover {
-  background-color: #007bb5;
-  border-color: #007bb5;
+  background-color: #343a40;
+  border-color: #343a40;
 }
 
 button:disabled {
-  background-color: #ccc;
-  border-color: #ccc;
+  background-color: #e9ecef;
+  border-color: #e9ecef;
+  color: #6c757d;
   cursor: not-allowed;
 }
 
@@ -199,7 +206,7 @@ button:disabled {
 
 .status-details span {
   font-weight: 600;
-  color: #006690;
+  color: #495057;
 }
 
 /* Log Container */
@@ -226,22 +233,22 @@ button:disabled {
 }
 
 .timestamp {
-  color: #666;
+  color: #6c757d;
   font-size: 10px;
 }
 
 .action {
   font-weight: 600;
-  color: #006690;
+  color: #495057;
   margin-left: 8px;
 }
 
 .data {
   margin: 4px 0 0 0;
-  padding: 4px;
-  background-color: #fff;
-  border: 1px solid #eee;
-  border-radius: 2px;
+  padding: 6px;
+  background-color: #f8f9fa;
+  border: 1px solid #e9ecef;
+  border-radius: 3px;
   font-size: 10px;
   white-space: pre-wrap;
   word-break: break-all;
