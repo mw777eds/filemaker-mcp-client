@@ -229,10 +229,17 @@ function connectSSE(retryMs = 5000) {
   };
   
   sse.onerror = (err) => {
-    logToFileMaker("SSE error, reconnecting...");
-    updateConnectionStatus("Reconnecting...");
+    logToFileMaker("SSE connection failed");
+    updateConnectionStatus("Connection failed");
     sse.close();
-    setTimeout(() => connectSSE(Math.min(retryMs * 2, 30000)), retryMs);
+    
+    // Only retry if we haven't hit too many failures
+    if (retryMs < 30000) {
+      setTimeout(() => connectSSE(Math.min(retryMs * 2, 30000)), retryMs);
+    } else {
+      logToFileMaker("SSE connection abandoned after multiple failures");
+      updateConnectionStatus("Connection abandoned");
+    }
   };
 }
 
