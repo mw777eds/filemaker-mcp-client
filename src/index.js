@@ -445,9 +445,17 @@ function logToFileMaker(msg) {
   fmCallScript("HandleMCP_Log", msg);
 }
 
-// Cold start: request config from FileMaker
-window.addEventListener('load', () => {
+// Cold start: request config from FileMaker immediately when page loads
+document.addEventListener('DOMContentLoaded', () => {
   fmCallScript("RequestMCPClientConfig", "");
+});
+
+// Backup: also try on window load in case DOMContentLoaded already fired
+window.addEventListener('load', () => {
+  // Only call if we haven't initialized yet
+  if (!MCP_SERVER) {
+    fmCallScript("RequestMCPClientConfig", "");
+  }
 });
 
 // Enhanced MCP Inspector Features
@@ -680,8 +688,11 @@ function clearHistory() {
   updateHistoryDisplay();
 }
 
-// Legacy support
+// Legacy support - but now just logs since we auto-request config
 window.loadWidget = function() {
-  console.log("FileMaker called loadWidget - requesting config");
-  fmCallScript("RequestMCPClientConfig", "");
+  console.log("FileMaker called loadWidget - config should already be requested");
+  // Only request config if we haven't initialized yet
+  if (!MCP_SERVER) {
+    fmCallScript("RequestMCPClientConfig", "");
+  }
 };
