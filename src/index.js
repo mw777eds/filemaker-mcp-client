@@ -428,16 +428,33 @@ document.addEventListener('DOMContentLoaded', () => {
 
 // FileMaker callback utility (supports both jsinFM and webkit)
 function fmCallScript(scriptName, param) {
+  // Check if we're in FileMaker environment
   if (window.FM && typeof window.FM.PerformScript === "function") {
+    console.log(`Calling FileMaker script: ${scriptName}`);
     FM.PerformScript(scriptName, param);
   } else if (
     window.webkit &&
     window.webkit.messageHandlers &&
     window.webkit.messageHandlers[scriptName]
   ) {
+    console.log(`Calling FileMaker webkit handler: ${scriptName}`);
     window.webkit.messageHandlers[scriptName].postMessage(param);
   } else {
-    console.error("FileMaker script callback failed: " + scriptName);
+    // In development/browser environment - simulate the call
+    console.warn(`FileMaker not available - simulating script call: ${scriptName}`, param);
+    
+    // For development, simulate config response
+    if (scriptName === "RequestMCPClientConfig") {
+      setTimeout(() => {
+        console.log("Simulating FileMaker config response");
+        const mockConfig = {
+          "MCP_SERVER": "http://localhost:3000",
+          "AUTH_TOKEN": "Bearer mock-token",
+          "MODE": "management"
+        };
+        window.initializeClient(JSON.stringify(mockConfig));
+      }, 1000);
+    }
   }
 }
 
