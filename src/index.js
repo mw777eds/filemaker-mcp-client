@@ -207,7 +207,11 @@ function connectSSE(retryMs = 5000) {
   
   updateConnectionStatus("Connecting...");
   
+  // For SSE connections, we need to handle auth differently since EventSource doesn't support custom headers
+  // Check if we can append auth as query parameter or if server expects unauthenticated SSE
   console.log("Attempting SSE connection to:", MCP_SERVER);
+  
+  // Try to create SSE connection - the server may handle auth differently for SSE
   sse = new EventSource(MCP_SERVER);
   
   sse.onopen = () => {
@@ -221,8 +225,11 @@ function connectSSE(retryMs = 5000) {
       const data = JSON.parse(event.data);
       logActivity("Received tool call", data);
       
-      // Add to history as inbound call
-      addToHistory('inbound', data.tool_name, data.input, null);
+      // Add to history as inbound call - handle different message formats
+      const toolName = data.method === "tools/call" ? data.params?.name : data.tool_name;
+      const toolInput = data.params?.arguments || data.input;
+      
+      addToHistory('inbound', toolName, toolInput, null);
       
       fmCallScript("HandleMCP_ToolCall", JSON.stringify(data));
     } catch (e) {
@@ -262,7 +269,10 @@ function refreshToolList() {
     return;
   }
   
-  fetch(`${MCP_SERVER}/tools`, {
+  // Use the correct endpoint path - remove /tools since MCP_SERVER already includes the full path
+  const toolsUrl = MCP_SERVER.replace('/sse', '/tools');
+  
+  fetch(toolsUrl, {
     headers: { 
       'Authorization': AUTH_TOKEN,
       'Content-Type': 'application/json'
@@ -298,7 +308,10 @@ window.callToolFromFileMaker = function(jsonString) {
   
   logActivity("Calling tool", payload);
   
-  fetch(`${MCP_SERVER}/invoke`, {
+  // Use the correct endpoint path - remove /invoke since MCP_SERVER already includes the full path
+  const invokeUrl = MCP_SERVER.replace('/sse', '/invoke');
+  
+  fetch(invokeUrl, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
@@ -362,10 +375,13 @@ function testSelectedTool() {
     }
   }
   
+  // Match the expected tool invocation format from the documentation
   const payload = {
-    tool_name: selector.value,
-    input: params,
-    job_id: 'test_' + Date.now()
+    method: "tools/call",
+    params: {
+      name: selector.value,
+      arguments: params
+    }
   };
   
   // Add to history as outbound call
