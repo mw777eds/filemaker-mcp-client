@@ -207,11 +207,20 @@ function connectSSE(retryMs = 5000) {
   
   updateConnectionStatus("Connecting...");
   
-  console.log("Attempting SSE connection to:", MCP_SERVER);
-  sse = new EventSource(MCP_SERVER);
+  // EventSource doesn't support custom headers, so we need to handle auth differently
+  let sseUrl = MCP_SERVER;
+  
+  // If we have an auth token, try appending it as a query parameter
+  if (AUTH_TOKEN) {
+    const separator = MCP_SERVER.includes('?') ? '&' : '?';
+    sseUrl = `${MCP_SERVER}${separator}authorization=${encodeURIComponent(AUTH_TOKEN)}`;
+  }
+  
+  console.log("Attempting SSE connection to:", sseUrl);
+  sse = new EventSource(sseUrl);
   
   sse.onopen = () => {
-    console.log("SSE connection opened successfully to:", MCP_SERVER);
+    console.log("SSE connection opened successfully");
     logToFileMaker("SSE connected");
     updateConnectionStatus("Connected");
   };
@@ -231,16 +240,25 @@ function connectSSE(retryMs = 5000) {
   };
   
   sse.onerror = (err) => {
-    console.log("SSE connection error for URL:", MCP_SERVER, err);
-    logToFileMaker("SSE connection failed");
-    updateConnectionStatus("Connection failed");
+    console.log("SSE connection error. ReadyState:", sse.readyState);
+    console.log("Error event:", err);
+    
+    // ReadyState 2 means CLOSED - connection failed
+    if (sse.readyState === EventSource.CLOSED) {
+      logToFileMaker("SSE connection closed by server - possibly auth issue");
+      updateConnectionStatus("Auth/Connection failed");
+    } else {
+      logToFileMaker("SSE connection failed");
+      updateConnectionStatus("Connection failed");
+    }
+    
     sse.close();
     
     // Only retry if we haven't hit too many failures
     if (retryMs < 30000) {
       setTimeout(() => connectSSE(Math.min(retryMs * 2, 30000)), retryMs);
     } else {
-      logToFileMaker("SSE connection abandoned after multiple failures");
+      logToFileMaker("SSE connection abandoned - check server URL and auth token");
       updateConnectionStatus("Connection abandoned");
     }
   };
