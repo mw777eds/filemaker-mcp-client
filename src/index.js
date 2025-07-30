@@ -207,17 +207,8 @@ function connectSSE(retryMs = 5000) {
   
   updateConnectionStatus("Connecting...");
   
-  // EventSource doesn't support custom headers, so we need to handle auth differently
-  let sseUrl = MCP_SERVER;
-  
-  // If we have an auth token, try appending it as a query parameter
-  if (AUTH_TOKEN) {
-    const separator = MCP_SERVER.includes('?') ? '&' : '?';
-    sseUrl = `${MCP_SERVER}${separator}authorization=${encodeURIComponent(AUTH_TOKEN)}`;
-  }
-  
-  console.log("Attempting SSE connection to:", sseUrl);
-  sse = new EventSource(sseUrl);
+  console.log("Attempting SSE connection to:", MCP_SERVER);
+  sse = new EventSource(MCP_SERVER);
   
   sse.onopen = () => {
     console.log("SSE connection opened successfully");
@@ -272,7 +263,10 @@ function refreshToolList() {
   }
   
   fetch(`${MCP_SERVER}/tools`, {
-    headers: { Authorization: AUTH_TOKEN }
+    headers: { 
+      'Authorization': AUTH_TOKEN,
+      'Content-Type': 'application/json'
+    }
   })
     .then(res => {
       if (!res.ok) throw new Error("HTTP " + res.status);
