@@ -459,21 +459,8 @@ function fmCallScript(scriptName, param) {
     console.log(`Calling FileMaker webkit handler: ${scriptName}`);
     window.webkit.messageHandlers[scriptName].postMessage(param);
   } else {
-    // In development/browser environment - simulate the call
-    console.warn(`FileMaker not available - simulating script call: ${scriptName}`, param);
-    
-    // For development, simulate config response
-    if (scriptName === "RequestMCPClientConfig") {
-      setTimeout(() => {
-        console.log("Simulating FileMaker config response");
-        const mockConfig = {
-          "MCP_SERVER": "http://localhost:3000",
-          "AUTH_TOKEN": "Bearer mock-token",
-          "MODE": "management"
-        };
-        window.initializeClient(JSON.stringify(mockConfig));
-      }, 1000);
-    }
+    // In development/browser environment - just log, don't simulate
+    console.warn(`FileMaker not available - would call script: ${scriptName}`, param);
   }
 }
 
@@ -503,18 +490,16 @@ function showWaitingState() {
   `;
 }
 
-// Initialize waiting state on page load
+// Initialize waiting state on page load - NO SCRIPT CALLS
 document.addEventListener('DOMContentLoaded', () => {
   showWaitingState();
-  fmCallScript("RequestMCPClientConfig", "");
 });
 
 // Backup: also try on window load in case DOMContentLoaded already fired
 window.addEventListener('load', () => {
-  // Only call if we haven't initialized yet
+  // Only show waiting state if we haven't initialized yet
   if (!isInitialized) {
     showWaitingState();
-    fmCallScript("RequestMCPClientConfig", "");
   }
 });
 
@@ -748,12 +733,11 @@ function clearHistory() {
   updateHistoryDisplay();
 }
 
-// Legacy support - but now just logs since we auto-request config
+// Legacy support - just show waiting state, NO SCRIPT CALLS
 window.loadWidget = function() {
   console.log("FileMaker called loadWidget");
-  // Only request config if we haven't initialized yet
+  // Only show waiting state if we haven't initialized yet
   if (!isInitialized) {
     showWaitingState();
-    fmCallScript("RequestMCPClientConfig", "");
   }
 };
