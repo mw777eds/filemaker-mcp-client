@@ -207,9 +207,11 @@ function connectSSE(retryMs = 5000) {
   
   updateConnectionStatus("Connecting...");
   
+  console.log("Attempting SSE connection to:", MCP_SERVER);
   sse = new EventSource(MCP_SERVER);
   
   sse.onopen = () => {
+    console.log("SSE connection opened successfully to:", MCP_SERVER);
     logToFileMaker("SSE connected");
     updateConnectionStatus("Connected");
   };
@@ -229,6 +231,7 @@ function connectSSE(retryMs = 5000) {
   };
   
   sse.onerror = (err) => {
+    console.log("SSE connection error for URL:", MCP_SERVER, err);
     logToFileMaker("SSE connection failed");
     updateConnectionStatus("Connection failed");
     sse.close();
