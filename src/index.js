@@ -237,11 +237,12 @@ function connectSSE(retryMs = 5000) {
           logToFileMaker("SSE stream ended");
           updateConnectionStatus("Disconnected");
           
-          // Retry connection
+          // Retry connection with backoff
           if (retryMs < 30000) {
+            console.log(`Stream ended - retrying in ${retryMs}ms`);
             setTimeout(() => connectSSE(Math.min(retryMs * 2, 30000)), retryMs);
           } else {
-            logToFileMaker("SSE connection abandoned after multiple failures");
+            logToFileMaker("SSE connection abandoned after multiple stream failures");
             updateConnectionStatus("Connection abandoned");
           }
           return;
@@ -284,11 +285,12 @@ function connectSSE(retryMs = 5000) {
         logToFileMaker("SSE read error: " + error.message);
         updateConnectionStatus("Connection failed");
         
-        // Retry connection
+        // Retry connection with backoff
         if (retryMs < 30000) {
+          console.log(`Stream read error - retrying in ${retryMs}ms`);
           setTimeout(() => connectSSE(Math.min(retryMs * 2, 30000)), retryMs);
         } else {
-          logToFileMaker("SSE connection abandoned - check server URL and auth token");
+          logToFileMaker("SSE connection abandoned after multiple read errors");
           updateConnectionStatus("Connection abandoned");
         }
       });
@@ -303,15 +305,35 @@ function connectSSE(retryMs = 5000) {
   })
   .catch(error => {
     console.error("SSE connection error:", error);
-    logToFileMaker("SSE connection failed: " + error.message);
-    updateConnectionStatus("Auth/Connection failed");
     
-    // Retry connection
-    if (retryMs < 30000) {
-      setTimeout(() => connectSSE(Math.min(retryMs * 2, 30000)), retryMs);
+    // Check if it's a server error (5xx) vs client error (4xx)
+    if (error.message.includes('HTTP 5')) {
+      logToFileMaker("Server error (500): " + error.message);
+      updateConnectionStatus("Server error");
+      
+      // For server errors, retry with longer delays
+      if (retryMs < 60000) {
+        console.log(`Server error - retrying in ${retryMs}ms`);
+        setTimeout(() => connectSSE(Math.min(retryMs * 2, 60000)), retryMs);
+      } else {
+        logToFileMaker("SSE connection abandoned - server errors persist");
+        updateConnectionStatus("Server unavailable");
+      }
+    } else if (error.message.includes('HTTP 4')) {
+      logToFileMaker("Client error (4xx): " + error.message + " - check auth token");
+      updateConnectionStatus("Auth failed");
+      // Don't retry on auth errors
     } else {
-      logToFileMaker("SSE connection abandoned - check server URL and auth token");
-      updateConnectionStatus("Connection abandoned");
+      logToFileMaker("SSE connection failed: " + error.message);
+      updateConnectionStatus("Connection failed");
+      
+      // Retry connection for other errors
+      if (retryMs < 30000) {
+        setTimeout(() => connectSSE(Math.min(retryMs * 2, 30000)), retryMs);
+      } else {
+        logToFileMaker("SSE connection abandoned - check server URL and auth token");
+        updateConnectionStatus("Connection abandoned");
+      }
     }
   });
 }
