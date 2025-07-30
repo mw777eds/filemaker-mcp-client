@@ -4,6 +4,7 @@ let AUTH_TOKEN = null;
 let CLIENT_MODE = null;
 let sse = null;
 let availableTools = [];
+let isInitialized = false;
 
 // Called by FileMaker on page load
 window.initializeClient = function(configJson) {
@@ -12,10 +13,14 @@ window.initializeClient = function(configJson) {
     MCP_SERVER = config.MCP_SERVER;
     AUTH_TOKEN = config.AUTH_TOKEN || "";
     CLIENT_MODE = config.MODE || "usage";
+    isInitialized = true;
+    
+    console.log("MCP Client initialized with config:", config);
     
     // Initialize UI based on mode
     initializeUI(CLIENT_MODE);
     
+    // Now that we're initialized, connect to server
     connectSSE();
     refreshToolList();
   } catch (e) {
@@ -29,6 +34,7 @@ function initializeUI(mode) {
   const modeIndicator = document.getElementById('mode-indicator');
   
   modeIndicator.textContent = `Mode: ${mode}`;
+  updateConnectionStatus("Initializing...");
   
   if (mode === 'management') {
     contentArea.innerHTML = getManagementModeUI();
@@ -181,6 +187,11 @@ function setupManagementModeHandlers() {
 
 // SSE connect/retry logic with exponential backoff
 function connectSSE(retryMs = 5000) {
+  if (!isInitialized) {
+    console.log("Client not initialized yet, skipping SSE connection");
+    return;
+  }
+  
   if (!MCP_SERVER) {
     fmCallScript("HandleMCP_Error", "Missing MCP_SERVER in config.");
     return;
@@ -219,7 +230,10 @@ function connectSSE(retryMs = 5000) {
 
 // Dynamic tool discovery
 function refreshToolList() {
-  if (!MCP_SERVER) return;
+  if (!isInitialized || !MCP_SERVER) {
+    console.log("Client not initialized yet, skipping tool discovery");
+    return;
+  }
   
   fetch(`${MCP_SERVER}/mcp/tools`, {
     headers: { Authorization: AUTH_TOKEN }
@@ -239,6 +253,11 @@ function refreshToolList() {
 
 // Outbound tool call, triggered from FileMaker
 window.callToolFromFileMaker = function(jsonString) {
+  if (!isInitialized) {
+    fmCallScript("HandleMCP_Error", "Client not initialized - cannot call tools");
+    return;
+  }
+  
   let payload;
   try {
     payload = JSON.parse(jsonString);
@@ -462,15 +481,39 @@ function logToFileMaker(msg) {
   fmCallScript("HandleMCP_Log", msg);
 }
 
-// Cold start: request config from FileMaker immediately when page loads
+// Show waiting state until initialized
+function showWaitingState() {
+  const contentArea = document.getElementById('content-area');
+  const modeIndicator = document.getElementById('mode-indicator');
+  
+  modeIndicator.textContent = 'Waiting for initialization...';
+  updateConnectionStatus("Not initialized");
+  
+  contentArea.innerHTML = `
+    <div class="waiting-panel">
+      <div class="waiting-message">
+        <h3>MCP Client Ready</h3>
+        <p>Waiting for FileMaker to initialize the client...</p>
+        <div class="status-indicator">
+          <span class="status-dot"></span>
+          Ready to receive configuration
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+// Initialize waiting state on page load
 document.addEventListener('DOMContentLoaded', () => {
+  showWaitingState();
   fmCallScript("RequestMCPClientConfig", "");
 });
 
 // Backup: also try on window load in case DOMContentLoaded already fired
 window.addEventListener('load', () => {
   // Only call if we haven't initialized yet
-  if (!MCP_SERVER) {
+  if (!isInitialized) {
+    showWaitingState();
     fmCallScript("RequestMCPClientConfig", "");
   }
 });
@@ -707,9 +750,10 @@ function clearHistory() {
 
 // Legacy support - but now just logs since we auto-request config
 window.loadWidget = function() {
-  console.log("FileMaker called loadWidget - config should already be requested");
+  console.log("FileMaker called loadWidget");
   // Only request config if we haven't initialized yet
-  if (!MCP_SERVER) {
+  if (!isInitialized) {
+    showWaitingState();
     fmCallScript("RequestMCPClientConfig", "");
   }
 };
