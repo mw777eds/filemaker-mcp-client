@@ -209,6 +209,14 @@ function connectSSE(retryMs = 5000) {
   console.log("Attempting SSE connection to:", MCP_SERVER);
   
   // Use fetch with streaming to support Bearer auth headers
+  console.log("SSE Request details:");
+  console.log("URL:", MCP_SERVER);
+  console.log("Headers:", {
+    'Accept': 'text/event-stream',
+    'Cache-Control': 'no-cache',
+    'Authorization': AUTH_TOKEN
+  });
+  
   fetch(MCP_SERVER, {
     method: 'GET',
     headers: {
@@ -218,6 +226,11 @@ function connectSSE(retryMs = 5000) {
     }
   })
   .then(response => {
+    console.log("SSE Response received:");
+    console.log("Status:", response.status);
+    console.log("StatusText:", response.statusText);
+    console.log("Headers:", Object.fromEntries(response.headers.entries()));
+    
     if (!response.ok) {
       throw new Error(`HTTP ${response.status}: ${response.statusText}`);
     }
@@ -346,24 +359,47 @@ function refreshToolList() {
   }
   
   // For tools endpoint, use standard MCP protocol
+  const toolsRequest = {
+    jsonrpc: "2.0",
+    id: Date.now(),
+    method: "tools/list"
+  };
+  
+  console.log("Tools Request details:");
+  console.log("URL:", MCP_SERVER);
+  console.log("Method: POST");
+  console.log("Headers:", {
+    'Authorization': AUTH_TOKEN,
+    'Content-Type': 'application/json'
+  });
+  console.log("Body:", JSON.stringify(toolsRequest, null, 2));
+  
   fetch(MCP_SERVER, {
     method: 'POST',
     headers: { 
       'Authorization': AUTH_TOKEN,
       'Content-Type': 'application/json'
     },
-    body: JSON.stringify({
-      jsonrpc: "2.0",
-      id: Date.now(),
-      method: "tools/list"
-    })
+    body: JSON.stringify(toolsRequest)
   })
     .then(res => {
-      if (!res.ok) throw new Error("HTTP " + res.status);
+      console.log("Tools Response received:");
+      console.log("Status:", res.status);
+      console.log("StatusText:", res.statusText);
+      console.log("Headers:", Object.fromEntries(res.headers.entries()));
+      
+      if (!res.ok) {
+        return res.text().then(errorText => {
+          console.log("Error response body:", errorText);
+          throw new Error(`HTTP ${res.status}: ${errorText}`);
+        });
+      }
       return res.json();
     })
     .then(response => {
-      const tools = response.result || [];
+      console.log("Tools Response JSON:", response);
+      const tools = response.result || response.tools || response || [];
+      console.log("Parsed tools:", tools);
       availableTools = tools;
       updateToolsDisplay(tools);
       updateToolCount(tools.length);
@@ -390,6 +426,15 @@ window.callToolFromFileMaker = function(jsonString) {
   logActivity("Calling tool", payload);
   
   // Use the same endpoint for tool calls
+  console.log("Tool Call Request details:");
+  console.log("URL:", MCP_SERVER);
+  console.log("Method: POST");
+  console.log("Headers:", {
+    "Content-Type": "application/json",
+    "Authorization": AUTH_TOKEN
+  });
+  console.log("Payload:", JSON.stringify(payload, null, 2));
+  
   fetch(MCP_SERVER, {
     method: "POST",
     headers: {
@@ -399,15 +444,26 @@ window.callToolFromFileMaker = function(jsonString) {
     body: JSON.stringify(payload)
   })
     .then(res => {
-      if (!res.ok) throw new Error("HTTP " + res.status);
+      console.log("Tool Call Response received:");
+      console.log("Status:", res.status);
+      console.log("StatusText:", res.statusText);
+      console.log("Headers:", Object.fromEntries(res.headers.entries()));
+      
+      if (!res.ok) {
+        return res.text().then(errorText => {
+          console.log("Tool call error response body:", errorText);
+          throw new Error(`HTTP ${res.status}: ${errorText}`);
+        });
+      }
       return res.json();
     })
     .then(result => {
+      console.log("Tool Call Response JSON:", result);
       logActivity("Tool response", result);
       
       // Update history with response
       const historyItem = toolCallHistory.find(item => 
-        item.toolName === payload.tool_name && 
+        item.toolName === payload.params?.name && 
         item.type === 'outbound' && 
         !item.output && !item.error
       );
