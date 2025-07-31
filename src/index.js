@@ -2180,135 +2180,73 @@ function generatePreflightSelector(preflightData) {
   let html = `
     <div class="preflight-selector">
       <div class="preflight-header">
-        <h4>Select Tables and Scripts for Connection</h4>
-        <p>Choose which tables and scripts to include in your new connection. Selected items will be pre-filled in the add_connection form.</p>
+        <h4>Select Database and Configure Connection</h4>
+        <p>Choose a database, then select which tables and scripts to include in your new connection.</p>
       </div>
       <div class="preflight-content">
   `;
   
-  // Handle different possible data structures
-  let tables = [];
-  let scripts = [];
+  // Handle databases structure
+  let databases = [];
   
-  // Try different possible paths for tables and scripts
-  if (preflightData.tables) {
-    tables = preflightData.tables;
-  } else if (preflightData.Tables) {
-    tables = preflightData.Tables;
-  } else if (preflightData.Databases && preflightData.Databases.length > 0) {
-    // Check if tables/scripts are nested in Databases array
-    const firstDatabase = preflightData.Databases[0];
-    if (firstDatabase.Tables) {
-      tables = firstDatabase.Tables;
-    }
-    if (firstDatabase.Scripts) {
-      scripts = firstDatabase.Scripts;
-    }
-  } else if (preflightData.files && preflightData.files.length > 0) {
-    // Check if tables are nested in files
-    const firstFile = preflightData.files[0];
-    if (firstFile.tables) {
-      tables = firstFile.tables;
-    } else if (firstFile.Tables) {
-      tables = firstFile.Tables;
-    }
-    if (firstFile.scripts) {
-      scripts = firstFile.scripts;
-    } else if (firstFile.Scripts) {
-      scripts = firstFile.Scripts;
-    }
+  if (preflightData.Databases && Array.isArray(preflightData.Databases)) {
+    databases = preflightData.Databases;
+  } else {
+    // Fallback for single database or different structure
+    databases = [{
+      Name: preflightData.database || preflightData.Database || 'Default Database',
+      Tables: preflightData.tables || preflightData.Tables || [],
+      Scripts: preflightData.scripts || preflightData.Scripts || []
+    }];
   }
   
-  // Try direct scripts paths if not found in databases
-  if (scripts.length === 0) {
-    if (preflightData.scripts) {
-      scripts = preflightData.scripts;
-    } else if (preflightData.Scripts) {
-      scripts = preflightData.Scripts;
-    }
-  }
+  logMessage(`Found ${databases.length} databases in preflight data`, 'info');
   
-  logMessage(`Found ${tables.length} tables and ${scripts.length} scripts in preflight data`, 'info');
-  
-  // Handle tables
-  if (tables.length > 0) {
-    html += `
-      <div class="preflight-section">
-        <div class="section-header">
-          <h5>Tables (${tables.length})</h5>
-          <div class="selection-controls">
-            <button type="button" onclick="selectAllTables(true)" class="select-btn">Select All</button>
-            <button type="button" onclick="selectAllTables(false)" class="select-btn">Clear All</button>
-          </div>
-        </div>
-        <div class="preflight-items" id="preflight-tables">
-    `;
-    
-    tables.forEach((table, index) => {
-      const tableName = table.name || table.Name || table;
-      html += `
-        <div class="preflight-item">
-          <label class="preflight-checkbox">
-            <input type="checkbox" name="table" value="${tableName}" onchange="updateConnectionPreview()">
-            <span class="checkmark"></span>
-            <span class="item-name">${tableName}</span>
-          </label>
-        </div>
-      `;
-    });
-    
-    html += `
-        </div>
-      </div>
-    `;
-  }
-  
-  // Handle scripts
-  if (scripts.length > 0) {
-    html += `
-      <div class="preflight-section">
-        <div class="section-header">
-          <h5>Scripts (${scripts.length})</h5>
-          <div class="selection-controls">
-            <button type="button" onclick="selectAllScripts(true)" class="select-btn">Select All</button>
-            <button type="button" onclick="selectAllScripts(false)" class="select-btn">Clear All</button>
-          </div>
-        </div>
-        <div class="preflight-items" id="preflight-scripts">
-    `;
-    
-    scripts.forEach((script, index) => {
-      const scriptName = script.name || script.Name || script;
-      html += `
-        <div class="preflight-item">
-          <label class="preflight-checkbox">
-            <input type="checkbox" name="script" value="${scriptName}" onchange="updateConnectionPreview()">
-            <span class="checkmark"></span>
-            <span class="item-name">${scriptName}</span>
-          </label>
-        </div>
-      `;
-    });
-    
-    html += `
-        </div>
-      </div>
-    `;
-  }
-  
-  // Show debug info if no tables or scripts found
-  if (tables.length === 0 && scripts.length === 0) {
+  if (databases.length === 0) {
     html += `
       <div class="preflight-section">
         <div class="debug-info" style="background-color: #fff3cd; border: 1px solid #ffeaa7; padding: 12px; border-radius: 4px;">
-          <h5 style="color: #856404; margin: 0 0 8px 0;">Debug Information</h5>
+          <h5 style="color: #856404; margin: 0 0 8px 0;">No Databases Found</h5>
           <p style="margin: 0; font-size: 12px; color: #856404;">
-            No tables or scripts found in preflight response. 
+            No databases found in preflight response. 
             <br>Raw data keys: ${Object.keys(preflightData).join(', ')}
             <br>Check the server response format.
           </p>
         </div>
       </div>
+    `;
+  } else {
+    // Database selection dropdown
+    html += `
+      <div class="preflight-section">
+        <div class="section-header">
+          <h5>Select Database</h5>
+        </div>
+        <div class="database-selector">
+          <select id="database-select" onchange="updateDatabaseSelection()" style="width: 100%; padding: 8px; margin-bottom: 16px;">
+            <option value="">Choose a database...</option>
+    `;
+    
+    databases.forEach((database, index) => {
+      const dbName = database.Name || `Database ${index + 1}`;
+      html += `<option value="${index}">${dbName}</option>`;
+    });
+    
+    html += `
+          </select>
+        </div>
+      </div>
+      
+      <div id="database-content" style="display: none;">
+        <!-- Tables and scripts will be populated here -->
+      </div>
+    `;
+    
+    // Store databases data for JavaScript access
+    html += `
+      <script type="application/json" id="preflight-databases-data">
+        ${JSON.stringify(databases)}
+      </script>
     `;
   }
   
@@ -2337,6 +2275,125 @@ function generatePreflightSelector(preflightData) {
   `;
   
   return html;
+}
+
+// Update database selection and show corresponding tables/scripts
+function updateDatabaseSelection() {
+  const select = document.getElementById('database-select');
+  const contentDiv = document.getElementById('database-content');
+  const dataScript = document.getElementById('preflight-databases-data');
+  
+  if (!select || !contentDiv || !dataScript) return;
+  
+  const selectedIndex = select.value;
+  
+  if (selectedIndex === '') {
+    contentDiv.style.display = 'none';
+    return;
+  }
+  
+  try {
+    const databases = JSON.parse(dataScript.textContent);
+    const selectedDatabase = databases[parseInt(selectedIndex)];
+    
+    if (!selectedDatabase) return;
+    
+    const tables = selectedDatabase.Tables || [];
+    const scripts = selectedDatabase.Scripts || [];
+    
+    let html = '';
+    
+    // Tables section
+    if (tables.length > 0) {
+      html += `
+        <div class="preflight-section">
+          <div class="section-header">
+            <h5>Tables (${tables.length})</h5>
+            <div class="selection-controls">
+              <button type="button" onclick="selectAllTables(true)" class="select-btn">Select All</button>
+              <button type="button" onclick="selectAllTables(false)" class="select-btn">Clear All</button>
+            </div>
+          </div>
+          <div class="preflight-items" id="preflight-tables">
+      `;
+      
+      tables.forEach((table, index) => {
+        const tableName = table.name || table.Name || table;
+        html += `
+          <div class="preflight-item">
+            <label class="preflight-checkbox">
+              <input type="checkbox" name="table" value="${tableName}" onchange="updateConnectionPreview()">
+              <span class="checkmark"></span>
+              <span class="item-name">${tableName}</span>
+            </label>
+          </div>
+        `;
+      });
+      
+      html += `
+          </div>
+        </div>
+      `;
+    }
+    
+    // Scripts section
+    if (scripts.length > 0) {
+      html += `
+        <div class="preflight-section">
+          <div class="section-header">
+            <h5>Scripts (${scripts.length})</h5>
+            <div class="selection-controls">
+              <button type="button" onclick="selectAllScripts(true)" class="select-btn">Select All</button>
+              <button type="button" onclick="selectAllScripts(false)" class="select-btn">Clear All</button>
+            </div>
+          </div>
+          <div class="preflight-items" id="preflight-scripts">
+      `;
+      
+      scripts.forEach((script, index) => {
+        const scriptName = script.name || script.Name || script;
+        html += `
+          <div class="preflight-item">
+            <label class="preflight-checkbox">
+              <input type="checkbox" name="script" value="${scriptName}" onchange="updateConnectionPreview()">
+              <span class="checkmark"></span>
+              <span class="item-name">${scriptName}</span>
+            </label>
+          </div>
+        `;
+      });
+      
+      html += `
+          </div>
+        </div>
+      `;
+    }
+    
+    // Show message if no tables or scripts
+    if (tables.length === 0 && scripts.length === 0) {
+      html += `
+        <div class="preflight-section">
+          <div class="debug-info" style="background-color: #fff3cd; border: 1px solid #ffeaa7; padding: 12px; border-radius: 4px;">
+            <h5 style="color: #856404; margin: 0 0 8px 0;">No Tables or Scripts</h5>
+            <p style="margin: 0; font-size: 12px; color: #856404;">
+              This database contains no accessible tables or scripts.
+            </p>
+          </div>
+        </div>
+      `;
+    }
+    
+    contentDiv.innerHTML = html;
+    contentDiv.style.display = 'block';
+    
+    // Update preview
+    updateConnectionPreview();
+    
+    logMessage(`Selected database: ${selectedDatabase.Name} (${tables.length} tables, ${scripts.length} scripts)`, 'info');
+    
+  } catch (e) {
+    logMessage(`Error updating database selection: ${e.message}`, 'error');
+  }
 }
 
 // Select/deselect all tables
@@ -2378,6 +2435,14 @@ function updateConnectionPreview() {
 
 // Create connection from preflight selections
 function createConnectionFromPreflight() {
+  const databaseSelect = document.getElementById('database-select');
+  const dataScript = document.getElementById('preflight-databases-data');
+  
+  if (!databaseSelect || databaseSelect.value === '') {
+    logMessage('Please select a database first', 'error');
+    return;
+  }
+  
   const selectedTables = Array.from(document.querySelectorAll('#preflight-tables input[type="checkbox"]:checked'))
     .map(cb => ({ Name: cb.value }));
   const selectedScripts = Array.from(document.querySelectorAll('#preflight-scripts input[type="checkbox"]:checked'))
@@ -2385,6 +2450,16 @@ function createConnectionFromPreflight() {
   
   if (selectedTables.length === 0 && selectedScripts.length === 0) {
     logMessage('Please select at least one table or script to create a connection', 'error');
+    return;
+  }
+  
+  // Get selected database info
+  let selectedDatabase = null;
+  try {
+    const databases = JSON.parse(dataScript.textContent);
+    selectedDatabase = databases[parseInt(databaseSelect.value)];
+  } catch (e) {
+    logMessage('Error getting selected database information', 'error');
     return;
   }
   
@@ -2400,18 +2475,26 @@ function createConnectionFromPreflight() {
   
   // Wait a moment for the form to render, then pre-fill it
   setTimeout(() => {
-    preflightFillConnectionForm(selectedTables, selectedScripts);
+    preflightFillConnectionForm(selectedTables, selectedScripts, selectedDatabase);
   }, 100);
   
-  logMessage(`Pre-filling add_connection with ${selectedTables.length} tables and ${selectedScripts.length} scripts`, 'info');
+  logMessage(`Pre-filling add_connection for database "${selectedDatabase.Name}" with ${selectedTables.length} tables and ${selectedScripts.length} scripts`, 'info');
 }
 
 // Pre-fill the add_connection form with preflight selections
-function preflightFillConnectionForm(selectedTables, selectedScripts) {
+function preflightFillConnectionForm(selectedTables, selectedScripts, selectedDatabase) {
   const form = document.getElementById('tool-form');
   if (!form) {
     logMessage('Could not find add_connection form to pre-fill', 'error');
     return;
+  }
+  
+  // Fill database field if available
+  if (selectedDatabase) {
+    const databaseField = form.querySelector('input[name="Database"], input[name="database"], textarea[name="Database"], textarea[name="database"]');
+    if (databaseField) {
+      databaseField.value = selectedDatabase.Name;
+    }
   }
   
   // Fill tables field
@@ -2426,7 +2509,7 @@ function preflightFillConnectionForm(selectedTables, selectedScripts) {
     scriptsField.value = JSON.stringify(selectedScripts, null, 2);
   }
   
-  logMessage('Pre-filled connection form with selected tables and scripts', 'success');
+  logMessage('Pre-filled connection form with selected database, tables and scripts', 'success');
 }
 
 window.filterAvailableTools = filterAvailableTools;
@@ -2456,6 +2539,7 @@ function toggleToolEnabled(event, toolId, toolName, currentEnabled) {
   enabledSpan.setAttribute('oncontextmenu', `toggleToolEnabled(event, '${toolId}', '${toolName}', ${newEnabled})`);
 }
 
+window.updateDatabaseSelection = updateDatabaseSelection;
 window.selectAllTables = selectAllTables;
 window.selectAllScripts = selectAllScripts;
 window.updateConnectionPreview = updateConnectionPreview;
