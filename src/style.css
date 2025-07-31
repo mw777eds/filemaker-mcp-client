@@ -852,11 +852,16 @@ button.secondary:hover {
   border: 1px solid #e9ecef;
   border-radius: 4px;
   background-color: #f8f9fa;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
 }
 
 .tool-result h4 {
   margin: 0 0 12px 0;
   color: #495057;
+  flex-shrink: 0;
 }
 
 .result-success {
@@ -943,8 +948,9 @@ button.secondary:hover {
 
 /* Tool Result List Styles */
 .tools-result-list {
-  max-height: 400px;
+  flex: 1;
   overflow-y: auto;
+  min-height: 0;
 }
 
 .tool-result-item {

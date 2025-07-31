@@ -732,7 +732,7 @@ function generateToolForm(tool) {
         <button type="button" onclick="showToolSchema('${tool.name}')">View Schema</button>
       </div>
     </form>
-    <div id="tool-result"></div>
+    <div id="tool-result" style="flex: 1; display: flex; flex-direction: column; min-height: 0;"></div>
   `;
   
   return formHTML;
