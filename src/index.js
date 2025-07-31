@@ -909,6 +909,11 @@ function generateToolForm(tool) {
     <form id="tool-form" onsubmit="executeTool(event, '${tool.name}')">
   `;
   
+  // Special handling for update_tool - add tool selection dropdown
+  if (tool.name === 'update_tool') {
+    formHTML += generateUpdateToolSelector();
+  }
+  
   // Add helpful hints for specific tools
   if (tool.name === 'add_connection') {
     formHTML += `
@@ -2703,6 +2708,118 @@ function updateFMToolsButtonText() {
   }
 }
 
+// Generate tool selector for update_tool
+function generateUpdateToolSelector() {
+  // Get all tools that have IDs (connection tools)
+  const toolsWithIds = discoveredTools.filter(tool => tool.ID);
+  
+  if (toolsWithIds.length === 0) {
+    return `
+      <div style="background: #fff3cd; border: 1px solid #ffeaa7; padding: 8px; margin-bottom: 12px; border-radius: 4px; font-size: 12px;">
+        <strong>Note:</strong> No tools with IDs found. Run "get_tools" first to load all available tools.
+      </div>
+    `;
+  }
+  
+  // Sort tools alphabetically by name
+  const sortedTools = toolsWithIds.sort((a, b) => {
+    const nameA = a.name || a.Name || '';
+    const nameB = b.name || b.Name || '';
+    return nameA.localeCompare(nameB);
+  });
+  
+  let selectorHTML = `
+    <div class="form-field">
+      <label for="tool-selector">Select Tool to Update</label>
+      <select id="tool-selector" onchange="populateUpdateToolForm()" style="margin-bottom: 12px;">
+        <option value="">Choose a tool...</option>
+  `;
+  
+  sortedTools.forEach(tool => {
+    const toolName = tool.name || tool.Name;
+    const toolId = tool.ID;
+    const isEnabled = tool.Enabled !== false;
+    const statusText = isEnabled ? 'Enabled' : 'Disabled';
+    
+    selectorHTML += `<option value="${toolId}" data-tool='${JSON.stringify(tool)}'>${toolName} (${statusText})</option>`;
+  });
+  
+  selectorHTML += `
+      </select>
+    </div>
+    <div id="tool-update-fields" style="display: none;">
+      <!-- Tool fields will be populated here -->
+    </div>
+  `;
+  
+  return selectorHTML;
+}
+
+// Populate update tool form when a tool is selected
+function populateUpdateToolForm() {
+  const selector = document.getElementById('tool-selector');
+  const fieldsContainer = document.getElementById('tool-update-fields');
+  
+  if (!selector || !fieldsContainer) return;
+  
+  const selectedOption = selector.options[selector.selectedIndex];
+  
+  if (!selectedOption.value) {
+    fieldsContainer.style.display = 'none';
+    return;
+  }
+  
+  try {
+    const toolData = JSON.parse(selectedOption.getAttribute('data-tool'));
+    const toolName = toolData.name || toolData.Name;
+    const toolId = toolData.ID;
+    
+    let fieldsHTML = `
+      <div class="form-field">
+        <label>ID (Read-only)</label>
+        <input type="text" name="ID" value="${toolId}" readonly style="background-color: #e9ecef; color: #6c757d;">
+      </div>
+      
+      <div class="form-field">
+        <label>Name</label>
+        <input type="text" name="Name" value="${toolName}" maxlength="64">
+      </div>
+      
+      <div class="form-field">
+        <label>Title</label>
+        <input type="text" name="Title" value="${toolData.Title || ''}" maxlength="64">
+      </div>
+      
+      <div class="form-field">
+        <label>Enabled</label>
+        <select name="Enabled">
+          <option value="true" ${toolData.Enabled !== false ? 'selected' : ''}>True</option>
+          <option value="false" ${toolData.Enabled === false ? 'selected' : ''}>False</option>
+        </select>
+      </div>
+      
+      <div class="form-field">
+        <label>Description</label>
+        <textarea name="Description" maxlength="1024" rows="3">${toolData.Description || ''}</textarea>
+      </div>
+      
+      <div class="form-field">
+        <label>Input Schema (JSON)</label>
+        <textarea name="InputSchema" rows="8" class="json-input">${JSON.stringify(toolData.InputSchema || {}, null, 2)}</textarea>
+      </div>
+    `;
+    
+    fieldsContainer.innerHTML = fieldsHTML;
+    fieldsContainer.style.display = 'block';
+    
+    logMessage(`Loaded tool data for: ${toolName} (ID: ${toolId})`, "info");
+    
+  } catch (e) {
+    logMessage(`Error loading tool data: ${e.message}`, "error");
+    fieldsContainer.style.display = 'none';
+  }
+}
+
 window.getFMTools = getFMTools;
 window.updateToolFromFM = updateToolFromFM;
 window.receiveFMToolsData = receiveFMToolsData;
@@ -2714,3 +2831,4 @@ window.updateConnectionPreview = updateConnectionPreview;
 window.createConnectionFromPreflight = createConnectionFromPreflight;
 window.toggleToolEnabled = toggleToolEnabled;
 window.showToast = showToast;
+window.populateUpdateToolForm = populateUpdateToolForm;
