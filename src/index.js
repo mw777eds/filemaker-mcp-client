@@ -557,31 +557,31 @@ function generateToolForm(tool) {
       case 'integer':
         formHTML += `
           <input type="number" name="${fieldName}" ${isRequired ? 'required' : ''} 
-                 ${fieldType === 'integer' ? 'step="1"' : 'step="any"'}>
+                 ${fieldType === 'integer' ? 'step="1"' : 'step="any"'} autocorrect="off">
         `;
         break;
       case 'array':
         formHTML += `
           <textarea name="${fieldName}" placeholder="Enter JSON array, e.g., [{&quot;Name&quot;: &quot;ScriptName&quot;}]" 
-                    ${isRequired ? 'required' : ''}></textarea>
+                    ${isRequired ? 'required' : ''} autocorrect="off"></textarea>
         `;
         break;
       case 'object':
         formHTML += `
           <textarea name="${fieldName}" placeholder="Enter JSON object, e.g., {&quot;key&quot;: &quot;value&quot;}" 
-                    ${isRequired ? 'required' : ''}></textarea>
+                    ${isRequired ? 'required' : ''} autocorrect="off"></textarea>
         `;
         break;
       default: // string
         if (fieldSchema.maxLength && fieldSchema.maxLength > 100) {
           formHTML += `
             <textarea name="${fieldName}" ${isRequired ? 'required' : ''} 
-                      ${fieldSchema.maxLength ? `maxlength="${fieldSchema.maxLength}"` : ''}></textarea>
+                      ${fieldSchema.maxLength ? `maxlength="${fieldSchema.maxLength}"` : ''} autocorrect="off"></textarea>
           `;
         } else {
           formHTML += `
             <input type="text" name="${fieldName}" ${isRequired ? 'required' : ''} 
-                   ${fieldSchema.maxLength ? `maxlength="${fieldSchema.maxLength}"` : ''}>
+                   ${fieldSchema.maxLength ? `maxlength="${fieldSchema.maxLength}"` : ''} autocorrect="off">
           `;
         }
         break;
