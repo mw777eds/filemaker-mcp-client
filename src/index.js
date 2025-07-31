@@ -199,11 +199,12 @@ function discoverTools() {
   console.log("Tools Request:", JSON.stringify(toolsRequest, null, 2));
   
   fetch(jsonRpcUrl, {
-    method: 'GET',
+    method: 'POST',
     headers: {
-      'Accept': 'application/json',
+      'Content-Type': 'application/json',
       'Authorization': `Bearer ${AUTH_TOKEN}`
-    }
+    },
+    body: JSON.stringify(toolsRequest)
   })
   .then(response => {
     console.log("Tools Response Status:", response.status);
@@ -223,8 +224,8 @@ function discoverTools() {
     console.log("Is array:", Array.isArray(result));
     console.log("Result keys:", Object.keys(result || {}));
     
-    // Handle both direct array and wrapped result formats
-    const tools = Array.isArray(result) ? result : (result.result || result.tools || []);
+    // Handle MCP protocol response format - tools are in result.tools
+    const tools = result.result?.tools || result.tools || (Array.isArray(result) ? result : []);
     
     console.log("Extracted tools:", tools);
     console.log("Tools type:", typeof tools);
