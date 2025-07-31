@@ -176,36 +176,26 @@ function disconnect() {
   }
 }
 
-// Discover all tools using standard MCP protocol tools/list
+// Discover all tools using Claris MCP API
 function discoverTools() {
   if (!isInitialized || !MCP_SERVER || !AUTH_TOKEN) {
     console.log("Client not initialized yet, cannot discover tools");
     return;
   }
   
-  console.log("\n--- Discovering All Tools (MCP tools/list) ---");
+  console.log("\n--- Discovering All Tools (Claris MCP API) ---");
   
-  // Use the base MCP server URL (remove /sse if present)
-  const mcpUrl = MCP_SERVER.replace('/sse', '');
+  // Try the /tools endpoint with GET request
+  const toolsUrl = `${MCP_SERVER.replace('/sse', '')}/tools`;
   
-  // Use standard MCP protocol tools/list method to get ALL tools
-  const toolsRequest = {
-    jsonrpc: "2.0",
-    id: Date.now(),
-    method: "tools/list",
-    params: {}
-  };
+  console.log("Tools Request URL:", toolsUrl);
   
-  console.log("Tools Request URL:", mcpUrl);
-  console.log("Tools Request:", JSON.stringify(toolsRequest, null, 2));
-  
-  fetch(mcpUrl, {
-    method: 'POST',
+  fetch(toolsUrl, {
+    method: 'GET',
     headers: {
-      'Content-Type': 'application/json',
-      'Authorization': `Bearer ${AUTH_TOKEN}`
-    },
-    body: JSON.stringify(toolsRequest)
+      'Authorization': `Bearer ${AUTH_TOKEN}`,
+      'Accept': 'application/json'
+    }
   })
   .then(response => {
     console.log("Response Status:", response.status);
@@ -228,10 +218,10 @@ function discoverTools() {
       const result = JSON.parse(text);
       console.log("Parsed JSON:", JSON.stringify(result, null, 2));
       
-      // Handle MCP JSON-RPC response format - tools are in result.tools
-      const tools = result.result?.tools || result.tools || [];
+      // Handle different possible response formats
+      const tools = result.tools || result.result?.tools || result || [];
       
-      if (tools && tools.length > 0) {
+      if (tools && Array.isArray(tools) && tools.length > 0) {
         console.log(`Found ${tools.length} total tools!`);
         const logDiv = document.getElementById('messages');
         logDiv.innerHTML += `<div><strong>${new Date().toLocaleTimeString()}: Found ${tools.length} total tools:</strong></div>`;
@@ -271,7 +261,7 @@ function discoverTools() {
         
         logDiv.scrollTop = logDiv.scrollHeight;
       } else {
-        console.log("No tools found");
+        console.log("No tools found or unexpected response format");
         const logDiv = document.getElementById('messages');
         logDiv.innerHTML += `<div>${new Date().toLocaleTimeString()}: No tools found in response</div>`;
         logDiv.scrollTop = logDiv.scrollHeight;
