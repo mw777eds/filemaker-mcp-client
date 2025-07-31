@@ -2798,7 +2798,11 @@ function updateToolFromFM(toolId, toolName) {
     // Populate Description field
     const descriptionField = form.querySelector('textarea[name="Description"]');
     if (descriptionField) {
-      descriptionField.value = matchingFMTool.Description || '';
+      // Handle escape sequences in description text
+      let description = matchingFMTool.Description || '';
+      // Replace literal \r\n, \n, and \r with actual line breaks
+      description = description.replace(/\\r\\n/g, '\n').replace(/\\n/g, '\n').replace(/\\r/g, '\n');
+      descriptionField.value = description;
     }
     
     // Populate InputSchema field
@@ -2940,7 +2944,7 @@ function populateUpdateToolForm() {
         
         <div class="form-field">
           <label>Description</label>
-          <textarea name="Description" maxlength="1024" rows="3">${toolData.Description || ''}</textarea>
+          <textarea name="Description" maxlength="1024" rows="3">${(toolData.Description || '').replace(/\\r\\n/g, '\n').replace(/\\n/g, '\n').replace(/\\r/g, '\n')}</textarea>
         </div>
         
         <div class="form-field">
