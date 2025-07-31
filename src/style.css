@@ -680,3 +680,120 @@ button.secondary:hover {
     opacity: 1;
   }
 }
+
+/* Tool Form Styles */
+.form-field {
+  margin-bottom: 16px;
+}
+
+.form-field label {
+  display: block;
+  font-weight: 600;
+  margin-bottom: 4px;
+  color: #495057;
+}
+
+.form-field .required {
+  color: #dc3545;
+  margin-left: 2px;
+}
+
+.field-description {
+  font-size: 12px;
+  color: #6c757d;
+  margin: 2px 0 6px 0;
+  font-style: italic;
+}
+
+.form-field input,
+.form-field select,
+.form-field textarea {
+  width: 100%;
+  padding: 8px 12px;
+  border: 1px solid #ced4da;
+  border-radius: 4px;
+  font-size: 13px;
+  margin-bottom: 0;
+}
+
+.form-field textarea {
+  height: 80px;
+  resize: vertical;
+  font-family: monospace;
+}
+
+.form-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid #e9ecef;
+}
+
+.form-actions button {
+  flex: 1;
+  margin-bottom: 0;
+}
+
+/* Tool Result Styles */
+.tool-result {
+  margin-top: 20px;
+  padding: 16px;
+  border: 1px solid #e9ecef;
+  border-radius: 4px;
+  background-color: #f8f9fa;
+}
+
+.tool-result h4 {
+  margin: 0 0 12px 0;
+  color: #495057;
+}
+
+.result-success {
+  background-color: #d4edda;
+  border: 1px solid #c3e6cb;
+  border-radius: 4px;
+  padding: 12px;
+}
+
+.result-success pre {
+  margin: 0;
+  font-size: 12px;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.result-error {
+  background-color: #f8d7da;
+  border: 1px solid #f5c6cb;
+  border-radius: 4px;
+  padding: 12px;
+  color: #721c24;
+}
+
+/* Tools Category */
+.tools-category {
+  margin: 16px 0 8px 0;
+  padding-bottom: 8px;
+  border-bottom: 1px solid #e9ecef;
+}
+
+.tools-category h4 {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: #495057;
+}
+
+/* Log Entry Types */
+.log-entry.success {
+  color: #155724;
+}
+
+.log-entry.error {
+  color: #721c24;
+}
+
+.log-entry.info {
+  color: #495057;
+}

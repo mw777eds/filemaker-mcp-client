@@ -6,6 +6,9 @@ let CLIENT_MODE = null;
 let eventSource = null;
 let isInitialized = false;
 
+// Store discovered tools globally
+let discoveredTools = [];
+
 console.log("=== MCP CLIENT READY ===");
 
 // Called by FileMaker on page load
@@ -32,30 +35,60 @@ window.initializeClient = function(configJson) {
 function initializeUI() {
   if (isInitialized) {
     document.getElementById('content-area').innerHTML = `
-      <div style="padding: 20px; font-family: monospace;">
-        <h2>MCP Client Connected</h2>
-        <p>Server: ${MCP_SERVER}</p>
-        <p>Mode: ${CLIENT_MODE}</p>
-        <p>Status: <span id="status">Connecting...</span></p>
-        <button onclick="connectSSE()" style="padding: 10px 20px; font-size: 16px; margin-right: 10px;">
-          Reconnect SSE
-        </button>
-        <button onclick="disconnect()" style="padding: 10px 20px; font-size: 16px;">
-          Disconnect
-        </button>
-        <button onclick="discoverTools()" style="padding: 10px 20px; font-size: 16px; margin-left: 10px;">
-          Discover Tools
-        </button>
-        <h3>Messages:</h3>
-        <div id="messages" style="border: 1px solid #ccc; height: 300px; overflow-y: auto; padding: 10px; background: #f5f5f5;"></div>
+      <div class="management-panel">
+        <div class="tools-section">
+          <div class="section-header">
+            <h3>Available Tools</h3>
+            <div class="header-controls">
+              <button onclick="discoverTools()">Refresh Tools</button>
+            </div>
+          </div>
+          <div id="tools-list" class="tools-list">
+            <div class="loading">Click "Refresh Tools" to load available tools</div>
+          </div>
+        </div>
+        
+        <div class="inspector-section">
+          <div class="section-header">
+            <h3>Tool Inspector</h3>
+            <div class="header-controls">
+              <button onclick="connectSSE()">Reconnect SSE</button>
+              <button onclick="disconnect()">Disconnect</button>
+            </div>
+          </div>
+          <div id="tool-inspector">
+            <div class="no-selection">Select a tool from the list to inspect and execute it</div>
+          </div>
+        </div>
+        
+        <div class="log-section">
+          <div class="section-header">
+            <h3>Activity Log</h3>
+            <div class="header-controls">
+              <button onclick="clearLog()">Clear</button>
+            </div>
+          </div>
+          <div id="messages" class="log-container"></div>
+        </div>
+      </div>
+      
+      <div class="status-bar">
+        <span>Server: ${MCP_SERVER}</span>
+        <span>Mode: ${CLIENT_MODE}</span>
+        <span id="connection-status">Connecting...</span>
       </div>
     `;
   } else {
     document.getElementById('content-area').innerHTML = `
-      <div style="padding: 20px; font-family: monospace;">
-        <h2>MCP Client</h2>
-        <p>Status: <span id="status">Waiting for FileMaker initialization...</span></p>
-        <p>Call <code>initializeClient(config)</code> to start</p>
+      <div class="waiting-panel">
+        <div class="waiting-message">
+          <h3>MCP Client</h3>
+          <p>Waiting for FileMaker initialization...</p>
+          <div class="status-indicator">
+            <div class="status-dot"></div>
+            <span>Ready to connect</span>
+          </div>
+        </div>
       </div>
     `;
   }
@@ -92,7 +125,8 @@ function connectSSE() {
     }
     
     console.log("SSE Connection opened successfully");
-    document.getElementById('status').textContent = "Connected";
+    const statusEl = document.getElementById('connection-status');
+    if (statusEl) statusEl.textContent = "Connected";
     
     const reader = response.body.getReader();
     const decoder = new TextDecoder();
@@ -102,7 +136,8 @@ function connectSSE() {
       reader.read().then(({ done, value }) => {
         if (done) {
           console.log("SSE stream ended");
-          document.getElementById('status').textContent = "Disconnected";
+          const statusEl = document.getElementById('connection-status');
+          if (statusEl) statusEl.textContent = "Disconnected";
           return;
         }
         
@@ -118,9 +153,7 @@ function connectSSE() {
             const data = line.slice(6); // Remove 'data: ' prefix
             if (data.trim()) {
               console.log("SSE Message received:", data);
-              const logDiv = document.getElementById('messages');
-              logDiv.innerHTML += `<div>${new Date().toLocaleTimeString()}: ${data}</div>`;
-              logDiv.scrollTop = logDiv.scrollHeight;
+              logMessage(data, "info");
             }
           }
         }
@@ -129,7 +162,8 @@ function connectSSE() {
         readStream();
       }).catch(error => {
         console.error("SSE read error:", error);
-        document.getElementById('status').textContent = "Read Error";
+        const statusEl = document.getElementById('connection-status');
+        if (statusEl) statusEl.textContent = "Read Error";
       });
     }
     
@@ -142,7 +176,8 @@ function connectSSE() {
   })
   .catch(error => {
     console.error("SSE connection error:", error);
-    document.getElementById('status').textContent = "Connection Failed";
+    const statusEl = document.getElementById('connection-status');
+    if (statusEl) statusEl.textContent = "Connection Failed";
   });
 }
 
@@ -173,7 +208,8 @@ function disconnect() {
   if (eventSource && eventSource.close) {
     eventSource.close();
     console.log("SSE Connection closed");
-    document.getElementById('status').textContent = "Disconnected";
+    const statusEl = document.getElementById('connection-status');
+    if (statusEl) statusEl.textContent = "Disconnected";
   }
 }
 
@@ -193,9 +229,7 @@ function discoverTools() {
   
   if (!sessionMatch) {
     console.log("No session ID found in SSE messages");
-    const logDiv = document.getElementById('messages');
-    logDiv.innerHTML += `<div><strong>${new Date().toLocaleTimeString()}: Error:</strong> No session ID available for tools discovery</div>`;
-    logDiv.scrollTop = logDiv.scrollHeight;
+    logMessage("No session ID available for tools discovery", "error");
     return;
   }
   
@@ -246,62 +280,377 @@ function discoverTools() {
       
       if (tools && Array.isArray(tools) && tools.length > 0) {
         console.log(`Found ${tools.length} total tools!`);
-        const logDiv = document.getElementById('messages');
-        logDiv.innerHTML += `<div><strong>${new Date().toLocaleTimeString()}: Found ${tools.length} total tools:</strong></div>`;
+        discoveredTools = tools; // Store tools globally
         
-        // Separate developer tools from connection tools for better display
+        // Separate developer tools from connection tools
         const developerTools = tools.filter(tool => 
           ['retrieve_profile', 'get_connections', 'add_connection', 'remove_connection', 
            'get_tools', 'update_tool', 'refresh_connection', 'preflight_connection',
-           'create_static_token', 'remove_static_token'].includes(tool.name)
+           'create_static_token', 'remove_static_token', 'update_persona'].includes(tool.name)
         );
         
         const connectionTools = tools.filter(tool => 
           !['retrieve_profile', 'get_connections', 'add_connection', 'remove_connection', 
             'get_tools', 'update_tool', 'refresh_connection', 'preflight_connection',
-            'create_static_token', 'remove_static_token'].includes(tool.name)
+            'create_static_token', 'remove_static_token', 'update_persona'].includes(tool.name)
         );
         
+        // Update tools list UI
+        const toolsList = document.getElementById('tools-list');
+        let toolsHTML = '';
+        
         if (developerTools.length > 0) {
-          logDiv.innerHTML += `<div><strong>Developer Tools (${developerTools.length}):</strong></div>`;
-          developerTools.forEach((tool, index) => {
-            console.log(`Developer ${index + 1}. ${tool.name} - ${tool.description}`);
-            logDiv.innerHTML += `<div>&nbsp;&nbsp;${index + 1}. ${tool.name} - ${tool.description}</div>`;
+          toolsHTML += `<div class="tools-category"><h4>Developer Tools (${developerTools.length})</h4></div>`;
+          developerTools.forEach(tool => {
+            toolsHTML += `
+              <div class="tool-item" onclick="showTool('${tool.name}')">
+                <div class="tool-header">
+                  <span class="tool-name">${tool.name}</span>
+                </div>
+                <div class="tool-description">${tool.description}</div>
+              </div>
+            `;
           });
         }
         
         if (connectionTools.length > 0) {
-          logDiv.innerHTML += `<div><strong>Connection Tools (${connectionTools.length}):</strong></div>`;
-          connectionTools.forEach((tool, index) => {
-            console.log(`Connection ${index + 1}. ${tool.name} - ${tool.description}`);
-            logDiv.innerHTML += `<div>&nbsp;&nbsp;${index + 1}. ${tool.name} - ${tool.description}</div>`;
+          toolsHTML += `<div class="tools-category"><h4>Connection Tools (${connectionTools.length})</h4></div>`;
+          connectionTools.forEach(tool => {
+            toolsHTML += `
+              <div class="tool-item" onclick="showTool('${tool.name}')">
+                <div class="tool-header">
+                  <span class="tool-name">${tool.name}</span>
+                </div>
+                <div class="tool-description">${tool.description}</div>
+              </div>
+            `;
           });
         }
         
-        logDiv.scrollTop = logDiv.scrollHeight;
+        toolsList.innerHTML = toolsHTML;
+        logMessage(`Discovered ${tools.length} tools (${developerTools.length} developer, ${connectionTools.length} connection)`, "success");
+        
+        // Send tools list to FileMaker
+        fmCallScript("HandleMCP_ToolList", JSON.stringify(tools));
       } else {
         console.log("No tools found in JSON-RPC response");
-        const logDiv = document.getElementById('messages');
-        logDiv.innerHTML += `<div>${new Date().toLocaleTimeString()}: No tools found in response</div>`;
-        logDiv.scrollTop = logDiv.scrollHeight;
+        document.getElementById('tools-list').innerHTML = '<div class="no-tools">No tools found</div>';
+        logMessage("No tools found in response", "error");
       }
       
     } catch (e) {
       console.log("Not JSON, raw text response:", text);
-      const logDiv = document.getElementById('messages');
-      logDiv.innerHTML += `<div>${new Date().toLocaleTimeString()}: Raw response: ${text.substring(0, 200)}${text.length > 200 ? '...' : ''}</div>`;
-      logDiv.scrollTop = logDiv.scrollHeight;
+      logMessage(`Raw response: ${text.substring(0, 200)}${text.length > 200 ? '...' : ''}`, "error");
     }
   })
   .catch(error => {
     console.error("Tools discovery error:", error);
-    const logDiv = document.getElementById('messages');
-    logDiv.innerHTML += `<div><strong>${new Date().toLocaleTimeString()}: Tools Error:</strong> ${error.message}</div>`;
-    logDiv.scrollTop = logDiv.scrollHeight;
+    logMessage(`Tools discovery error: ${error.message}`, "error");
   });
 }
+
+// Generate dynamic form for tool input schema
+function generateToolForm(tool) {
+  const schema = tool.inputSchema;
+  const properties = schema.properties || {};
+  const required = schema.required || [];
+  
+  let formHTML = `
+    <div class="tool-info">
+      <h4>${tool.name}</h4>
+      <p class="tool-description">${tool.description}</p>
+    </div>
+    <form id="tool-form" onsubmit="executeTool(event, '${tool.name}')">
+  `;
+  
+  // Generate form fields based on schema
+  Object.entries(properties).forEach(([fieldName, fieldSchema]) => {
+    const isRequired = required.includes(fieldName);
+    const fieldType = fieldSchema.type || 'string';
+    
+    formHTML += `
+      <div class="form-field">
+        <label for="${fieldName}">
+          ${fieldName}
+          ${isRequired ? '<span class="required">*</span>' : ''}
+        </label>
+    `;
+    
+    if (fieldSchema.description) {
+      formHTML += `<p class="field-description">${fieldSchema.description}</p>`;
+    }
+    
+    // Generate appropriate input based on field type
+    switch (fieldType) {
+      case 'boolean':
+        formHTML += `
+          <select name="${fieldName}" ${isRequired ? 'required' : ''}>
+            <option value="">Select...</option>
+            <option value="true">True</option>
+            <option value="false">False</option>
+          </select>
+        `;
+        break;
+      case 'number':
+      case 'integer':
+        formHTML += `
+          <input type="number" name="${fieldName}" ${isRequired ? 'required' : ''} 
+                 ${fieldType === 'integer' ? 'step="1"' : 'step="any"'}>
+        `;
+        break;
+      case 'array':
+        formHTML += `
+          <textarea name="${fieldName}" placeholder="Enter JSON array, e.g., [&quot;item1&quot;, &quot;item2&quot;]" 
+                    ${isRequired ? 'required' : ''}></textarea>
+        `;
+        break;
+      case 'object':
+        formHTML += `
+          <textarea name="${fieldName}" placeholder="Enter JSON object, e.g., {&quot;key&quot;: &quot;value&quot;}" 
+                    ${isRequired ? 'required' : ''}></textarea>
+        `;
+        break;
+      default: // string
+        if (fieldSchema.maxLength && fieldSchema.maxLength > 100) {
+          formHTML += `
+            <textarea name="${fieldName}" ${isRequired ? 'required' : ''} 
+                      ${fieldSchema.maxLength ? `maxlength="${fieldSchema.maxLength}"` : ''}></textarea>
+          `;
+        } else {
+          formHTML += `
+            <input type="text" name="${fieldName}" ${isRequired ? 'required' : ''} 
+                   ${fieldSchema.maxLength ? `maxlength="${fieldSchema.maxLength}"` : ''}>
+          `;
+        }
+        break;
+    }
+    
+    formHTML += `</div>`;
+  });
+  
+  formHTML += `
+      <div class="form-actions">
+        <button type="submit">Execute Tool</button>
+        <button type="button" onclick="showToolSchema('${tool.name}')">View Schema</button>
+      </div>
+    </form>
+    <div id="tool-result"></div>
+  `;
+  
+  return formHTML;
+}
+
+// Execute a tool with form data
+function executeTool(event, toolName) {
+  event.preventDefault();
+  
+  const formData = new FormData(event.target);
+  const params = {};
+  
+  // Convert form data to proper types based on schema
+  const tool = discoveredTools.find(t => t.name === toolName);
+  if (!tool) {
+    logMessage("Error: Tool not found", "error");
+    return;
+  }
+  
+  const properties = tool.inputSchema.properties || {};
+  
+  for (const [key, value] of formData.entries()) {
+    if (value === '') continue; // Skip empty values
+    
+    const fieldSchema = properties[key];
+    const fieldType = fieldSchema?.type || 'string';
+    
+    try {
+      switch (fieldType) {
+        case 'boolean':
+          params[key] = value === 'true';
+          break;
+        case 'number':
+          params[key] = parseFloat(value);
+          break;
+        case 'integer':
+          params[key] = parseInt(value, 10);
+          break;
+        case 'array':
+        case 'object':
+          params[key] = JSON.parse(value);
+          break;
+        default:
+          params[key] = value;
+          break;
+      }
+    } catch (e) {
+      logMessage(`Error parsing ${key}: ${e.message}`, "error");
+      return;
+    }
+  }
+  
+  // Execute the tool
+  callTool(toolName, params);
+}
+
+// Call a tool via JSON-RPC
+function callTool(toolName, params = {}) {
+  if (!isInitialized || !MCP_SERVER || !AUTH_TOKEN) {
+    logMessage("Client not initialized", "error");
+    return;
+  }
+  
+  // Get session ID from last SSE message
+  const messagesDiv = document.getElementById('messages');
+  const lastMessage = messagesDiv ? messagesDiv.lastElementChild?.textContent : '';
+  const sessionMatch = lastMessage.match(/\/messages\?sessionId=([^"]+)/);
+  
+  if (!sessionMatch) {
+    logMessage("No session ID available for tool execution", "error");
+    return;
+  }
+  
+  const sessionId = sessionMatch[1];
+  const messagesUrl = `${MCP_SERVER.replace('/sse', '')}/messages?sessionId=${sessionId}`;
+  const jsonRpcRequest = {
+    jsonrpc: "2.0",
+    id: Date.now(),
+    method: "tools/call",
+    params: {
+      name: toolName,
+      arguments: params
+    }
+  };
+  
+  logMessage(`Executing tool: ${toolName}`, "info");
+  console.log("Tool execution request:", jsonRpcRequest);
+  
+  fetch(messagesUrl, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'Authorization': `Bearer ${AUTH_TOKEN}`,
+      'Accept': 'application/json'
+    },
+    body: JSON.stringify(jsonRpcRequest)
+  })
+  .then(response => {
+    if (!response.ok) {
+      return response.text().then(errorText => {
+        throw new Error(`HTTP ${response.status}: ${errorText}`);
+      });
+    }
+    return response.json();
+  })
+  .then(result => {
+    console.log("Tool execution result:", result);
+    displayToolResult(toolName, result);
+    
+    // Also send result to FileMaker
+    fmCallScript("HandleMCP_ToolResponse", JSON.stringify({
+      tool: toolName,
+      params: params,
+      result: result
+    }));
+  })
+  .catch(error => {
+    console.error("Tool execution error:", error);
+    logMessage(`Tool execution failed: ${error.message}`, "error");
+    
+    // Send error to FileMaker
+    fmCallScript("HandleMCP_Error", `Tool execution failed: ${error.message}`);
+  });
+}
+
+// Display tool execution result
+function displayToolResult(toolName, result) {
+  const resultDiv = document.getElementById('tool-result');
+  if (!resultDiv) return;
+  
+  let resultHTML = `
+    <div class="tool-result">
+      <h4>Result for ${toolName}</h4>
+  `;
+  
+  if (result.error) {
+    resultHTML += `
+      <div class="result-error">
+        <strong>Error:</strong> ${result.error.message || result.error}
+      </div>
+    `;
+  } else if (result.result) {
+    resultHTML += `
+      <div class="result-success">
+        <pre>${JSON.stringify(result.result, null, 2)}</pre>
+      </div>
+    `;
+  }
+  
+  resultHTML += `</div>`;
+  resultDiv.innerHTML = resultHTML;
+  
+  logMessage(`Tool ${toolName} executed successfully`, "success");
+}
+
+// Show tool in inspector
+function showTool(toolName) {
+  const tool = discoveredTools.find(t => t.name === toolName);
+  if (!tool) return;
+  
+  const inspector = document.getElementById('tool-inspector');
+  inspector.innerHTML = generateToolForm(tool);
+}
+
+// Show tool schema
+function showToolSchema(toolName) {
+  const tool = discoveredTools.find(t => t.name === toolName);
+  if (!tool) return;
+  
+  const inspector = document.getElementById('tool-inspector');
+  inspector.innerHTML = `
+    <div class="tool-info">
+      <h4>${tool.name}</h4>
+      <p class="tool-description">${tool.description}</p>
+    </div>
+    <div class="schema-viewer">
+      <h5>Input Schema:</h5>
+      <pre class="json-display">${JSON.stringify(tool.inputSchema, null, 2)}</pre>
+      <button onclick="showTool('${toolName}')">Back to Form</button>
+    </div>
+  `;
+}
+
+// Utility function for logging
+function logMessage(message, type = "info") {
+  const logDiv = document.getElementById('messages');
+  const timestamp = new Date().toLocaleTimeString();
+  const className = type === "error" ? "error" : type === "success" ? "success" : "info";
+  
+  logDiv.innerHTML += `<div class="log-entry ${className}">
+    <span class="timestamp">${timestamp}</span>: ${message}
+  </div>`;
+  logDiv.scrollTop = logDiv.scrollHeight;
+}
+
+// Clear log
+function clearLog() {
+  document.getElementById('messages').innerHTML = '';
+}
+
+// FileMaker-callable function to execute tools
+window.callToolFromFileMaker = function(toolName, paramsJson) {
+  try {
+    const params = paramsJson ? JSON.parse(paramsJson) : {};
+    callTool(toolName, params);
+  } catch (e) {
+    logMessage(`Invalid parameters for ${toolName}: ${e.message}`, "error");
+    fmCallScript("HandleMCP_Error", `Invalid parameters: ${e.message}`);
+  }
+};
 
 // Make functions global
 window.connectSSE = connectSSE;
 window.disconnect = disconnect;
 window.discoverTools = discoverTools;
+window.executeTool = executeTool;
+window.showTool = showTool;
+window.showToolSchema = showToolSchema;
+window.clearLog = clearLog;
