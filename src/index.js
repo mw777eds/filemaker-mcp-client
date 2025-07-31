@@ -772,17 +772,28 @@ function displayToolResult(toolName, result) {
   } else if (result.result) {
     let displayResult = result.result;
     
-    // Special handling for get_tools - extract the actual tools array from nested structure
-    if (toolName === 'get_tools' && result.result.content && Array.isArray(result.result.content)) {
+    // Special handling for tools that return nested content structures
+    if (result.result.content && Array.isArray(result.result.content)) {
       try {
         const textContent = result.result.content.find(item => item.type === 'text');
         if (textContent && textContent.text) {
-          const parsedTools = JSON.parse(textContent.text);
-          displayResult = parsedTools;
-          logMessage(`Found ${parsedTools.length} tools in get_tools response`, "info");
+          const parsedContent = JSON.parse(textContent.text);
+          displayResult = parsedContent;
+          
+          // Log specific messages based on tool type
+          if (toolName === 'get_tools') {
+            logMessage(`Found ${parsedContent.length} tools in get_tools response`, "info");
+          } else if (toolName === 'get_connections') {
+            const connections = parsedContent.connections || parsedContent || [];
+            logMessage(`Found ${connections.length} connections in get_connections response`, "info");
+          } else if (toolName === 'retrieve_profile') {
+            logMessage(`Retrieved profile data successfully`, "info");
+          } else {
+            logMessage(`Parsed nested response for ${toolName}`, "info");
+          }
         }
       } catch (e) {
-        logMessage(`Error parsing get_tools response: ${e.message}`, "error");
+        logMessage(`Error parsing ${toolName} response: ${e.message}`, "error");
       }
     }
     
@@ -801,8 +812,8 @@ function displayToolResult(toolName, result) {
       }, 1000); // Wait 1 second for server to process
     }
     
-    // If this was get_connections, show connection count
-    if (toolName === 'get_connections') {
+    // If this was get_connections, show connection count (fallback for non-nested responses)
+    if (toolName === 'get_connections' && !result.result.content) {
       const connections = result.result.connections || result.result || [];
       logMessage(`Found ${connections.length} connections`, "info");
     }
