@@ -2799,8 +2799,8 @@ function populateUpdateToolForm() {
     console.log('Available FM tools:', fmToolsData.map(t => ({ Name: t.Name, Title: t.Title })));
     
     const matchingFMTool = fmToolsData.find(fmTool => {
-      console.log(`Comparing "${fmTool.Title}" with "${toolName}"`);
-      return fmTool.Title === toolName;
+      console.log(`Comparing "${fmTool.Name}" with "${toolName}"`);
+      return fmTool.Name === toolName;
     });
     
     console.log('Matching FM tool found:', matchingFMTool);
