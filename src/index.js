@@ -301,7 +301,7 @@ function startKeepAlive() {
     clearInterval(keepAliveInterval);
   }
   
-  // Send a ping every 30 seconds to keep connection alive
+  // Send a ping every 2 minutes to keep connection alive
   keepAliveInterval = setInterval(() => {
     if (currentSessionId && MCP_SERVER && AUTH_TOKEN) {
       const messagesUrl = `${MCP_SERVER.replace('/sse', '')}/messages?sessionId=${currentSessionId}`;
@@ -334,7 +334,7 @@ function startKeepAlive() {
         attemptReconnect();
       });
     }
-  }, 30000); // 30 seconds
+  }, 120000); // 2 minutes
 }
 
 // Attempt to reconnect with exponential backoff
@@ -1109,8 +1109,7 @@ function logMessage(message, type = "info") {
     </div>
   `;
   
-  logDiv.innerHTML += logEntry;
-  logDiv.scrollTop = logDiv.scrollHeight;
+  logDiv.insertAdjacentHTML('afterbegin', logEntry);
 }
 
 // Clear log
