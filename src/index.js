@@ -277,7 +277,10 @@ document.addEventListener('DOMContentLoaded', () => {
 
 // Call FileMaker script when everything is fully loaded
 window.addEventListener('load', () => {
-  fmCallScript("RequestMCPClientConfig", "");
+  // Add a timeout to ensure FileMaker is available
+  setTimeout(() => {
+    fmCallScript("RequestMCPClientConfig", "");
+  }, 500);
 });
 
 function disconnect() {
