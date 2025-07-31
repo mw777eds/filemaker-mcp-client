@@ -283,6 +283,96 @@ window.markScriptCallComplete = function(scriptName) {
   }
 };
 
+
+// Create collapsible JSON with copy functionality
+function createCollapsibleJSON(data, level = 0, originalData = null) {
+  // Store original data at root level
+  if (originalData === null) originalData = data;
+  
+  const id = `json-${Math.random().toString(36).substr(2, 9)}`;
+  
+  // Add copy button at root level
+  let copyButton = '';
+  if (level === 0) {
+    copyButton = `<button class="json-copy-btn" onclick="copyJSON('${id}-original')" style="float: right; margin-bottom: 8px; padding: 4px 8px; font-size: 11px; background-color: #6c757d; color: white; border: 1px solid #6c757d; border-radius: 3px; cursor: pointer;">Copy JSON</button>
+    <textarea id="${id}-original" style="display: none;">${JSON.stringify(originalData, null, 2)}</textarea>
+    <div style="clear: both;"></div>`;
+  }
+  
+  if (typeof data !== 'object' || data === null) {
+    return copyButton + `<span class="json-primitive" style="color: #008000;">${JSON.stringify(data)}</span>`;
+  }
+  
+  if (Array.isArray(data)) {
+    if (data.length === 0) return copyButton + '<span class="json-primitive" style="color: #008000;">[]</span>';
+    
+    let html = copyButton + `<span class="json-toggle" onclick="toggleJSON('${id}')" id="${id}-toggle" style="cursor: pointer; user-select: none; color: #666; font-family: monospace;">▼</span> [`;
+    html += `<div class="json-collapsible" id="${id}" style="font-family: monospace; font-size: 12px;">`;
+    
+    data.forEach((item, index) => {
+      html += `<div style="margin-left: 20px;">`;
+      html += createCollapsibleJSON(item, level + 1, originalData);
+      if (index < data.length - 1) html += ',';
+      html += '</div>';
+    });
+    
+    html += '</div>]';
+    return html;
+  }
+  
+  // Object
+  const keys = Object.keys(data);
+  if (keys.length === 0) return copyButton + '<span class="json-primitive" style="color: #008000;">{}</span>';
+  
+  let html = copyButton + `<span class="json-toggle" onclick="toggleJSON('${id}')" id="${id}-toggle" style="cursor: pointer; user-select: none; color: #666; font-family: monospace;">▼</span> {`;
+  html += `<div class="json-collapsible" id="${id}" style="font-family: monospace; font-size: 12px;">`;
+  
+  keys.forEach((key, index) => {
+    html += `<div style="margin-left: 20px;">`;
+    html += `<span class="json-key" style="color: #0066cc; font-weight: bold;">"${key}"</span>: `;
+    html += createCollapsibleJSON(data[key], level + 1, originalData);
+    if (index < keys.length - 1) html += ',';
+    html += '</div>';
+  });
+  
+  html += '</div>}';
+  return html;
+}
+
+function toggleJSON(id) {
+  const content = document.getElementById(id);
+  const toggle = document.getElementById(id + '-toggle');
+  
+  if (content.style.display === 'none') {
+    content.style.display = 'block';
+    toggle.textContent = '▼';
+  } else {
+    content.style.display = 'none';
+    toggle.textContent = '▶';
+  }
+}
+
+function copyJSON(textareaId) {
+  const textarea = document.getElementById(textareaId);
+  textarea.select();
+  textarea.setSelectionRange(0, 99999); // For mobile devices
+  
+  try {
+    document.execCommand('copy');
+    // Show brief success feedback
+    const btn = event.target;
+    const originalText = btn.textContent;
+    btn.textContent = 'Copied!';
+    btn.style.backgroundColor = '#28a745';
+    setTimeout(() => {
+      btn.textContent = originalText;
+      btn.style.backgroundColor = '#6c757d';
+    }, 1000);
+  } catch (err) {
+    logMessage(`Failed to copy JSON: ${err.message}`, "error");
+  }
+}
+
 // Initialize waiting state on page load
 document.addEventListener('DOMContentLoaded', () => {
   initializeUI();
@@ -944,7 +1034,7 @@ function displayToolResult(toolName, result) {
             <button class="tab-btn" onclick="switchResultTab('tool-list')">Tool List</button>
           </div>
           <div class="tab-content active" id="raw-json-tab">
-            <pre>${JSON.stringify(displayResult, null, 2)}</pre>
+            <div class="json-viewer">${createCollapsibleJSON(displayResult)}</div>
           </div>
           <div class="tab-content" id="tool-list-tab">
             ${generateToolListView(parsedContent)}
@@ -954,7 +1044,7 @@ function displayToolResult(toolName, result) {
     } else {
       resultHTML += `
         <div class="result-success">
-          <pre>${JSON.stringify(displayResult, null, 2)}</pre>
+          <div class="json-viewer">${createCollapsibleJSON(displayResult)}</div>
         </div>
       `;
     }
@@ -1041,7 +1131,7 @@ function showToolSchema(toolName) {
     </div>
     <div class="schema-viewer">
       <h5>Input Schema:</h5>
-      <pre class="json-display">${JSON.stringify(tool.inputSchema, null, 2)}</pre>
+      <div class="json-viewer">${createCollapsibleJSON(tool.inputSchema)}</div>
       <button onclick="showTool('${toolName}')">Back to Form</button>
     </div>
   `;
@@ -1479,3 +1569,5 @@ window.deleteTool = deleteTool;
 window.switchResultTab = switchResultTab;
 window.toggleToolEditor = toggleToolEditor;
 window.updateToolFromEditor = updateToolFromEditor;
+window.toggleJSON = toggleJSON;
+window.copyJSON = copyJSON;

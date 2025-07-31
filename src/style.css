@@ -1060,3 +1060,35 @@ button.secondary:hover {
   font-size: 12px;
   margin-bottom: 0;
 }
+
+/* JSON Viewer Styles */
+.json-viewer {
+  font-family: monospace;
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.json-copy-btn:hover {
+  background-color: #5a6268 !important;
+}
+
+.json-toggle {
+  cursor: pointer;
+  user-select: none;
+  color: #666;
+  font-family: monospace;
+}
+
+.json-key {
+  color: #0066cc;
+  font-weight: bold;
+}
+
+.json-primitive {
+  color: #008000;
+}
+
+.json-collapsible {
+  font-family: monospace;
+  font-size: 12px;
+}
