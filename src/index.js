@@ -2717,25 +2717,62 @@ function updateToolFromFM(toolId, toolName) {
     return;
   }
   
-  // The FileMaker tool data is already structured - no need to parse JSON
-  const params = {
-    ID: toolId,
-    Title: matchingFMTool.Title,
-    Description: matchingFMTool.Description,
-    Enabled: matchingFMTool.Enabled,
-    InputSchema: matchingFMTool.InputSchema
-  };
-  
-  logMessage(`Updating tool ${toolName} from FileMaker data`, "info");
-  console.log('FM Tool data being used:', matchingFMTool);
-  console.log('Update params:', params);
-  
-  // Use silent tool call to avoid showing result in inspector
-  callToolSilently('update_tool', params);
-  
-  // Close the editor after submitting if we're in the tool list view
-  if (typeof toggleToolEditor === 'function') {
-    toggleToolEditor(toolId);
+  // First, populate the form fields with FileMaker data to show visual feedback
+  const form = document.getElementById('update-tool-form');
+  if (form) {
+    // Populate Name field
+    const nameField = form.querySelector('input[name="Name"]');
+    if (nameField) {
+      nameField.value = matchingFMTool.Name;
+    }
+    
+    // Populate Title field
+    const titleField = form.querySelector('input[name="Title"]');
+    if (titleField) {
+      titleField.value = matchingFMTool.Title || '';
+    }
+    
+    // Populate Enabled field
+    const enabledField = form.querySelector('select[name="Enabled"]');
+    if (enabledField) {
+      enabledField.value = matchingFMTool.Enabled ? 'true' : 'false';
+    }
+    
+    // Populate Description field
+    const descriptionField = form.querySelector('textarea[name="Description"]');
+    if (descriptionField) {
+      descriptionField.value = matchingFMTool.Description || '';
+    }
+    
+    // Populate InputSchema field
+    const inputSchemaField = form.querySelector('textarea[name="InputSchema"]');
+    if (inputSchemaField) {
+      inputSchemaField.value = JSON.stringify(matchingFMTool.InputSchema || {}, null, 2);
+    }
+    
+    logMessage(`Populated form fields with FileMaker data for ${toolName}`, "success");
+    showToast(`Form updated with FileMaker data for ${toolName}`, "success");
+  } else {
+    // Fallback: if no form found, execute the update directly
+    const params = {
+      ID: toolId,
+      Title: matchingFMTool.Title,
+      Description: matchingFMTool.Description,
+      Enabled: matchingFMTool.Enabled,
+      InputSchema: matchingFMTool.InputSchema
+    };
+    
+    logMessage(`Updating tool ${toolName} from FileMaker data (no form found)`, "info");
+    console.log('FM Tool data being used:', matchingFMTool);
+    console.log('Update params:', params);
+    
+    // Use silent tool call to avoid showing result in inspector
+    callToolSilently('update_tool', params);
+    
+    // Close the editor after submitting if we're in the tool list view
+    if (typeof toggleToolEditor === 'function') {
+      toggleToolEditor(toolId);
+    }
   }
 }
 
