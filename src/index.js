@@ -515,16 +515,17 @@ function discoverTools() {
     return;
   }
   
+  // First get the standard tools list (enabled tools)
   const sessionId = currentSessionId;
   const messagesUrl = `${MCP_SERVER.replace('/sse', '')}/messages?sessionId=${sessionId}`;
-  const jsonRpcRequest = {
+  const toolsListRequest = {
     jsonrpc: "2.0",
     id: Date.now(),
     method: "tools/list",
     params: {}
   };
   
-  console.log("JSON-RPC Request:", JSON.stringify(jsonRpcRequest, null, 2));
+  console.log("JSON-RPC Request (tools/list):", JSON.stringify(toolsListRequest, null, 2));
   console.log("Sending to:", messagesUrl);
   
   fetch(messagesUrl, {
@@ -534,7 +535,7 @@ function discoverTools() {
       'Authorization': `Bearer ${AUTH_TOKEN}`,
       'Accept': 'application/json'
     },
-    body: JSON.stringify(jsonRpcRequest)
+    body: JSON.stringify(toolsListRequest)
   })
   .then(response => {
     console.log("Response Status:", response.status);
@@ -554,6 +555,11 @@ function discoverTools() {
     
     if (text === "Accepted") {
       logMessage("Tools discovery request sent, waiting for SSE response...", "info");
+      
+      // After tools/list is sent, also call get_tools to get ALL tools including disabled ones
+      setTimeout(() => {
+        callGetToolsForComplete();
+      }, 500); // Wait a bit for the first request to process
     } else {
       logMessage(`Unexpected response: ${text}`, "error");
     }
@@ -561,6 +567,64 @@ function discoverTools() {
   .catch(error => {
     console.error("Tools discovery error:", error);
     logMessage(`Tools discovery error: ${error.message}`, "error");
+  });
+}
+
+// Call get_tools to get complete list including disabled tools
+function callGetToolsForComplete() {
+  if (!currentSessionId) {
+    logMessage("No session ID available for get_tools", "error");
+    return;
+  }
+  
+  console.log("--- Calling get_tools for complete tool list ---");
+  
+  const sessionId = currentSessionId;
+  const messagesUrl = `${MCP_SERVER.replace('/sse', '')}/messages?sessionId=${sessionId}`;
+  const getToolsRequest = {
+    jsonrpc: "2.0",
+    id: Date.now(),
+    method: "tools/call",
+    params: {
+      name: "get_tools",
+      arguments: {}
+    }
+  };
+  
+  // Track this request
+  pendingToolRequests.set(getToolsRequest.id, { toolName: 'get_tools', params: {} });
+  
+  console.log("JSON-RPC Request (get_tools):", JSON.stringify(getToolsRequest, null, 2));
+  
+  fetch(messagesUrl, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'Authorization': `Bearer ${AUTH_TOKEN}`,
+      'Accept': 'application/json'
+    },
+    body: JSON.stringify(getToolsRequest)
+  })
+  .then(response => {
+    if (!response.ok) {
+      return response.text().then(errorText => {
+        throw new Error(`HTTP ${response.status}: ${errorText}`);
+      });
+    }
+    return response.text();
+  })
+  .then(text => {
+    console.log("get_tools response:", text);
+    
+    if (text === "Accepted") {
+      logMessage("get_tools request sent, waiting for complete tool list...", "info");
+    } else {
+      logMessage(`Unexpected get_tools response: ${text}`, "error");
+    }
+  })
+  .catch(error => {
+    console.error("get_tools error:", error);
+    logMessage(`get_tools error: ${error.message}`, "error");
   });
 }
 
@@ -856,16 +920,19 @@ function displayToolResult(toolName, result) {
               });
             }
           } else if (toolName === 'get_tools') {
-            // Process get_tools response and update the main tools list
+            // Process get_tools response and merge with existing tools list
             if (Array.isArray(parsedContent) && parsedContent.length > 0) {
-              // Update the global discoveredTools with the fresh data from get_tools
-              discoveredTools = parsedContent;
-              
               // Log all tools found including their enabled status
               logMessage(`get_tools found ${parsedContent.length} tools: ${parsedContent.map(t => `${t.name}(${t.Enabled !== false ? 'enabled' : 'disabled'})`).join(', ')}`, "info");
               
+              // Merge get_tools results with existing discoveredTools
+              // get_tools has the complete list with enabled/disabled status
+              // tools/list has the basic tool definitions
+              const mergedTools = mergeToolLists(discoveredTools, parsedContent);
+              discoveredTools = mergedTools;
+              
               // Re-process the tools display to show ALL tools including disabled ones
-              processToolsResponse({ result: { tools: parsedContent } });
+              processToolsResponse({ result: { tools: mergedTools } });
               
               // Check for orphaned tools (tools that exist but have no parent connection)
               const orphanedTools = parsedContent.filter(tool => 
@@ -1193,6 +1260,47 @@ function deleteTool(toolId, toolName) {
     
     callTool('update_tool', params);
   }
+}
+
+// Merge tools from tools/list (basic definitions) with get_tools (complete with status)
+function mergeToolLists(basicTools, completeTools) {
+  const merged = [];
+  const completeToolsMap = new Map();
+  
+  // Create a map of complete tools by name for easy lookup
+  completeTools.forEach(tool => {
+    completeToolsMap.set(tool.name || tool.Name, tool);
+  });
+  
+  // Start with basic tools and enhance with complete tool data
+  basicTools.forEach(basicTool => {
+    const completeTool = completeToolsMap.get(basicTool.name);
+    if (completeTool) {
+      // Merge basic tool definition with complete tool data
+      merged.push({
+        ...basicTool,
+        ID: completeTool.ID,
+        Enabled: completeTool.Enabled,
+        Title: completeTool.Title || basicTool.name
+      });
+      completeToolsMap.delete(basicTool.name); // Remove from map
+    } else {
+      // Keep basic tool as-is (assume enabled if not in complete list)
+      merged.push({
+        ...basicTool,
+        Enabled: true
+      });
+    }
+  });
+  
+  // Add any remaining tools from complete list that weren't in basic list
+  completeToolsMap.forEach(tool => {
+    merged.push(tool);
+  });
+  
+  logMessage(`Merged tool lists: ${basicTools.length} basic + ${completeTools.length} complete = ${merged.length} total`, "info");
+  
+  return merged;
 }
 
 // Make functions global
