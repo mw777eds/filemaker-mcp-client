@@ -464,8 +464,8 @@ function processToolsResponse(result) {
             </div>
             <div class="tool-description">${tool.description || 'No description available'}</div>
             <div class="tool-meta">
-              <span class="tool-enabled ${tool.Enabled ? 'enabled' : 'disabled'}">
-                ${tool.Enabled ? 'Enabled' : 'Disabled'}
+              <span class="tool-enabled ${(tool.Enabled !== false) ? 'enabled' : 'disabled'}">
+                ${(tool.Enabled !== false) ? 'Enabled' : 'Disabled'}
               </span>
               ${tool.ID ? `
                 <button onclick="disableTool('${tool.ID}', '${tool.name}')" style="margin-left: 8px; padding: 2px 6px; font-size: 10px; background-color: #ffc107; border-color: #ffc107;">Disable</button>
