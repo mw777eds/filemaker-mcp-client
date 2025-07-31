@@ -525,6 +525,23 @@ function generateToolForm(tool) {
     <form id="tool-form" onsubmit="executeTool(event, '${tool.name}')">
   `;
   
+  // Add helpful hints for specific tools
+  if (tool.name === 'add_connection') {
+    formHTML += `
+      <div style="background: #e7f3ff; border: 1px solid #b3d9ff; padding: 8px; margin-bottom: 12px; border-radius: 4px; font-size: 12px;">
+        <strong>Tip:</strong> After adding a connection, the tools list will automatically refresh to show new connection-specific tools.
+      </div>
+    `;
+  }
+  
+  if (tool.name === 'get_connections') {
+    formHTML += `
+      <div style="background: #fff3cd; border: 1px solid #ffeaa7; padding: 8px; margin-bottom: 12px; border-radius: 4px; font-size: 12px;">
+        <strong>Note:</strong> This will show all configured connections and their associated tools.
+      </div>
+    `;
+  }
+  
   // Generate form fields based on schema
   Object.entries(properties).forEach(([fieldName, fieldSchema]) => {
     const isRequired = required.includes(fieldName);
@@ -751,18 +768,32 @@ function displayToolResult(toolName, result) {
         <strong>Error:</strong> ${result.error.message || result.error}
       </div>
     `;
+    logMessage(`Tool ${toolName} failed: ${result.error.message || result.error}`, "error");
   } else if (result.result) {
     resultHTML += `
       <div class="result-success">
         <pre>${JSON.stringify(result.result, null, 2)}</pre>
       </div>
     `;
+    logMessage(`Tool ${toolName} executed successfully`, "success");
+    
+    // If this was add_connection, automatically refresh tools and connections
+    if (toolName === 'add_connection') {
+      logMessage("Connection added successfully, refreshing tools...", "info");
+      setTimeout(() => {
+        discoverTools();
+      }, 1000); // Wait 1 second for server to process
+    }
+    
+    // If this was get_connections, show connection count
+    if (toolName === 'get_connections') {
+      const connections = result.result.connections || result.result || [];
+      logMessage(`Found ${connections.length} connections`, "info");
+    }
   }
   
   resultHTML += `</div>`;
   resultDiv.innerHTML = resultHTML;
-  
-  logMessage(`Tool ${toolName} executed successfully`, "success");
 }
 
 // Show tool in inspector
