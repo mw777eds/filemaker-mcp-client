@@ -395,20 +395,17 @@ function processToolsResponse(result) {
     discoveredTools = tools; // Store tools globally
     
     // Separate developer tools from connection tools
-    const developerTools = tools.filter(tool => 
-      ['retrieve_profile', 'get_connections', 'add_connection', 'remove_connection', 
+    const developerToolNames = ['retrieve_profile', 'get_connections', 'add_connection', 'remove_connection', 
        'get_tools', 'update_tool', 'refresh_connection', 'preflight_connection',
-       'create_static_token', 'remove_static_token', 'update_persona'].includes(tool.name)
-    );
+       'create_static_token', 'remove_static_token', 'update_persona'];
     
-    const connectionTools = tools.filter(tool => 
-      !['retrieve_profile', 'get_connections', 'add_connection', 'remove_connection', 
-        'get_tools', 'update_tool', 'refresh_connection', 'preflight_connection',
-        'create_static_token', 'remove_static_token', 'update_persona'].includes(tool.name)
-    );
+    const developerTools = tools.filter(tool => developerToolNames.includes(tool.name));
+    const connectionTools = tools.filter(tool => !developerToolNames.includes(tool.name));
     
     // Log all tools to ensure none are being filtered out
     logMessage(`All tools found: ${tools.map(t => `${t.name}(${t.Enabled !== false ? 'enabled' : 'disabled'})`).join(', ')}`, "info");
+    logMessage(`Developer tools: ${developerTools.map(t => t.name).join(', ')}`, "info");
+    logMessage(`Connection tools: ${connectionTools.map(t => t.name).join(', ')}`, "info");
     
     // Check for orphaned tools when no connections exist
     if (connectionTools.length > 0) {
