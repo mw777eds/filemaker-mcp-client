@@ -26,6 +26,7 @@ debugLog('Script loaded, isInitialized:', isInitialized);
 
 // Store discovered tools globally
 let discoveredTools = [];
+let fmToolsData = []; // Store FileMaker tools data
 let currentSessionId = null;
 let pendingToolRequests = new Map(); // Track pending tool execution requests
 let keepAliveInterval = null;
@@ -95,6 +96,7 @@ function initializeUI() {
           <div class="section-header">
             <h3>Available Tools</h3>
             <div class="header-controls">
+              <button onclick="getFMTools()">Get FM Tools</button>
               <button onclick="discoverTools()">Refresh Tools</button>
             </div>
           </div>
@@ -1764,6 +1766,9 @@ function generateToolEditor(tool) {
   const toolId = tool.ID;
   const toolName = tool.name || tool.Name;
   
+  // Check if there's a matching FM tool
+  const matchingFMTool = fmToolsData.find(fmTool => fmTool.Title === toolName);
+  
   // Determine if this is a table/container tool (auto-generated) vs script tool (user-defined)
   // Table/container tools typically have patterns like: create_table_record, search_table_records, upload_table_field_file, etc.
   const isTableOrContainerTool = /^(create|search|update|delete|upload|get)_\w+_(record|records|file|link)$/.test(toolName) ||
@@ -1776,6 +1781,17 @@ function generateToolEditor(tool) {
         <button type="button" onclick="copyToolId('${toolId}')" style="width: 100%; text-align: left; background-color: #f8f9fa; border: 1px solid #ced4da; padding: 8px 12px; border-radius: 4px; font-family: monospace; font-size: 12px; cursor: pointer; color: #495057;">${toolId}</button>
       </div>
   `;
+  
+  // Add "Update Tool from FM" button if there's a matching FM tool
+  if (matchingFMTool) {
+    formHTML += `
+      <div class="editor-field">
+        <button type="button" onclick="updateToolFromFM('${toolId}', '${toolName}')" style="width: 100%; background-color: #17a2b8; color: white; border: 1px solid #17a2b8; padding: 8px 12px; border-radius: 4px; font-size: 12px; cursor: pointer; margin-bottom: 12px;">
+          Update Tool from FM
+        </button>
+      </div>
+    `;
+  }
   
   if (isTableOrContainerTool) {
     // For table/container tools, make most fields read-only except Enabled
@@ -2542,6 +2558,67 @@ function toggleToolEnabled(event, toolId, toolName, currentEnabled) {
   enabledSpan.setAttribute('oncontextmenu', `toggleToolEnabled(event, '${toolId}', '${toolName}', ${newEnabled})`);
 }
 
+// Get FileMaker tools data
+function getFMTools() {
+  logMessage("Requesting FileMaker tools data...", "info");
+  fmCallScript("GetFMTools", "");
+}
+
+// Called by FileMaker script with tools data
+window.receiveFMToolsData = function(toolsDataJson) {
+  try {
+    const toolsData = JSON.parse(toolsDataJson);
+    fmToolsData = toolsData;
+    logMessage(`Received ${toolsData.length} tools from FileMaker`, "success");
+    
+    // Log the tool names for debugging
+    const toolNames = toolsData.map(tool => tool.Title).join(', ');
+    logMessage(`FM Tool names: ${toolNames}`, "info");
+    
+    showToast(`Loaded ${toolsData.length} FileMaker tools`, "success");
+  } catch (e) {
+    logMessage(`Error parsing FileMaker tools data: ${e.message}`, "error");
+    showToast("Failed to load FileMaker tools", "error");
+  }
+};
+
+// Update tool from FileMaker data
+function updateToolFromFM(toolId, toolName) {
+  const matchingFMTool = fmToolsData.find(fmTool => fmTool.Title === toolName);
+  
+  if (!matchingFMTool) {
+    logMessage(`No matching FileMaker tool found for ${toolName}`, "error");
+    return;
+  }
+  
+  // Parse the Name field which contains the full tool definition as JSON
+  let fmToolDefinition;
+  try {
+    fmToolDefinition = JSON.parse(matchingFMTool.Name);
+  } catch (e) {
+    logMessage(`Error parsing FileMaker tool definition for ${toolName}: ${e.message}`, "error");
+    return;
+  }
+  
+  const params = {
+    ID: toolId,
+    Title: fmToolDefinition.Title || matchingFMTool.Title,
+    Description: fmToolDefinition.Description || matchingFMTool.Description,
+    Enabled: fmToolDefinition.Enabled !== undefined ? fmToolDefinition.Enabled : matchingFMTool.Enabled,
+    InputSchema: fmToolDefinition.InputSchema || matchingFMTool.InputSchema
+  };
+  
+  logMessage(`Updating tool ${toolName} from FileMaker data`, "info");
+  
+  // Use silent tool call to avoid showing result in inspector
+  callToolSilently('update_tool', params);
+  
+  // Close the editor after submitting
+  toggleToolEditor(toolId);
+}
+
+window.getFMTools = getFMTools;
+window.updateToolFromFM = updateToolFromFM;
 window.updateDatabaseSelection = updateDatabaseSelection;
 window.selectAllTables = selectAllTables;
 window.selectAllScripts = selectAllScripts;
