@@ -185,8 +185,8 @@ function discoverTools() {
   
   console.log("\n--- Discovering Tools ---");
   
-  // Try base URL for management tools discovery
-  const jsonRpcUrl = MCP_SERVER.replace('/sse', '');
+  // Use /tools endpoint to avoid "moof" response
+  const jsonRpcUrl = MCP_SERVER.replace('/sse', '/tools');
   
   const toolsRequest = {
     jsonrpc: "2.0",
