@@ -20,7 +20,7 @@ function connectSSE() {
     headers: {
       'Accept': 'text/event-stream',
       'Cache-Control': 'no-cache',
-      'Authorization': AUTH_TOKEN
+      'Authorization': `Bearer ${AUTH_TOKEN}`
     }
   })
   .then(response => {
