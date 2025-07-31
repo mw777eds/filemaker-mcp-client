@@ -2563,29 +2563,61 @@ function getFMTools() {
   debugLog("getFMTools() called");
   logMessage("Requesting FileMaker tools data...", "info");
   
-  // Debug: Check if fmCallScript function exists
-  if (typeof fmCallScript !== 'function') {
-    debugLog("ERROR: fmCallScript is not a function");
-    logMessage("ERROR: fmCallScript function not found", "error");
-    return;
+  // Try multiple approaches to call FileMaker script
+  let scriptCalled = false;
+  
+  // Method 1: Direct FM.PerformScript
+  if (window.FM && typeof window.FM.PerformScript === "function") {
+    try {
+      window.FM.PerformScript("GetFMTools", "");
+      debugLog("Called GetFMTools via FM.PerformScript");
+      logMessage("Called GetFMTools via FM.PerformScript", "info");
+      scriptCalled = true;
+    } catch (error) {
+      debugLog("FM.PerformScript failed:", error);
+    }
   }
   
-  // Debug: Check FileMaker environment
-  debugLog("Checking FileMaker environment", {
-    hasWindowFM: !!(window.FM),
-    hasFMPerformScript: !!(window.FM && window.FM.PerformScript),
-    hasWebkit: !!(window.webkit),
-    hasWebkitMessageHandlers: !!(window.webkit && window.webkit.messageHandlers),
-    hasGetFMToolsHandler: !!(window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.GetFMTools)
-  });
+  // Method 2: webkit messageHandlers (try generic handler)
+  if (!scriptCalled && window.webkit && window.webkit.messageHandlers) {
+    try {
+      // Try direct GetFMTools handler
+      if (window.webkit.messageHandlers.GetFMTools) {
+        window.webkit.messageHandlers.GetFMTools.postMessage("");
+        debugLog("Called GetFMTools via webkit messageHandlers.GetFMTools");
+        logMessage("Called GetFMTools via webkit messageHandlers.GetFMTools", "info");
+        scriptCalled = true;
+      }
+      // Try generic handler if available
+      else if (window.webkit.messageHandlers.FileMakerScript) {
+        window.webkit.messageHandlers.FileMakerScript.postMessage({
+          script: "GetFMTools",
+          parameter: ""
+        });
+        debugLog("Called GetFMTools via webkit messageHandlers.FileMakerScript");
+        logMessage("Called GetFMTools via webkit messageHandlers.FileMakerScript", "info");
+        scriptCalled = true;
+      }
+    } catch (error) {
+      debugLog("webkit messageHandlers failed:", error);
+    }
+  }
   
-  try {
-    const callId = fmCallScript("GetFMTools", "");
-    debugLog("fmCallScript returned callId:", callId);
-    logMessage(`FileMaker script call initiated with ID: ${callId}`, "info");
-  } catch (error) {
-    debugLog("Error calling fmCallScript:", error);
-    logMessage(`Error calling FileMaker script: ${error.message}`, "error");
+  // Method 3: Use existing fmCallScript function as fallback
+  if (!scriptCalled) {
+    try {
+      const callId = fmCallScript("GetFMTools", "");
+      debugLog("Called GetFMTools via fmCallScript, callId:", callId);
+      logMessage(`Called GetFMTools via fmCallScript with ID: ${callId}`, "info");
+      scriptCalled = true;
+    } catch (error) {
+      debugLog("fmCallScript failed:", error);
+      logMessage(`fmCallScript failed: ${error.message}`, "error");
+    }
+  }
+  
+  if (!scriptCalled) {
+    logMessage("Failed to call GetFMTools script - no available methods worked", "error");
   }
 }
 
