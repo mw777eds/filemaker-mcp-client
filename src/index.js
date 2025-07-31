@@ -220,14 +220,17 @@ function discoverTools() {
   .then(result => {
     console.log("Tools Response JSON:", JSON.stringify(result, null, 2));
     
-    if (result.result && result.result.length > 0) {
-      console.log(`Found ${result.result.length} tools!`);
+    // Handle both direct array and wrapped result formats
+    const tools = Array.isArray(result) ? result : (result.result || result.tools || []);
+    
+    if (tools.length > 0) {
+      console.log(`Found ${tools.length} tools!`);
       const logDiv = document.getElementById('messages');
-      logDiv.innerHTML += `<div><strong>${new Date().toLocaleTimeString()}: Found ${result.result.length} tools:</strong></div>`;
+      logDiv.innerHTML += `<div><strong>${new Date().toLocaleTimeString()}: Found ${tools.length} tools:</strong></div>`;
       
-      result.result.forEach((tool, index) => {
-        const toolName = tool.name || tool.Name;
-        const toolDesc = tool.description || tool.Description;
+      tools.forEach((tool, index) => {
+        const toolName = tool.Name || tool.name;
+        const toolDesc = tool.Description || tool.description;
         console.log(`${index + 1}. ${toolName} - ${toolDesc}`);
         logDiv.innerHTML += `<div>${index + 1}. ${toolName} - ${toolDesc}</div>`;
       });
