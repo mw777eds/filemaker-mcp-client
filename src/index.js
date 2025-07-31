@@ -273,6 +273,10 @@ function fmCallScript(scriptName, param) {
 // Initialize waiting state on page load
 document.addEventListener('DOMContentLoaded', () => {
   initializeUI();
+});
+
+// Call FileMaker script when everything is fully loaded
+window.addEventListener('load', () => {
   fmCallScript("RequestMCPClientConfig", "");
 });
 
