@@ -34,7 +34,13 @@ window.initializeClient = function(configJson) {
 // Initialize UI based on current state
 function initializeUI() {
   if (isInitialized) {
-    document.getElementById('content-area').innerHTML = `
+    console.log("Initializing management UI");
+    const contentArea = document.getElementById('content-area');
+    if (!contentArea) {
+      console.error("content-area element not found");
+      return;
+    }
+    contentArea.innerHTML = `
       <div class="management-panel">
         <div class="tools-section">
           <div class="section-header">
@@ -297,6 +303,12 @@ function discoverTools() {
         
         // Update tools list UI
         const toolsList = document.getElementById('tools-list');
+        if (!toolsList) {
+          console.error("tools-list element not found");
+          logMessage("Error: tools-list element not found in DOM", "error");
+          return;
+        }
+        
         let toolsHTML = '';
         
         if (developerTools.length > 0) {
@@ -307,7 +319,7 @@ function discoverTools() {
                 <div class="tool-header">
                   <span class="tool-name">${tool.name}</span>
                 </div>
-                <div class="tool-description">${tool.description}</div>
+                <div class="tool-description">${tool.description || 'No description available'}</div>
               </div>
             `;
           });
@@ -321,12 +333,13 @@ function discoverTools() {
                 <div class="tool-header">
                   <span class="tool-name">${tool.name}</span>
                 </div>
-                <div class="tool-description">${tool.description}</div>
+                <div class="tool-description">${tool.description || 'No description available'}</div>
               </div>
             `;
           });
         }
         
+        console.log("Updating tools list with HTML:", toolsHTML);
         toolsList.innerHTML = toolsHTML;
         logMessage(`Discovered ${tools.length} tools (${developerTools.length} developer, ${connectionTools.length} connection)`, "success");
         
@@ -334,7 +347,10 @@ function discoverTools() {
         fmCallScript("HandleMCP_ToolList", JSON.stringify(tools));
       } else {
         console.log("No tools found in JSON-RPC response");
-        document.getElementById('tools-list').innerHTML = '<div class="no-tools">No tools found</div>';
+        const toolsList = document.getElementById('tools-list');
+        if (toolsList) {
+          toolsList.innerHTML = '<div class="no-tools">No tools found</div>';
+        }
         logMessage("No tools found in response", "error");
       }
       
