@@ -2705,7 +2705,7 @@ window.receiveFMToolsData = function(toolsDataJson) {
 
 // Update tool from FileMaker data
 function updateToolFromFM(toolId, toolName) {
-  const matchingFMTool = fmToolsData.find(fmTool => fmTool.Title === toolName);
+  const matchingFMTool = fmToolsData.find(fmTool => fmTool.Name === toolName);
   
   if (!matchingFMTool) {
     logMessage(`No matching FileMaker tool found for ${toolName}`, "error");
