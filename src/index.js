@@ -42,6 +42,9 @@ function initializeUI() {
         <button onclick="disconnect()" style="padding: 10px 20px; font-size: 16px;">
           Disconnect
         </button>
+        <button onclick="discoverTools()" style="padding: 10px 20px; font-size: 16px; margin-left: 10px;">
+          Discover Tools
+        </button>
         <h3>Messages:</h3>
         <div id="messages" style="border: 1px solid #ccc; height: 300px; overflow-y: auto; padding: 10px; background: #f5f5f5;"></div>
       </div>
@@ -173,6 +176,79 @@ function disconnect() {
   }
 }
 
+// Discover tools using JSON-RPC
+function discoverTools() {
+  if (!isInitialized || !MCP_SERVER || !AUTH_TOKEN) {
+    console.log("Client not initialized yet, cannot discover tools");
+    return;
+  }
+  
+  console.log("\n--- Discovering Tools ---");
+  
+  // Use base URL without /sse for JSON-RPC calls
+  const jsonRpcUrl = MCP_SERVER.replace('/sse', '');
+  
+  const toolsRequest = {
+    jsonrpc: "2.0",
+    id: Date.now(),
+    method: "tools/list",
+    params: {}
+  };
+  
+  console.log("Tools Request URL:", jsonRpcUrl);
+  console.log("Tools Request:", JSON.stringify(toolsRequest, null, 2));
+  
+  fetch(jsonRpcUrl, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'Authorization': `Bearer ${AUTH_TOKEN}`
+    },
+    body: JSON.stringify(toolsRequest)
+  })
+  .then(response => {
+    console.log("Tools Response Status:", response.status);
+    console.log("Tools Response Headers:", Object.fromEntries(response.headers.entries()));
+    
+    if (!response.ok) {
+      return response.text().then(errorText => {
+        console.log("Tools Error Response Body:", errorText);
+        throw new Error(`HTTP ${response.status}: ${errorText}`);
+      });
+    }
+    return response.json();
+  })
+  .then(result => {
+    console.log("Tools Response JSON:", JSON.stringify(result, null, 2));
+    
+    if (result.result && result.result.length > 0) {
+      console.log(`Found ${result.result.length} tools!`);
+      const logDiv = document.getElementById('messages');
+      logDiv.innerHTML += `<div><strong>${new Date().toLocaleTimeString()}: Found ${result.result.length} tools:</strong></div>`;
+      
+      result.result.forEach((tool, index) => {
+        const toolName = tool.name || tool.Name;
+        const toolDesc = tool.description || tool.Description;
+        console.log(`${index + 1}. ${toolName} - ${toolDesc}`);
+        logDiv.innerHTML += `<div>${index + 1}. ${toolName} - ${toolDesc}</div>`;
+      });
+      logDiv.scrollTop = logDiv.scrollHeight;
+    } else {
+      console.log("No tools found or unexpected response format");
+      const logDiv = document.getElementById('messages');
+      logDiv.innerHTML += `<div>${new Date().toLocaleTimeString()}: No tools found</div>`;
+      logDiv.scrollTop = logDiv.scrollHeight;
+    }
+  })
+  .catch(error => {
+    console.error("Tools discovery error:", error);
+    const logDiv = document.getElementById('messages');
+    logDiv.innerHTML += `<div><strong>${new Date().toLocaleTimeString()}: Tools Error:</strong> ${error.message}</div>`;
+    logDiv.scrollTop = logDiv.scrollHeight;
+  });
+}
+
 // Make functions global
 window.connectSSE = connectSSE;
 window.disconnect = disconnect;
+window.discoverTools = discoverTools;
