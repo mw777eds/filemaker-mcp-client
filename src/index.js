@@ -2007,11 +2007,20 @@ function generatePreflightSelector(preflightData) {
   let tables = [];
   let scripts = [];
   
-  // Try different possible paths for tables
+  // Try different possible paths for tables and scripts
   if (preflightData.tables) {
     tables = preflightData.tables;
   } else if (preflightData.Tables) {
     tables = preflightData.Tables;
+  } else if (preflightData.Databases && preflightData.Databases.length > 0) {
+    // Check if tables/scripts are nested in Databases array
+    const firstDatabase = preflightData.Databases[0];
+    if (firstDatabase.Tables) {
+      tables = firstDatabase.Tables;
+    }
+    if (firstDatabase.Scripts) {
+      scripts = firstDatabase.Scripts;
+    }
   } else if (preflightData.files && preflightData.files.length > 0) {
     // Check if tables are nested in files
     const firstFile = preflightData.files[0];
@@ -2020,20 +2029,19 @@ function generatePreflightSelector(preflightData) {
     } else if (firstFile.Tables) {
       tables = firstFile.Tables;
     }
-  }
-  
-  // Try different possible paths for scripts
-  if (preflightData.scripts) {
-    scripts = preflightData.scripts;
-  } else if (preflightData.Scripts) {
-    scripts = preflightData.Scripts;
-  } else if (preflightData.files && preflightData.files.length > 0) {
-    // Check if scripts are nested in files
-    const firstFile = preflightData.files[0];
     if (firstFile.scripts) {
       scripts = firstFile.scripts;
     } else if (firstFile.Scripts) {
       scripts = firstFile.Scripts;
+    }
+  }
+  
+  // Try direct scripts paths if not found in databases
+  if (scripts.length === 0) {
+    if (preflightData.scripts) {
+      scripts = preflightData.scripts;
+    } else if (preflightData.Scripts) {
+      scripts = preflightData.Scripts;
     }
   }
   
