@@ -176,26 +176,35 @@ function disconnect() {
   }
 }
 
-// Discover all tools using Claris MCP API
+// Discover all tools using proper JSON-RPC like MCP Inspector
 function discoverTools() {
   if (!isInitialized || !MCP_SERVER || !AUTH_TOKEN) {
     console.log("Client not initialized yet, cannot discover tools");
     return;
   }
   
-  console.log("\n--- Discovering All Tools (Claris MCP API) ---");
+  console.log("\n--- Discovering All Tools (JSON-RPC tools/list) ---");
   
-  // Try the /tools endpoint with GET request
-  const toolsUrl = `${MCP_SERVER.replace('/sse', '')}/tools`;
+  // Use the SSE message endpoint we got from the connection
+  // The MCP Inspector sends JSON-RPC requests to the same endpoint as SSE
+  const jsonRpcRequest = {
+    jsonrpc: "2.0",
+    id: Date.now(),
+    method: "tools/list",
+    params: {}
+  };
   
-  console.log("Tools Request URL:", toolsUrl);
+  console.log("JSON-RPC Request:", JSON.stringify(jsonRpcRequest, null, 2));
+  console.log("Sending to:", MCP_SERVER);
   
-  fetch(toolsUrl, {
-    method: 'GET',
+  fetch(MCP_SERVER, {
+    method: 'POST',
     headers: {
+      'Content-Type': 'application/json',
       'Authorization': `Bearer ${AUTH_TOKEN}`,
       'Accept': 'application/json'
-    }
+    },
+    body: JSON.stringify(jsonRpcRequest)
   })
   .then(response => {
     console.log("Response Status:", response.status);
@@ -218,8 +227,8 @@ function discoverTools() {
       const result = JSON.parse(text);
       console.log("Parsed JSON:", JSON.stringify(result, null, 2));
       
-      // Handle different possible response formats
-      const tools = result.tools || result.result?.tools || result || [];
+      // Handle JSON-RPC response format
+      const tools = result.result?.tools || [];
       
       if (tools && Array.isArray(tools) && tools.length > 0) {
         console.log(`Found ${tools.length} total tools!`);
@@ -230,38 +239,34 @@ function discoverTools() {
         const developerTools = tools.filter(tool => 
           ['retrieve_profile', 'get_connections', 'add_connection', 'remove_connection', 
            'get_tools', 'update_tool', 'refresh_connection', 'preflight_connection',
-           'create_static_token', 'remove_static_token'].includes(tool.name || tool.Name)
+           'create_static_token', 'remove_static_token'].includes(tool.name)
         );
         
         const connectionTools = tools.filter(tool => 
           !['retrieve_profile', 'get_connections', 'add_connection', 'remove_connection', 
             'get_tools', 'update_tool', 'refresh_connection', 'preflight_connection',
-            'create_static_token', 'remove_static_token'].includes(tool.name || tool.Name)
+            'create_static_token', 'remove_static_token'].includes(tool.name)
         );
         
         if (developerTools.length > 0) {
           logDiv.innerHTML += `<div><strong>Developer Tools (${developerTools.length}):</strong></div>`;
           developerTools.forEach((tool, index) => {
-            const toolName = tool.name || tool.Name;
-            const toolDesc = tool.description || tool.Description;
-            console.log(`Developer ${index + 1}. ${toolName} - ${toolDesc}`);
-            logDiv.innerHTML += `<div>&nbsp;&nbsp;${index + 1}. ${toolName} - ${toolDesc}</div>`;
+            console.log(`Developer ${index + 1}. ${tool.name} - ${tool.description}`);
+            logDiv.innerHTML += `<div>&nbsp;&nbsp;${index + 1}. ${tool.name} - ${tool.description}</div>`;
           });
         }
         
         if (connectionTools.length > 0) {
           logDiv.innerHTML += `<div><strong>Connection Tools (${connectionTools.length}):</strong></div>`;
           connectionTools.forEach((tool, index) => {
-            const toolName = tool.name || tool.Name;
-            const toolDesc = tool.description || tool.Description;
-            console.log(`Connection ${index + 1}. ${toolName} - ${toolDesc}`);
-            logDiv.innerHTML += `<div>&nbsp;&nbsp;${index + 1}. ${toolName} - ${toolDesc}</div>`;
+            console.log(`Connection ${index + 1}. ${tool.name} - ${tool.description}`);
+            logDiv.innerHTML += `<div>&nbsp;&nbsp;${index + 1}. ${tool.name} - ${tool.description}</div>`;
           });
         }
         
         logDiv.scrollTop = logDiv.scrollHeight;
       } else {
-        console.log("No tools found or unexpected response format");
+        console.log("No tools found in JSON-RPC response");
         const logDiv = document.getElementById('messages');
         logDiv.innerHTML += `<div>${new Date().toLocaleTimeString()}: No tools found in response</div>`;
         logDiv.scrollTop = logDiv.scrollHeight;
