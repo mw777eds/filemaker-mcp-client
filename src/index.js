@@ -1,10 +1,12 @@
 // SIMPLE MCP CONNECTION TEST
 // Hard-coded credentials for testing
-const MCP_SERVER = "https://mcp.connect.claris.com/sse";
+const SSE_SERVER = "https://mcp.connect.claris.com/sse";
+const MCP_SERVER = "https://mcp.connect.claris.com";  // Base URL for JSON-RPC calls
 const AUTH_TOKEN = "eyJhbGciOiJSUzI1NiIsImtpZCI6IjJSMHV3NnBIZEVDZzlHQ0pTc0dCVncrSnJuWlJZNjEyeVlJVjhCbTFpc2siLCJ0eXAiOiJKV1QifQ.eyJhdF9oYXNoIjoiQ1YweHNMYkdUQUFUb0R3Q1lkUXgiLCJhdWQiOlsiNDMyaGJva2ZxOW1nYnNzYzN0dDk1azQ1bnUiXSwiY3VzdG9tOm1hZy51c2VySWQiOjY5OCwiZW1haWwiOiJtaWNoYWVsLndhbGxhY2VAZW1wb3dlcmVkZHMuY29tIiwiZXhwIjoxNzUzOTI2MzMwLCJpYXQiOjE3NTM5MjI3MzAsImlzcyI6ImNsYXJpcy5jb20iLCJub25jZSI6IndRUW1OYnVOUnVXa2IlMkJxM2EzSExKUSUzRCUzRCIsInN1YiI6IjM4N2M5MDc4LTJhYmUtNGVlMy05OTEwLWY3ZDkyN2FlODgxOSIsInRva2VuX3VzZSI6ImlkIn0.k3GqzDF-PCmM63CNwT_OEDyncbiP8aqas_rG91P6aU-ZLzA4Tnv5tfkhy4xp9-e1tlj8eCSRoZqiXLnVLH-oP2kq50xrF7ocOIlkDyl6slwbL1HmVQULNP655gvsAkWqbXo0k1l2izvkLNBLNltGFYA0SOiz4WHyBqmeUJeQfrQrTpVqGeumYTRW2JN31aFP6nxfPSlJw_4csNDZgSzswCHSOs1h_fxbSciI4uyZSQ6wYp7L8Y47GxoNYFl7-iKCyWOOB2ekjx58CBRktY-ADQVDAAJWG6US8I9mVc7dlfqIQ1cJFiQD7omYWAVIVtNKPPLeyy-3EVRBc87Hqj_wd4bL3ni6uj23bIHik_CaXAnAlEOftrjcAmURhG-OZzFZzQrNUnuxucAhqfz2tNyrZ6N0Y7lbqSbuOT3je4tAy3S_AWJ2HqqplKuLsQNH2UYr0CQych1biENjUwywvhxlee8L5Ur7cjbKcMtBJEA7XNDHqpt9tvIHD5OgLguGLqfCOEy9hczWJEZK_ljTeUnfIqEjtaXbcLQ7B-J55MD7InAbJgL5JHFnP5_n2vsFnDl1aPPZ6o6Cv9ItIA0L-xcSpnoTb6As6-DeCGwTdvee6RpSPnZcbrXdCOWUkqb-AM_r7aoY6qQCJQ6HU_hCD2PzHmurTwCYUL-da-IjnIYNxFQ";
 
 console.log("=== SIMPLE MCP CONNECTION TEST ===");
-console.log("Server:", MCP_SERVER);
+console.log("SSE Server:", SSE_SERVER);
+console.log("MCP Server:", MCP_SERVER);
 console.log("Token length:", AUTH_TOKEN.length);
 
 // Step 1: Try to initialize MCP connection
