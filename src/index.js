@@ -1248,6 +1248,22 @@ function displayToolResult(toolName, result) {
           </div>
         </div>
       `;
+    } else if (toolName === 'preflight_connection' && parsedContent) {
+      // Special interface for preflight_connection with checkboxes
+      resultHTML += `
+        <div class="result-success">
+          <div class="tabs">
+            <button class="tab-btn active" onclick="switchResultTab('raw-json')">Raw JSON</button>
+            <button class="tab-btn" onclick="switchResultTab('preflight-selector')">Connection Builder</button>
+          </div>
+          <div class="tab-content active" id="raw-json-tab">
+            <div class="json-viewer">${createCollapsibleJSON(displayResult)}</div>
+          </div>
+          <div class="tab-content" id="preflight-selector-tab">
+            ${generatePreflightSelector(parsedContent)}
+          </div>
+        </div>
+      `;
     } else {
       resultHTML += `
         <div class="result-success">
@@ -1972,7 +1988,207 @@ function clearToolListSearch() {
   filterToolList();
 }
 
+// Generate preflight connection selector interface
+function generatePreflightSelector(preflightData) {
+  let html = `
+    <div class="preflight-selector">
+      <div class="preflight-header">
+        <h4>Select Tables and Scripts for Connection</h4>
+        <p>Choose which tables and scripts to include in your new connection. Selected items will be pre-filled in the add_connection form.</p>
+      </div>
+      <div class="preflight-content">
+  `;
+  
+  // Handle tables
+  const tables = preflightData.tables || [];
+  if (tables.length > 0) {
+    html += `
+      <div class="preflight-section">
+        <div class="section-header">
+          <h5>Tables (${tables.length})</h5>
+          <div class="selection-controls">
+            <button type="button" onclick="selectAllTables(true)" class="select-btn">Select All</button>
+            <button type="button" onclick="selectAllTables(false)" class="select-btn">Clear All</button>
+          </div>
+        </div>
+        <div class="preflight-items" id="preflight-tables">
+    `;
+    
+    tables.forEach((table, index) => {
+      const tableName = table.name || table.Name || table;
+      html += `
+        <div class="preflight-item">
+          <label class="preflight-checkbox">
+            <input type="checkbox" name="table" value="${tableName}" onchange="updateConnectionPreview()">
+            <span class="checkmark"></span>
+            <span class="item-name">${tableName}</span>
+          </label>
+        </div>
+      `;
+    });
+    
+    html += `
+        </div>
+      </div>
+    `;
+  }
+  
+  // Handle scripts
+  const scripts = preflightData.scripts || [];
+  if (scripts.length > 0) {
+    html += `
+      <div class="preflight-section">
+        <div class="section-header">
+          <h5>Scripts (${scripts.length})</h5>
+          <div class="selection-controls">
+            <button type="button" onclick="selectAllScripts(true)" class="select-btn">Select All</button>
+            <button type="button" onclick="selectAllScripts(false)" class="select-btn">Clear All</button>
+          </div>
+        </div>
+        <div class="preflight-items" id="preflight-scripts">
+    `;
+    
+    scripts.forEach((script, index) => {
+      const scriptName = script.name || script.Name || script;
+      html += `
+        <div class="preflight-item">
+          <label class="preflight-checkbox">
+            <input type="checkbox" name="script" value="${scriptName}" onchange="updateConnectionPreview()">
+            <span class="checkmark"></span>
+            <span class="item-name">${scriptName}</span>
+          </label>
+        </div>
+      `;
+    });
+    
+    html += `
+        </div>
+      </div>
+    `;
+  }
+  
+  // Connection preview and create button
+  html += `
+      </div>
+      <div class="preflight-footer">
+        <div class="connection-preview">
+          <h5>Selected Items</h5>
+          <div class="preview-content">
+            <div class="preview-section">
+              <strong>Tables:</strong> <span id="selected-tables-preview">None selected</span>
+            </div>
+            <div class="preview-section">
+              <strong>Scripts:</strong> <span id="selected-scripts-preview">None selected</span>
+            </div>
+          </div>
+        </div>
+        <div class="preflight-actions">
+          <button type="button" onclick="createConnectionFromPreflight()" class="create-connection-btn">
+            Create Connection with Selected Items
+          </button>
+        </div>
+      </div>
+    </div>
+  `;
+  
+  return html;
+}
+
+// Select/deselect all tables
+function selectAllTables(select) {
+  const checkboxes = document.querySelectorAll('#preflight-tables input[type="checkbox"]');
+  checkboxes.forEach(checkbox => {
+    checkbox.checked = select;
+  });
+  updateConnectionPreview();
+}
+
+// Select/deselect all scripts
+function selectAllScripts(select) {
+  const checkboxes = document.querySelectorAll('#preflight-scripts input[type="checkbox"]');
+  checkboxes.forEach(checkbox => {
+    checkbox.checked = select;
+  });
+  updateConnectionPreview();
+}
+
+// Update the connection preview
+function updateConnectionPreview() {
+  const selectedTables = Array.from(document.querySelectorAll('#preflight-tables input[type="checkbox"]:checked'))
+    .map(cb => cb.value);
+  const selectedScripts = Array.from(document.querySelectorAll('#preflight-scripts input[type="checkbox"]:checked'))
+    .map(cb => cb.value);
+  
+  const tablesPreview = document.getElementById('selected-tables-preview');
+  const scriptsPreview = document.getElementById('selected-scripts-preview');
+  
+  if (tablesPreview) {
+    tablesPreview.textContent = selectedTables.length > 0 ? selectedTables.join(', ') : 'None selected';
+  }
+  
+  if (scriptsPreview) {
+    scriptsPreview.textContent = selectedScripts.length > 0 ? selectedScripts.join(', ') : 'None selected';
+  }
+}
+
+// Create connection from preflight selections
+function createConnectionFromPreflight() {
+  const selectedTables = Array.from(document.querySelectorAll('#preflight-tables input[type="checkbox"]:checked'))
+    .map(cb => ({ Name: cb.value }));
+  const selectedScripts = Array.from(document.querySelectorAll('#preflight-scripts input[type="checkbox"]:checked'))
+    .map(cb => ({ Name: cb.value }));
+  
+  if (selectedTables.length === 0 && selectedScripts.length === 0) {
+    logMessage('Please select at least one table or script to create a connection', 'error');
+    return;
+  }
+  
+  // Find the add_connection tool
+  const addConnectionTool = discoveredTools.find(t => t.name === 'add_connection');
+  if (!addConnectionTool) {
+    logMessage('add_connection tool not found', 'error');
+    return;
+  }
+  
+  // Show the add_connection tool in the inspector
+  showTool('add_connection');
+  
+  // Wait a moment for the form to render, then pre-fill it
+  setTimeout(() => {
+    preflightFillConnectionForm(selectedTables, selectedScripts);
+  }, 100);
+  
+  logMessage(`Pre-filling add_connection with ${selectedTables.length} tables and ${selectedScripts.length} scripts`, 'info');
+}
+
+// Pre-fill the add_connection form with preflight selections
+function preflightFillConnectionForm(selectedTables, selectedScripts) {
+  const form = document.getElementById('tool-form');
+  if (!form) {
+    logMessage('Could not find add_connection form to pre-fill', 'error');
+    return;
+  }
+  
+  // Fill tables field
+  const tablesField = form.querySelector('textarea[name="Tables"], textarea[name="tables"]');
+  if (tablesField && selectedTables.length > 0) {
+    tablesField.value = JSON.stringify(selectedTables, null, 2);
+  }
+  
+  // Fill scripts field
+  const scriptsField = form.querySelector('textarea[name="Scripts"], textarea[name="scripts"]');
+  if (scriptsField && selectedScripts.length > 0) {
+    scriptsField.value = JSON.stringify(selectedScripts, null, 2);
+  }
+  
+  logMessage('Pre-filled connection form with selected tables and scripts', 'success');
+}
+
 window.filterAvailableTools = filterAvailableTools;
 window.clearAvailableToolsSearch = clearAvailableToolsSearch;
 window.clearToolListSearch = clearToolListSearch;
 window.copyToolId = copyToolId;
+window.selectAllTables = selectAllTables;
+window.selectAllScripts = selectAllScripts;
+window.updateConnectionPreview = updateConnectionPreview;
+window.createConnectionFromPreflight = createConnectionFromPreflight;
