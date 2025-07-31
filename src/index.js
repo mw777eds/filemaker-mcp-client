@@ -467,7 +467,10 @@ function processToolsResponse(result) {
               <span class="tool-enabled ${tool.Enabled ? 'enabled' : 'disabled'}">
                 ${tool.Enabled ? 'Enabled' : 'Disabled'}
               </span>
-              ${tool.ID ? `<button onclick="disableTool('${tool.ID}', '${tool.name}')" style="margin-left: 8px; padding: 2px 6px; font-size: 10px;">Disable</button>` : ''}
+              ${tool.ID ? `
+                <button onclick="disableTool('${tool.ID}', '${tool.name}')" style="margin-left: 8px; padding: 2px 6px; font-size: 10px; background-color: #ffc107; border-color: #ffc107;">Disable</button>
+                <button onclick="deleteTool('${tool.ID}', '${tool.name}')" style="margin-left: 4px; padding: 2px 6px; font-size: 10px; background-color: #dc3545; border-color: #dc3545;">Delete</button>
+              ` : ''}
             </div>
           </div>
         `;
@@ -1162,6 +1165,26 @@ function disableTool(toolId, toolName) {
   }
 }
 
+// Delete a tool by ID (attempts to remove it completely)
+function deleteTool(toolId, toolName) {
+  if (confirm(`Are you sure you want to DELETE the tool "${toolName}"? This cannot be undone.`)) {
+    // First try to get connections to find which connection owns this tool
+    logMessage(`Attempting to delete tool: ${toolName} (ID: ${toolId})`, "info");
+    
+    // We'll need to refresh the connection that owns this tool to remove it
+    // For now, let's try setting the tool to have no name/description to effectively "delete" it
+    const params = {
+      ID: toolId,
+      Enabled: false,
+      Name: "",
+      Description: "DELETED",
+      Title: "DELETED"
+    };
+    
+    callTool('update_tool', params);
+  }
+}
+
 // Make functions global
 window.connectSSE = connectSSE;
 window.disconnect = disconnect;
@@ -1173,3 +1196,4 @@ window.clearLog = clearLog;
 window.toggleCategory = toggleCategory;
 window.toggleLogEntry = toggleLogEntry;
 window.disableTool = disableTool;
+window.deleteTool = deleteTool;
