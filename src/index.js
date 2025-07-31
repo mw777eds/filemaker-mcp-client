@@ -176,26 +176,36 @@ function disconnect() {
   }
 }
 
-// Discover tools using GET with URL params
+// Discover all tools using standard MCP protocol tools/list
 function discoverTools() {
   if (!isInitialized || !MCP_SERVER || !AUTH_TOKEN) {
     console.log("Client not initialized yet, cannot discover tools");
     return;
   }
   
-  console.log("\n--- Discovering Tools (GET) ---");
+  console.log("\n--- Discovering All Tools (MCP tools/list) ---");
   
-  // Try a simple GET to the tools endpoint first
-  const toolsUrl = MCP_SERVER.replace('/sse', '/tools');
+  // Use the base MCP server URL (remove /sse if present)
+  const mcpUrl = MCP_SERVER.replace('/sse', '');
   
-  console.log("Tools URL:", toolsUrl);
+  // Use standard MCP protocol tools/list method to get ALL tools
+  const toolsRequest = {
+    jsonrpc: "2.0",
+    id: Date.now(),
+    method: "tools/list",
+    params: {}
+  };
   
-  fetch(toolsUrl, {
-    method: 'GET',
+  console.log("Tools Request URL:", mcpUrl);
+  console.log("Tools Request:", JSON.stringify(toolsRequest, null, 2));
+  
+  fetch(mcpUrl, {
+    method: 'POST',
     headers: {
-      'Authorization': `Bearer ${AUTH_TOKEN}`,
-      'Accept': 'application/json'
-    }
+      'Content-Type': 'application/json',
+      'Authorization': `Bearer ${AUTH_TOKEN}`
+    },
+    body: JSON.stringify(toolsRequest)
   })
   .then(response => {
     console.log("Response Status:", response.status);
@@ -218,20 +228,47 @@ function discoverTools() {
       const result = JSON.parse(text);
       console.log("Parsed JSON:", JSON.stringify(result, null, 2));
       
-      // Handle MCP protocol response format - tools are in result.tools
-      const tools = result.result?.tools || result.tools || (Array.isArray(result) ? result : []);
+      // Handle MCP JSON-RPC response format - tools are in result.tools
+      const tools = result.result?.tools || result.tools || [];
       
       if (tools && tools.length > 0) {
-        console.log(`Found ${tools.length} tools!`);
+        console.log(`Found ${tools.length} total tools!`);
         const logDiv = document.getElementById('messages');
-        logDiv.innerHTML += `<div><strong>${new Date().toLocaleTimeString()}: Found ${tools.length} tools:</strong></div>`;
+        logDiv.innerHTML += `<div><strong>${new Date().toLocaleTimeString()}: Found ${tools.length} total tools:</strong></div>`;
         
-        tools.forEach((tool, index) => {
-          const toolName = tool.Name || tool.name;
-          const toolDesc = tool.Description || tool.description;
-          console.log(`${index + 1}. ${toolName} - ${toolDesc}`);
-          logDiv.innerHTML += `<div>${index + 1}. ${toolName} - ${toolDesc}</div>`;
-        });
+        // Separate developer tools from connection tools for better display
+        const developerTools = tools.filter(tool => 
+          ['retrieve_profile', 'get_connections', 'add_connection', 'remove_connection', 
+           'get_tools', 'update_tool', 'refresh_connection', 'preflight_connection',
+           'create_static_token', 'remove_static_token'].includes(tool.name || tool.Name)
+        );
+        
+        const connectionTools = tools.filter(tool => 
+          !['retrieve_profile', 'get_connections', 'add_connection', 'remove_connection', 
+            'get_tools', 'update_tool', 'refresh_connection', 'preflight_connection',
+            'create_static_token', 'remove_static_token'].includes(tool.name || tool.Name)
+        );
+        
+        if (developerTools.length > 0) {
+          logDiv.innerHTML += `<div><strong>Developer Tools (${developerTools.length}):</strong></div>`;
+          developerTools.forEach((tool, index) => {
+            const toolName = tool.name || tool.Name;
+            const toolDesc = tool.description || tool.Description;
+            console.log(`Developer ${index + 1}. ${toolName} - ${toolDesc}`);
+            logDiv.innerHTML += `<div>&nbsp;&nbsp;${index + 1}. ${toolName} - ${toolDesc}</div>`;
+          });
+        }
+        
+        if (connectionTools.length > 0) {
+          logDiv.innerHTML += `<div><strong>Connection Tools (${connectionTools.length}):</strong></div>`;
+          connectionTools.forEach((tool, index) => {
+            const toolName = tool.name || tool.Name;
+            const toolDesc = tool.description || tool.Description;
+            console.log(`Connection ${index + 1}. ${toolName} - ${toolDesc}`);
+            logDiv.innerHTML += `<div>&nbsp;&nbsp;${index + 1}. ${toolName} - ${toolDesc}</div>`;
+          });
+        }
+        
         logDiv.scrollTop = logDiv.scrollHeight;
       } else {
         console.log("No tools found");
