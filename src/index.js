@@ -227,10 +227,7 @@ function connectSSE(retryMs = 5000) {
   
   console.log("MCP Initialize Request:", JSON.stringify(initRequest, null, 2));
   
-  // Derive the base MCP URL by removing /sse suffix
-  const mcpBaseUrl = MCP_SERVER.replace('/sse', '');
-  
-  fetch(mcpBaseUrl, {
+  fetch(MCP_SERVER, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
@@ -269,7 +266,7 @@ function connectSSE(retryMs = 5000) {
       method: "notifications/initialized"
     };
     
-    fetch(mcpBaseUrl, {
+    fetch(MCP_SERVER, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -350,10 +347,7 @@ function refreshToolList() {
   });
   console.log("Body:", JSON.stringify(toolsRequest, null, 2));
   
-  // Use the base MCP URL for JSON-RPC calls
-  const mcpBaseUrl = MCP_SERVER.replace('/sse', '');
-  
-  fetch(mcpBaseUrl, {
+  fetch(MCP_SERVER, {
     method: 'POST',
     headers: { 
       'Authorization': AUTH_TOKEN,
@@ -414,10 +408,7 @@ window.callToolFromFileMaker = function(jsonString) {
   });
   console.log("Payload:", JSON.stringify(payload, null, 2));
   
-  // Use the base MCP URL for JSON-RPC calls
-  const mcpBaseUrl = MCP_SERVER.replace('/sse', '');
-  
-  fetch(mcpBaseUrl, {
+  fetch(MCP_SERVER, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",

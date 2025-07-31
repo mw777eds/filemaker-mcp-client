@@ -50,16 +50,16 @@ Config	Web Viewer → FileMaker Script → Web Viewer	Client requests config fro
 Dynamic Configuration via FileMaker
 
 On Web Viewer load:
-	•	JS calls FM.PerformScript('RequestMCPClientConfig', '')
-	•	FileMaker responds by calling initializeClient(json) in the Web Viewer, passing:
+	•	FileMaker calls initializeClient(json) in the Web Viewer, passing:
 
 {
-  "MCP_SERVER": "https://mcp.connect.claris.com/sse",
+  "MCP_SERVER": "https://mcp.connect.claris.com",
   "AUTH_TOKEN": "Bearer xxxxx",
   "MODE": "management"
 }
 
 	•	The config shape is { "MCP_SERVER": string, "AUTH_TOKEN": string, "MODE": "management" | "usage" }
+	•	MCP_SERVER should be the base URL without /sse suffix
 	•	MODE determines UI complexity and available features
 
 ⸻
