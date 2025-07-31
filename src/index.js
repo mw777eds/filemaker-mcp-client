@@ -193,10 +193,10 @@ function setupManagementModeHandlers() {
   }
 }
 
-// SSE connect/retry logic with exponential backoff using fetch streaming
+// MCP connection using standard JSON-RPC protocol
 function connectSSE(retryMs = 5000) {
   if (!isInitialized) {
-    console.log("Client not initialized yet, skipping SSE connection");
+    console.log("Client not initialized yet, skipping MCP connection");
     return;
   }
   
@@ -206,163 +206,117 @@ function connectSSE(retryMs = 5000) {
   }
   
   updateConnectionStatus("Connecting...");
-  console.log("Attempting SSE connection to:", MCP_SERVER);
+  console.log("Attempting MCP connection to:", MCP_SERVER);
   
-  // Use fetch with streaming to support Bearer auth headers
-  console.log("SSE Request details:");
-  console.log("URL:", MCP_SERVER);
-  console.log("Headers:", {
-    'Accept': 'text/event-stream',
-    'Cache-Control': 'no-cache',
-    'Authorization': AUTH_TOKEN
-  });
+  // First, try to initialize the MCP connection
+  const initRequest = {
+    jsonrpc: "2.0",
+    id: Date.now(),
+    method: "initialize",
+    params: {
+      protocolVersion: "2024-11-05",
+      capabilities: {
+        tools: {}
+      },
+      clientInfo: {
+        name: "FileMaker MCP Client",
+        version: "1.0.0"
+      }
+    }
+  };
+  
+  console.log("MCP Initialize Request:", JSON.stringify(initRequest, null, 2));
   
   fetch(MCP_SERVER, {
-    method: 'GET',
+    method: 'POST',
     headers: {
-      'Accept': 'text/event-stream',
-      'Cache-Control': 'no-cache',
+      'Content-Type': 'application/json',
       'Authorization': AUTH_TOKEN
-    }
+    },
+    body: JSON.stringify(initRequest)
   })
   .then(response => {
-    console.log("SSE Response received:");
+    console.log("MCP Initialize Response received:");
     console.log("Status:", response.status);
     console.log("StatusText:", response.statusText);
     console.log("Headers:", Object.fromEntries(response.headers.entries()));
     
     if (!response.ok) {
-      // Read the error response body since it's JSON
       return response.text().then(errorText => {
-        console.log("SSE Error response body:", errorText);
+        console.log("MCP Initialize Error response body:", errorText);
         throw new Error(`HTTP ${response.status}: ${errorText}`);
       });
     }
+    return response.json();
+  })
+  .then(result => {
+    console.log("MCP Initialize Response JSON:", result);
     
-    console.log("SSE connection opened successfully");
-    logToFileMaker("SSE connected");
-    updateConnectionStatus("Connected");
-    
-    const reader = response.body.getReader();
-    const decoder = new TextDecoder();
-    let buffer = '';
-    
-    function readStream() {
-      reader.read().then(({ done, value }) => {
-        if (done) {
-          console.log("SSE stream ended");
-          logToFileMaker("SSE stream ended");
-          updateConnectionStatus("Disconnected");
-          
-          // Retry connection with backoff
-          if (retryMs < 30000) {
-            console.log(`Stream ended - retrying in ${retryMs}ms`);
-            setTimeout(() => connectSSE(Math.min(retryMs * 2, 30000)), retryMs);
-          } else {
-            logToFileMaker("SSE connection abandoned after multiple stream failures");
-            updateConnectionStatus("Connection abandoned");
-          }
-          return;
-        }
-        
-        // Decode the chunk and add to buffer
-        buffer += decoder.decode(value, { stream: true });
-        
-        // Process complete SSE messages
-        const lines = buffer.split('\n');
-        buffer = lines.pop() || ''; // Keep incomplete line in buffer
-        
-        for (const line of lines) {
-          if (line.startsWith('data: ')) {
-            const data = line.slice(6); // Remove 'data: ' prefix
-            if (data.trim()) {
-              try {
-                const parsedData = JSON.parse(data);
-                logActivity("Received tool call", parsedData);
-                
-                // Add to history as inbound call - handle different message formats
-                const toolName = parsedData.method === "tools/call" ? parsedData.params?.name : parsedData.tool_name;
-                const toolInput = parsedData.params?.arguments || parsedData.input;
-                
-                addToHistory('inbound', toolName, toolInput, null);
-                
-                fmCallScript("HandleMCP_ToolCall", JSON.stringify(parsedData));
-              } catch (e) {
-                console.error("Failed to parse SSE data:", data, e);
-                fmCallScript("HandleMCP_Error", "Invalid SSE message: " + e.message);
-              }
-            }
-          }
-        }
-        
-        // Continue reading
-        readStream();
-      }).catch(error => {
-        console.error("SSE read error:", error);
-        logToFileMaker("SSE read error: " + error.message);
-        updateConnectionStatus("Connection failed");
-        
-        // Retry connection with backoff
-        if (retryMs < 30000) {
-          console.log(`Stream read error - retrying in ${retryMs}ms`);
-          setTimeout(() => connectSSE(Math.min(retryMs * 2, 30000)), retryMs);
-        } else {
-          logToFileMaker("SSE connection abandoned after multiple read errors");
-          updateConnectionStatus("Connection abandoned");
-        }
-      });
+    if (result.error) {
+      throw new Error(`MCP Initialize Error: ${result.error.message}`);
     }
     
-    // Start reading the stream
-    readStream();
+    console.log("MCP connection initialized successfully");
+    logToFileMaker("MCP connected");
+    updateConnectionStatus("Connected");
     
-    // Store the reader for potential cleanup
-    sse = { reader, close: () => reader.cancel() };
+    // Send initialized notification
+    const initializedNotification = {
+      jsonrpc: "2.0",
+      method: "notifications/initialized"
+    };
+    
+    fetch(MCP_SERVER, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': AUTH_TOKEN
+      },
+      body: JSON.stringify(initializedNotification)
+    }).catch(err => {
+      console.log("Failed to send initialized notification:", err);
+      // Don't fail the connection for this
+    });
     
   })
   .catch(error => {
-    console.error("SSE connection error:", error);
+    console.error("MCP connection error:", error);
     
-    // Parse the error message to see if we got a JSON error response
     let errorDetails = error.message;
     try {
       if (errorDetails.includes('{')) {
         const jsonStart = errorDetails.indexOf('{');
         const jsonPart = errorDetails.substring(jsonStart);
         const parsedError = JSON.parse(jsonPart);
-        console.log("Parsed SSE error:", parsedError);
+        console.log("Parsed MCP error:", parsedError);
         errorDetails = parsedError.error || parsedError.message || errorDetails;
       }
     } catch (e) {
       // Ignore JSON parsing errors
     }
     
-    // Check if it's a server error (5xx) vs client error (4xx)
     if (error.message.includes('HTTP 5')) {
       logToFileMaker("Server error (500): " + errorDetails);
       updateConnectionStatus("Server error");
       
-      // For server errors, don't retry as aggressively - might be a protocol issue
       if (retryMs < 30000) {
         console.log(`Server error - retrying in ${retryMs}ms`);
         setTimeout(() => connectSSE(Math.min(retryMs * 2, 30000)), retryMs);
       } else {
-        logToFileMaker("SSE connection abandoned - server may not support SSE or requires different auth");
-        updateConnectionStatus("SSE not supported");
+        logToFileMaker("MCP connection abandoned - server errors persist");
+        updateConnectionStatus("Server unavailable");
       }
     } else if (error.message.includes('HTTP 4')) {
       logToFileMaker("Client error (4xx): " + errorDetails + " - check auth token");
       updateConnectionStatus("Auth failed");
-      // Don't retry on auth errors
     } else {
-      logToFileMaker("SSE connection failed: " + errorDetails);
+      logToFileMaker("MCP connection failed: " + errorDetails);
       updateConnectionStatus("Connection failed");
       
-      // Retry connection for other errors
       if (retryMs < 30000) {
         setTimeout(() => connectSSE(Math.min(retryMs * 2, 30000)), retryMs);
       } else {
-        logToFileMaker("SSE connection abandoned - check server URL and auth token");
+        logToFileMaker("MCP connection abandoned");
         updateConnectionStatus("Connection abandoned");
       }
     }
@@ -376,11 +330,12 @@ function refreshToolList() {
     return;
   }
   
-  // For tools endpoint, use standard MCP protocol
+  // Use standard MCP protocol for tools/list
   const toolsRequest = {
     jsonrpc: "2.0",
     id: Date.now(),
-    method: "tools/list"
+    method: "tools/list",
+    params: {}
   };
   
   console.log("Tools Request details:");
