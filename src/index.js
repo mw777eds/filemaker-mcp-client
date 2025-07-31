@@ -460,7 +460,6 @@ function processToolsResponse(result) {
           <div class="tool-item" onclick="showTool('${tool.name}')">
             <div class="tool-header">
               <span class="tool-name">${tool.name}</span>
-              <span class="tool-id">${tool.ID || tool.id || 'No ID'}</span>
             </div>
             <div class="tool-description">${tool.description || 'No description available'}</div>
             <div class="tool-meta">
