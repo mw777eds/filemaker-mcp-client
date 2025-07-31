@@ -1462,8 +1462,8 @@ function generateToolEditor(tool) {
   return `
     <form class="tool-editor-form" onsubmit="updateToolFromEditor(event, '${toolId}')">
       <div class="editor-field">
-        <label>ID (read-only)</label>
-        <input type="text" value="${toolId}" disabled>
+        <label>ID</label>
+        <button type="button" onclick="copyToolId('${toolId}')" style="width: 100%; text-align: left; background-color: #f8f9fa; border: 1px solid #ced4da; padding: 8px 12px; border-radius: 4px; font-family: monospace; font-size: 12px; cursor: pointer;">${toolId}</button>
       </div>
       
       <div class="editor-field">
@@ -1589,6 +1589,36 @@ function filterToolList() {
   });
 }
 
+// Copy tool ID to clipboard
+function copyToolId(toolId) {
+  // Create a temporary textarea to copy the ID
+  const tempTextarea = document.createElement('textarea');
+  tempTextarea.value = toolId;
+  document.body.appendChild(tempTextarea);
+  tempTextarea.select();
+  tempTextarea.setSelectionRange(0, 99999); // For mobile devices
+  
+  try {
+    document.execCommand('copy');
+    // Show brief success feedback
+    const btn = event.target;
+    const originalText = btn.textContent;
+    const originalBg = btn.style.backgroundColor;
+    btn.textContent = 'Copied!';
+    btn.style.backgroundColor = '#28a745';
+    setTimeout(() => {
+      btn.textContent = originalText;
+      btn.style.backgroundColor = originalBg;
+    }, 1000);
+    
+    logMessage(`Copied tool ID to clipboard: ${toolId}`, "info");
+  } catch (err) {
+    logMessage(`Failed to copy tool ID: ${err.message}`, "error");
+  } finally {
+    document.body.removeChild(tempTextarea);
+  }
+}
+
 // Make functions global
 window.connectSSE = connectSSE;
 window.disconnect = disconnect;
@@ -1607,3 +1637,4 @@ window.updateToolFromEditor = updateToolFromEditor;
 window.toggleJSON = toggleJSON;
 window.copyJSON = copyJSON;
 window.filterToolList = filterToolList;
+window.copyToolId = copyToolId;
