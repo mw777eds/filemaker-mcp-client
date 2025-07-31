@@ -957,9 +957,14 @@ function generateToolForm(tool) {
         `;
         break;
       case 'array':
+        // Set default empty array for scripts and tables in add_connection
+        let arrayDefaultValue = defaultValue;
+        if (tool.name === 'add_connection' && (fieldName.toLowerCase() === 'scripts' || fieldName.toLowerCase() === 'tables')) {
+          arrayDefaultValue = arrayDefaultValue || '[]';
+        }
         formHTML += `
           <textarea name="${fieldName}" placeholder="Enter JSON array, e.g., [{&quot;Name&quot;: &quot;ScriptName&quot;}]" 
-                    ${isRequired ? 'required' : ''} autocorrect="off" spellcheck="false">${defaultValue}</textarea>
+                    ${isRequired ? 'required' : ''} autocorrect="off" spellcheck="false">${arrayDefaultValue}</textarea>
           <small style="color: #6c757d; font-size: 11px;">Enter valid JSON array format</small>
         `;
         break;
