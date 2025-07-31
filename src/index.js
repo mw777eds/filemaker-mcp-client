@@ -1414,7 +1414,14 @@ function mergeToolLists(basicTools, completeTools) {
 
 // Generate tool list view for get_tools result
 function generateToolListView(tools) {
-  let html = '<div class="tools-result-list">';
+  let html = `
+    <div class="tool-search-container" style="margin-bottom: 12px;">
+      <input type="text" id="tool-search" placeholder="Search tools..." 
+             onkeyup="filterToolList()" 
+             style="width: 100%; padding: 8px 12px; border: 1px solid #ced4da; border-radius: 4px; font-size: 13px;">
+    </div>
+    <div class="tools-result-list" id="tools-result-list">
+  `;
   
   tools.forEach(tool => {
     const toolName = tool.name || tool.Name;
@@ -1554,6 +1561,33 @@ function updateToolFromEditor(event, toolId) {
   callTool('update_tool', params);
 }
 
+// Filter tool list based on search input
+function filterToolList() {
+  const searchInput = document.getElementById('tool-search');
+  const toolsList = document.getElementById('tools-result-list');
+  
+  if (!searchInput || !toolsList) return;
+  
+  const searchTerm = searchInput.value.toLowerCase();
+  const toolItems = toolsList.querySelectorAll('.tool-result-item');
+  
+  toolItems.forEach(item => {
+    const toolName = item.querySelector('.tool-result-name');
+    const toolId = item.querySelector('.tool-result-id');
+    
+    if (toolName && toolId) {
+      const nameText = toolName.textContent.toLowerCase();
+      const idText = toolId.textContent.toLowerCase();
+      
+      if (nameText.includes(searchTerm) || idText.includes(searchTerm)) {
+        item.style.display = 'block';
+      } else {
+        item.style.display = 'none';
+      }
+    }
+  });
+}
+
 // Make functions global
 window.connectSSE = connectSSE;
 window.disconnect = disconnect;
@@ -1571,3 +1605,4 @@ window.toggleToolEditor = toggleToolEditor;
 window.updateToolFromEditor = updateToolFromEditor;
 window.toggleJSON = toggleJSON;
 window.copyJSON = copyJSON;
+window.filterToolList = filterToolList;
