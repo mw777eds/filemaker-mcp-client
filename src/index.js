@@ -407,6 +407,11 @@ function processToolsResponse(result) {
         'create_static_token', 'remove_static_token', 'update_persona'].includes(tool.name)
     );
     
+    // Check for orphaned tools when no connections exist
+    if (connectionTools.length > 0) {
+      logMessage(`Found ${connectionTools.length} connection tools - checking for orphans...`, "info");
+    }
+    
     // Update tools list UI
     const toolsList = document.getElementById('tools-list');
     if (!toolsList) {
@@ -455,8 +460,15 @@ function processToolsResponse(result) {
           <div class="tool-item" onclick="showTool('${tool.name}')">
             <div class="tool-header">
               <span class="tool-name">${tool.name}</span>
+              <span class="tool-id">${tool.ID || 'No ID'}</span>
             </div>
             <div class="tool-description">${tool.description || 'No description available'}</div>
+            <div class="tool-meta">
+              <span class="tool-enabled ${tool.Enabled ? 'enabled' : 'disabled'}">
+                ${tool.Enabled ? 'Enabled' : 'Disabled'}
+              </span>
+              ${tool.ID ? `<button onclick="disableTool('${tool.ID}', '${tool.name}')" style="margin-left: 8px; padding: 2px 6px; font-size: 10px;">Disable</button>` : ''}
+            </div>
           </div>
         `;
       });
@@ -840,6 +852,22 @@ function displayToolResult(toolName, result) {
                 logMessage(`${connName}: ${scriptCount} scripts, ${tableCount} tables`, "info");
               });
             }
+          } else if (toolName === 'get_tools') {
+            // Check for orphaned tools (tools that exist but have no parent connection)
+            if (Array.isArray(parsedContent) && parsedContent.length > 0) {
+              const orphanedTools = parsedContent.filter(tool => 
+                !['retrieve_profile', 'get_connections', 'add_connection', 'remove_connection', 
+                  'get_tools', 'update_tool', 'refresh_connection', 'preflight_connection',
+                  'create_static_token', 'remove_static_token', 'update_persona'].includes(tool.name || tool.Name)
+              );
+              
+              if (orphanedTools.length > 0) {
+                logMessage(`WARNING: Found ${orphanedTools.length} potentially orphaned tools`, "error");
+                const orphanedNames = orphanedTools.map(tool => tool.name || tool.Name).join(', ');
+                logMessage(`Orphaned tools: ${orphanedNames}`, "error");
+                logMessage(`Use update_tool to disable these tools or check for missing connections`, "info");
+              }
+            }
           } else if (toolName === 'retrieve_profile') {
             logMessage(`Retrieved profile data successfully`, "info");
           } else {
@@ -1121,6 +1149,19 @@ function toggleLogEntry(logId) {
   }
 }
 
+// Disable a tool by ID
+function disableTool(toolId, toolName) {
+  if (confirm(`Are you sure you want to disable the tool "${toolName}"?`)) {
+    const params = {
+      ID: toolId,
+      Enabled: false
+    };
+    
+    logMessage(`Disabling tool: ${toolName} (ID: ${toolId})`, "info");
+    callTool('update_tool', params);
+  }
+}
+
 // Make functions global
 window.connectSSE = connectSSE;
 window.disconnect = disconnect;
@@ -1131,3 +1172,4 @@ window.showToolSchema = showToolSchema;
 window.clearLog = clearLog;
 window.toggleCategory = toggleCategory;
 window.toggleLogEntry = toggleLogEntry;
+window.disableTool = disableTool;
