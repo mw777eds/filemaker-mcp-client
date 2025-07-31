@@ -408,23 +408,114 @@ function toggleJSON(id) {
 
 function copyJSON(textareaId) {
   const textarea = document.getElementById(textareaId);
-  textarea.select();
-  textarea.setSelectionRange(0, 99999); // For mobile devices
+  const jsonText = textarea.value;
   
+  // Try modern Clipboard API first
+  if (navigator.clipboard && window.isSecureContext) {
+    navigator.clipboard.writeText(jsonText).then(() => {
+      showCopySuccess(event.target);
+      logMessage('JSON copied to clipboard using Clipboard API', 'info');
+    }).catch(err => {
+      logMessage(`Clipboard API failed: ${err.message}`, 'error');
+      fallbackCopyJSON(textarea);
+    });
+  } else {
+    // Fallback to older method
+    fallbackCopyJSON(textarea);
+  }
+}
+
+function fallbackCopyJSON(textarea) {
   try {
-    document.execCommand('copy');
-    // Show brief success feedback
-    const btn = event.target;
-    const originalText = btn.textContent;
-    btn.textContent = 'Copied!';
-    btn.style.backgroundColor = '#28a745';
-    setTimeout(() => {
-      btn.textContent = originalText;
-      btn.style.backgroundColor = '#6c757d';
-    }, 1000);
+    // Make sure textarea is visible and selectable
+    textarea.style.position = 'absolute';
+    textarea.style.left = '-9999px';
+    textarea.style.top = '0';
+    textarea.style.display = 'block';
+    textarea.style.opacity = '0';
+    
+    // Focus and select
+    textarea.focus();
+    textarea.select();
+    textarea.setSelectionRange(0, textarea.value.length);
+    
+    // Try to copy
+    const successful = document.execCommand('copy');
+    
+    if (successful) {
+      showCopySuccess(event.target);
+      logMessage('JSON copied to clipboard using fallback method', 'info');
+    } else {
+      throw new Error('execCommand returned false');
+    }
   } catch (err) {
     logMessage(`Failed to copy JSON: ${err.message}`, "error");
+    // Show manual copy instructions
+    showManualCopyInstructions(textarea.value);
+  } finally {
+    // Reset textarea styles
+    textarea.style.position = '';
+    textarea.style.left = '';
+    textarea.style.top = '';
+    textarea.style.display = 'none';
+    textarea.style.opacity = '';
   }
+}
+
+function showCopySuccess(btn) {
+  const originalText = btn.textContent;
+  const originalBg = btn.style.backgroundColor;
+  btn.textContent = 'Copied!';
+  btn.style.backgroundColor = '#28a745';
+  setTimeout(() => {
+    btn.textContent = originalText;
+    btn.style.backgroundColor = originalBg;
+  }, 1500);
+}
+
+function showManualCopyInstructions(jsonText) {
+  // Create a modal-like overlay for manual copy
+  const overlay = document.createElement('div');
+  overlay.style.cssText = `
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background-color: rgba(0, 0, 0, 0.5);
+    z-index: 10000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  `;
+  
+  const modal = document.createElement('div');
+  modal.style.cssText = `
+    background: white;
+    padding: 20px;
+    border-radius: 8px;
+    max-width: 80%;
+    max-height: 80%;
+    overflow: auto;
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.3);
+  `;
+  
+  modal.innerHTML = `
+    <h3 style="margin-top: 0;">Manual Copy Required</h3>
+    <p>Automatic copying failed. Please manually copy the JSON below:</p>
+    <textarea readonly style="width: 100%; height: 200px; font-family: monospace; font-size: 12px; margin: 10px 0;">${jsonText}</textarea>
+    <div style="text-align: right;">
+      <button onclick="this.closest('[style*=fixed]').remove()" style="padding: 8px 16px; background: #495057; color: white; border: none; border-radius: 4px; cursor: pointer;">Close</button>
+    </div>
+  `;
+  
+  overlay.appendChild(modal);
+  document.body.appendChild(overlay);
+  
+  // Select the text in the textarea
+  const textareaInModal = modal.querySelector('textarea');
+  textareaInModal.focus();
+  textareaInModal.select();
 }
 
 // Initialize waiting state on page load
