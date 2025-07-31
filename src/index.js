@@ -1729,13 +1729,61 @@ function generateToolEditor(tool) {
   const toolId = tool.ID;
   const toolName = tool.name || tool.Name;
   
-  return `
+  // Determine if this is a table/container tool (auto-generated) vs script tool (user-defined)
+  // Table/container tools typically have patterns like: create_table_record, search_table_records, upload_table_field_file, etc.
+  const isTableOrContainerTool = /^(create|search|update|delete|upload|get)_\w+_(record|records|file|link)$/.test(toolName) ||
+                                 /^(upload|get)_\w+_\w+_(file|link)$/.test(toolName);
+  
+  let formHTML = `
     <form class="tool-editor-form" onsubmit="updateToolFromEditor(event, '${toolId}')">
       <div class="editor-field">
         <label>ID</label>
         <button type="button" onclick="copyToolId('${toolId}')" style="width: 100%; text-align: left; background-color: #f8f9fa; border: 1px solid #ced4da; padding: 8px 12px; border-radius: 4px; font-family: monospace; font-size: 12px; cursor: pointer; color: #495057;">${toolId}</button>
       </div>
+  `;
+  
+  if (isTableOrContainerTool) {
+    // For table/container tools, make most fields read-only except Enabled
+    formHTML += `
+      <div class="editor-field">
+        <label>Name (Read-only)</label>
+        <input type="text" value="${toolName}" disabled style="background-color: #e9ecef; color: #6c757d;">
+        <small style="color: #6c757d; font-size: 11px;">Table and container tools cannot be renamed</small>
+      </div>
       
+      <div class="editor-field">
+        <label>Title (Read-only)</label>
+        <input type="text" value="${tool.Title || ''}" disabled style="background-color: #e9ecef; color: #6c757d;">
+      </div>
+      
+      <div class="editor-field">
+        <label>Enabled</label>
+        <select name="Enabled">
+          <option value="true" ${tool.Enabled !== false ? 'selected' : ''}>True</option>
+          <option value="false" ${tool.Enabled === false ? 'selected' : ''}>False</option>
+        </select>
+      </div>
+      
+      <div class="editor-field">
+        <label>Description (Read-only)</label>
+        <textarea disabled rows="3" style="background-color: #e9ecef; color: #6c757d;">${tool.Description || ''}</textarea>
+        <small style="color: #6c757d; font-size: 11px;">Auto-generated tool descriptions cannot be modified</small>
+      </div>
+      
+      <div class="editor-field">
+        <label>Input Schema (Read-only)</label>
+        <textarea disabled rows="8" class="json-input" style="background-color: #e9ecef; color: #6c757d;">${JSON.stringify(tool.InputSchema || {}, null, 2)}</textarea>
+        <small style="color: #6c757d; font-size: 11px;">Table and container tool schemas are auto-generated and cannot be modified</small>
+      </div>
+      
+      <div class="editor-actions">
+        <button type="submit">Update Enabled Status</button>
+        <button type="button" onclick="toggleToolEditor('${toolId}')">Cancel</button>
+      </div>
+    `;
+  } else {
+    // For script tools, allow full editing
+    formHTML += `
       <div class="editor-field">
         <label>Name</label>
         <input type="text" name="Name" value="${toolName}" maxlength="64" required>
@@ -1768,8 +1816,11 @@ function generateToolEditor(tool) {
         <button type="submit">Update Tool</button>
         <button type="button" onclick="toggleToolEditor('${toolId}')">Cancel</button>
       </div>
-    </form>
-  `;
+    `;
+  }
+  
+  formHTML += `</form>`;
+  return formHTML;
 }
 
 // Switch between result tabs
