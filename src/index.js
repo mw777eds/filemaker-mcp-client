@@ -566,7 +566,7 @@ function discoverTools() {
       // After tools/list is sent, also call get_tools to get ALL tools including disabled ones
       setTimeout(() => {
         callGetToolsForComplete();
-      }, 500); // Wait a bit for the first request to process
+      }, 1000); // Wait 1 second for the first request to process
     } else {
       logMessage(`Unexpected response: ${text}`, "error");
     }
