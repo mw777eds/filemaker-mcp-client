@@ -8,6 +8,7 @@ let isInitialized = false;
 
 // Store discovered tools globally
 let discoveredTools = [];
+let currentSessionId = null;
 
 console.log("=== MCP CLIENT READY ===");
 
@@ -161,15 +162,25 @@ function connectSSE() {
               console.log("SSE Message received:", data);
               logMessage(data, "info");
               
-              // Check if this is a JSON-RPC response for tools/list
-              try {
-                const jsonData = JSON.parse(data);
-                if (jsonData.result && jsonData.result.tools && jsonData.method !== 'tools/list') {
-                  // This is a tools/list response, process it
-                  processToolsResponse(jsonData);
+              // Check if this is a session ID message or JSON-RPC response
+              if (data.includes('/messages?sessionId=')) {
+                // Extract and store session ID
+                const sessionMatch = data.match(/\/messages\?sessionId=([^"\s]+)/);
+                if (sessionMatch) {
+                  currentSessionId = sessionMatch[1].trim();
+                  console.log("Session ID updated:", currentSessionId);
                 }
-              } catch (e) {
-                // Not JSON, just log it normally
+              } else {
+                // Check if this is a JSON-RPC response for tools/list
+                try {
+                  const jsonData = JSON.parse(data);
+                  if (jsonData.result && jsonData.result.tools && jsonData.method !== 'tools/list') {
+                    // This is a tools/list response, process it
+                    processToolsResponse(jsonData);
+                  }
+                } catch (e) {
+                  // Not JSON, just log it normally
+                }
               }
             }
           }
@@ -317,18 +328,13 @@ function discoverTools() {
   
   console.log("\n--- Discovering All Tools (Claris Session API) ---");
   
-  // Extract session ID from the last SSE message if available
-  const messagesDiv = document.getElementById('messages');
-  const lastMessage = messagesDiv ? messagesDiv.lastElementChild?.textContent : '';
-  const sessionMatch = lastMessage.match(/\/messages\?sessionId=([^"\s]+)/);
-  
-  if (!sessionMatch) {
-    console.log("No session ID found in SSE messages");
+  if (!currentSessionId) {
+    console.log("No session ID available");
     logMessage("No session ID available for tools discovery", "error");
     return;
   }
   
-  const sessionId = sessionMatch[1].trim();
+  const sessionId = currentSessionId;
   const messagesUrl = `${MCP_SERVER.replace('/sse', '')}/messages?sessionId=${sessionId}`;
   const jsonRpcRequest = {
     jsonrpc: "2.0",
@@ -526,17 +532,12 @@ function callTool(toolName, params = {}) {
     return;
   }
   
-  // Get session ID from last SSE message (same logic as discoverTools)
-  const messagesDiv = document.getElementById('messages');
-  const lastMessage = messagesDiv ? messagesDiv.lastElementChild?.textContent : '';
-  const sessionMatch = lastMessage.match(/\/messages\?sessionId=([^"\s]+)/);
-  
-  if (!sessionMatch) {
+  if (!currentSessionId) {
     logMessage("No session ID available for tool execution", "error");
     return;
   }
   
-  const sessionId = sessionMatch[1].trim();
+  const sessionId = currentSessionId;
   const messagesUrl = `${MCP_SERVER.replace('/sse', '')}/messages?sessionId=${sessionId}`;
   const jsonRpcRequest = {
     jsonrpc: "2.0",
