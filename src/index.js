@@ -12,13 +12,13 @@ function debugLog(message, data = null) {
   console.log(`[MCP DEBUG ${timestamp}] ${message}`, data || '');
   
   // Also try to log to FileMaker if available
-  try {
-    if (window.FM || (window.webkit && window.webkit.messageHandlers)) {
-      fmCallScript("HandleMCP_Log", `DEBUG: ${message}${data ? ': ' + JSON.stringify(data) : ''}`);
-    }
-  } catch (e) {
-    // Ignore errors when trying to log to FileMaker
-  }
+  // try {
+  //   if (window.FM || (window.webkit && window.webkit.messageHandlers)) {
+  //     fmCallScript("HandleMCP_Log", `DEBUG: ${message}${data ? ': ' + JSON.stringify(data) : ''}`);
+  //   }
+  // } catch (e) {
+  //   // Ignore errors when trying to log to FileMaker
+  // }
 }
 
 // Initialize debug logging
