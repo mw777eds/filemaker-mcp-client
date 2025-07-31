@@ -56,6 +56,10 @@ function initializeUI() {
           <div class="section-header">
             <h3>Available Tools</h3>
             <div class="header-controls">
+              <input type="text" id="available-tools-search" placeholder="Search tools..." 
+                     onkeyup="filterAvailableTools()" 
+                     class="search-input" 
+                     autocorrect="off" spellcheck="false">
               <button onclick="discoverTools()">Refresh Tools</button>
             </div>
           </div>
@@ -1599,6 +1603,55 @@ function filterToolList() {
   });
 }
 
+// Filter available tools based on search input
+function filterAvailableTools() {
+  const searchInput = document.getElementById('available-tools-search');
+  const toolsList = document.getElementById('tools-list');
+  
+  if (!searchInput || !toolsList) return;
+  
+  const searchTerm = searchInput.value.toLowerCase();
+  const toolItems = toolsList.querySelectorAll('.tool-item');
+  const categories = toolsList.querySelectorAll('.tools-category');
+  
+  // Filter individual tool items
+  toolItems.forEach(item => {
+    const toolName = item.querySelector('.tool-name');
+    const toolDescription = item.querySelector('.tool-description');
+    
+    if (toolName && toolDescription) {
+      const nameText = toolName.textContent.toLowerCase();
+      const descText = toolDescription.textContent.toLowerCase();
+      
+      if (nameText.includes(searchTerm) || descText.includes(searchTerm)) {
+        item.style.display = 'block';
+      } else {
+        item.style.display = 'none';
+      }
+    }
+  });
+  
+  // Show/hide categories based on whether they have visible tools
+  categories.forEach(category => {
+    const categoryId = category.querySelector('h4').getAttribute('onclick').match(/'([^']+)'/)[1];
+    const categoryTools = document.getElementById(`${categoryId}-tools`);
+    
+    if (categoryTools) {
+      const visibleTools = categoryTools.querySelectorAll('.tool-item[style*="display: block"], .tool-item:not([style*="display: none"])');
+      
+      if (visibleTools.length > 0) {
+        category.style.display = 'block';
+        // Expand category if search is active and has results
+        if (searchTerm && categoryTools.classList.contains('collapsed')) {
+          toggleCategory(categoryId);
+        }
+      } else {
+        category.style.display = 'none';
+      }
+    }
+  });
+}
+
 // Copy tool ID to clipboard
 function copyToolId(toolId) {
   // Create a temporary textarea to copy the ID
@@ -1647,4 +1700,5 @@ window.updateToolFromEditor = updateToolFromEditor;
 window.toggleJSON = toggleJSON;
 window.copyJSON = copyJSON;
 window.filterToolList = filterToolList;
+window.filterAvailableTools = filterAvailableTools;
 window.copyToolId = copyToolId;
