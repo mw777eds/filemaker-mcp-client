@@ -2778,13 +2778,29 @@ function populateUpdateToolForm() {
     const toolName = toolData.name || toolData.Name;
     const toolId = toolData.ID;
     
+    // Check if there's a matching FM tool
+    const matchingFMTool = fmToolsData.find(fmTool => fmTool.Title === toolName);
+    
     let fieldsHTML = `
       <form id="update-tool-form" onsubmit="executeUpdateTool(event, '${toolId}')">
         <div class="form-field">
           <label>ID (Read-only)</label>
           <input type="text" name="ID" value="${toolId}" readonly style="background-color: #e9ecef; color: #6c757d;">
         </div>
-        
+    `;
+    
+    // Add "Update Tool from FM" button if there's a matching FM tool
+    if (matchingFMTool) {
+      fieldsHTML += `
+        <div class="form-field">
+          <button type="button" onclick="updateToolFromFM('${toolId}', '${toolName}')" style="width: 100%; background-color: #17a2b8; color: white; border: 1px solid #17a2b8; padding: 8px 12px; border-radius: 4px; font-size: 12px; cursor: pointer; margin-bottom: 12px;">
+            Update Tool from FM
+          </button>
+        </div>
+      `;
+    }
+    
+    fieldsHTML += `
         <div class="form-field">
           <label>Name</label>
           <input type="text" name="Name" value="${toolName}" maxlength="64">
