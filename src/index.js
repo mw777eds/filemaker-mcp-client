@@ -662,6 +662,26 @@ function processToolExecutionResponse(result) {
     } else {
       logMessage(`Tool ${toolName} executed successfully`, "success");
       showToast(`${toolName} updated successfully`, "success");
+      
+      // Special handling for get_tools when loading for update_tool
+      if (toolName === 'get_tools' && window.loadingForUpdateTool) {
+        window.loadingForUpdateTool = false;
+        
+        // Parse the tools data and populate the update_tool selector
+        if (result.result && result.result.content && Array.isArray(result.result.content)) {
+          try {
+            const textContent = result.result.content.find(item => item.type === 'text');
+            if (textContent && textContent.text) {
+              const parsedTools = JSON.parse(textContent.text);
+              if (Array.isArray(parsedTools)) {
+                processGetToolsForUpdate(parsedTools);
+              }
+            }
+          } catch (e) {
+            logMessage(`Error parsing get_tools response for update_tool: ${e.message}`, "error");
+          }
+        }
+      }
     }
   }
   
