@@ -2560,8 +2560,33 @@ function toggleToolEnabled(event, toolId, toolName, currentEnabled) {
 
 // Get FileMaker tools data
 function getFMTools() {
+  debugLog("getFMTools() called");
   logMessage("Requesting FileMaker tools data...", "info");
-  fmCallScript("GetFMTools", "");
+  
+  // Debug: Check if fmCallScript function exists
+  if (typeof fmCallScript !== 'function') {
+    debugLog("ERROR: fmCallScript is not a function");
+    logMessage("ERROR: fmCallScript function not found", "error");
+    return;
+  }
+  
+  // Debug: Check FileMaker environment
+  debugLog("Checking FileMaker environment", {
+    hasWindowFM: !!(window.FM),
+    hasFMPerformScript: !!(window.FM && window.FM.PerformScript),
+    hasWebkit: !!(window.webkit),
+    hasWebkitMessageHandlers: !!(window.webkit && window.webkit.messageHandlers),
+    hasGetFMToolsHandler: !!(window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.GetFMTools)
+  });
+  
+  try {
+    const callId = fmCallScript("GetFMTools", "");
+    debugLog("fmCallScript returned callId:", callId);
+    logMessage(`FileMaker script call initiated with ID: ${callId}`, "info");
+  } catch (error) {
+    debugLog("Error calling fmCallScript:", error);
+    logMessage(`Error calling FileMaker script: ${error.message}`, "error");
+  }
 }
 
 // Called by FileMaker script with tools data
