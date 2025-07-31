@@ -176,17 +176,30 @@ function disconnect() {
   }
 }
 
-// Discover all tools using proper JSON-RPC like MCP Inspector
+// Discover all tools using Claris MCP session-based messaging
 function discoverTools() {
   if (!isInitialized || !MCP_SERVER || !AUTH_TOKEN) {
     console.log("Client not initialized yet, cannot discover tools");
     return;
   }
   
-  console.log("\n--- Discovering All Tools (JSON-RPC tools/list) ---");
+  console.log("\n--- Discovering All Tools (Claris Session API) ---");
   
-  // Use the base MCP server URL without /sse for JSON-RPC requests
-  const jsonRpcUrl = MCP_SERVER.replace('/sse', '');
+  // Extract session ID from the last SSE message if available
+  const messagesDiv = document.getElementById('messages');
+  const lastMessage = messagesDiv ? messagesDiv.lastElementChild?.textContent : '';
+  const sessionMatch = lastMessage.match(/\/messages\?sessionId=([^"]+)/);
+  
+  if (!sessionMatch) {
+    console.log("No session ID found in SSE messages");
+    const logDiv = document.getElementById('messages');
+    logDiv.innerHTML += `<div><strong>${new Date().toLocaleTimeString()}: Error:</strong> No session ID available for tools discovery</div>`;
+    logDiv.scrollTop = logDiv.scrollHeight;
+    return;
+  }
+  
+  const sessionId = sessionMatch[1];
+  const messagesUrl = `${MCP_SERVER.replace('/sse', '')}/messages?sessionId=${sessionId}`;
   const jsonRpcRequest = {
     jsonrpc: "2.0",
     id: Date.now(),
@@ -195,9 +208,9 @@ function discoverTools() {
   };
   
   console.log("JSON-RPC Request:", JSON.stringify(jsonRpcRequest, null, 2));
-  console.log("Sending to:", jsonRpcUrl);
+  console.log("Sending to:", messagesUrl);
   
-  fetch(jsonRpcUrl, {
+  fetch(messagesUrl, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
