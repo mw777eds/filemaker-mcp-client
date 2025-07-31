@@ -2779,43 +2779,45 @@ function populateUpdateToolForm() {
     const toolId = toolData.ID;
     
     let fieldsHTML = `
-      <div class="form-field">
-        <label>ID (Read-only)</label>
-        <input type="text" name="ID" value="${toolId}" readonly style="background-color: #e9ecef; color: #6c757d;">
-      </div>
-      
-      <div class="form-field">
-        <label>Name</label>
-        <input type="text" name="Name" value="${toolName}" maxlength="64">
-      </div>
-      
-      <div class="form-field">
-        <label>Title</label>
-        <input type="text" name="Title" value="${toolData.Title || ''}" maxlength="64">
-      </div>
-      
-      <div class="form-field">
-        <label>Enabled</label>
-        <select name="Enabled">
-          <option value="true" ${toolData.Enabled !== false ? 'selected' : ''}>True</option>
-          <option value="false" ${toolData.Enabled === false ? 'selected' : ''}>False</option>
-        </select>
-      </div>
-      
-      <div class="form-field">
-        <label>Description</label>
-        <textarea name="Description" maxlength="1024" rows="3">${toolData.Description || ''}</textarea>
-      </div>
-      
-      <div class="form-field">
-        <label>Input Schema (JSON)</label>
-        <textarea name="InputSchema" rows="8" class="json-input">${JSON.stringify(toolData.InputSchema || {}, null, 2)}</textarea>
-      </div>
-      
-      <div class="form-actions">
-        <button type="submit">Update Tool</button>
-        <button type="button" onclick="clearUpdateToolForm()">Clear Selection</button>
-      </div>
+      <form id="update-tool-form" onsubmit="executeUpdateTool(event, '${toolId}')">
+        <div class="form-field">
+          <label>ID (Read-only)</label>
+          <input type="text" name="ID" value="${toolId}" readonly style="background-color: #e9ecef; color: #6c757d;">
+        </div>
+        
+        <div class="form-field">
+          <label>Name</label>
+          <input type="text" name="Name" value="${toolName}" maxlength="64">
+        </div>
+        
+        <div class="form-field">
+          <label>Title</label>
+          <input type="text" name="Title" value="${toolData.Title || ''}" maxlength="64">
+        </div>
+        
+        <div class="form-field">
+          <label>Enabled</label>
+          <select name="Enabled">
+            <option value="true" ${toolData.Enabled !== false ? 'selected' : ''}>True</option>
+            <option value="false" ${toolData.Enabled === false ? 'selected' : ''}>False</option>
+          </select>
+        </div>
+        
+        <div class="form-field">
+          <label>Description</label>
+          <textarea name="Description" maxlength="1024" rows="3">${toolData.Description || ''}</textarea>
+        </div>
+        
+        <div class="form-field">
+          <label>Input Schema (JSON)</label>
+          <textarea name="InputSchema" rows="8" class="json-input">${JSON.stringify(toolData.InputSchema || {}, null, 2)}</textarea>
+        </div>
+        
+        <div class="form-actions">
+          <button type="submit">Update Tool</button>
+          <button type="button" onclick="clearUpdateToolForm()">Clear Selection</button>
+        </div>
+      </form>
     `;
     
     fieldsContainer.innerHTML = fieldsHTML;
@@ -2904,6 +2906,60 @@ window.updateConnectionPreview = updateConnectionPreview;
 window.createConnectionFromPreflight = createConnectionFromPreflight;
 window.toggleToolEnabled = toggleToolEnabled;
 window.showToast = showToast;
+// Execute update tool from the update_tool form
+function executeUpdateTool(event, toolId) {
+  event.preventDefault();
+  
+  const formData = new FormData(event.target);
+  const params = {
+    ID: toolId
+  };
+  
+  // Convert form data to proper types
+  for (const [key, value] of formData.entries()) {
+    if (value === '' || key === 'ID') continue; // Skip empty values and ID (already set)
+    
+    try {
+      switch (key) {
+        case 'Enabled':
+          params[key] = value === 'true';
+          break;
+        case 'InputSchema':
+          try {
+            // Trim whitespace and validate non-empty
+            const trimmedValue = value.trim();
+            if (trimmedValue) {
+              params[key] = JSON.parse(trimmedValue);
+            }
+          } catch (parseError) {
+            const errorMsg = parseError.message.includes('Unterminated string') 
+              ? 'Unterminated string - check for missing quotes or escape characters'
+              : parseError.message;
+            throw new Error(`Invalid JSON in InputSchema: ${errorMsg}. Please check your JSON syntax.`);
+          }
+          break;
+        default:
+          params[key] = value;
+          break;
+      }
+    } catch (e) {
+      logMessage(`Error parsing ${key}: ${e.message}`, "error");
+      showToast(`Error parsing ${key}: ${e.message}`, "error");
+      return;
+    }
+  }
+  
+  logMessage(`Updating tool ${toolId} with parameters: ${JSON.stringify(params)}`, "info");
+  
+  // Execute the update_tool
+  callTool('update_tool', params);
+  
+  // Clear the form after successful submission
+  setTimeout(() => {
+    clearUpdateToolForm();
+  }, 1000);
+}
+
 // Clear update tool form selection
 function clearUpdateToolForm() {
   const selector = document.getElementById('tool-selector');
@@ -2924,3 +2980,4 @@ function clearUpdateToolForm() {
 window.populateUpdateToolForm = populateUpdateToolForm;
 window.loadConnectionToolsForUpdate = loadConnectionToolsForUpdate;
 window.clearUpdateToolForm = clearUpdateToolForm;
+window.executeUpdateTool = executeUpdateTool;
