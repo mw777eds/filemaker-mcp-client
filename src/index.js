@@ -199,12 +199,11 @@ function discoverTools() {
   console.log("Tools Request:", JSON.stringify(toolsRequest, null, 2));
   
   fetch(jsonRpcUrl, {
-    method: 'POST',
+    method: 'GET',
     headers: {
-      'Content-Type': 'application/json',
+      'Accept': 'application/json',
       'Authorization': `Bearer ${AUTH_TOKEN}`
-    },
-    body: JSON.stringify(toolsRequest)
+    }
   })
   .then(response => {
     console.log("Tools Response Status:", response.status);
