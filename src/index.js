@@ -2746,9 +2746,9 @@ function generateUpdateToolSelector() {
           <option value="">Choose a tool...</option>
         </select>
       </div>
-      <div id="tool-update-fields" style="display: none;">
-        <!-- Tool fields will be populated here -->
-      </div>
+    </div>
+    <div id="tool-update-fields" style="display: none;">
+      <!-- Tool fields will be populated here -->
     </div>
   `;
 }
@@ -2804,6 +2804,11 @@ function populateUpdateToolForm() {
       <div class="form-field">
         <label>Input Schema (JSON)</label>
         <textarea name="InputSchema" rows="8" class="json-input">${JSON.stringify(toolData.InputSchema || {}, null, 2)}</textarea>
+      </div>
+      
+      <div class="form-actions">
+        <button type="submit">Update Tool</button>
+        <button type="button" onclick="clearUpdateToolForm()">Clear Selection</button>
       </div>
     `;
     
@@ -2893,5 +2898,23 @@ window.updateConnectionPreview = updateConnectionPreview;
 window.createConnectionFromPreflight = createConnectionFromPreflight;
 window.toggleToolEnabled = toggleToolEnabled;
 window.showToast = showToast;
+// Clear update tool form selection
+function clearUpdateToolForm() {
+  const selector = document.getElementById('tool-selector');
+  const fieldsContainer = document.getElementById('tool-update-fields');
+  
+  if (selector) {
+    selector.value = '';
+  }
+  
+  if (fieldsContainer) {
+    fieldsContainer.style.display = 'none';
+    fieldsContainer.innerHTML = '<!-- Tool fields will be populated here -->';
+  }
+  
+  logMessage('Cleared tool selection', 'info');
+}
+
 window.populateUpdateToolForm = populateUpdateToolForm;
 window.loadConnectionToolsForUpdate = loadConnectionToolsForUpdate;
+window.clearUpdateToolForm = clearUpdateToolForm;
