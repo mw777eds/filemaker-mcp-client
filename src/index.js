@@ -2690,6 +2690,7 @@ function updateToolFromFM(toolId, toolName) {
 
 window.getFMTools = getFMTools;
 window.updateToolFromFM = updateToolFromFM;
+window.receiveFMToolsData = receiveFMToolsData;
 window.updateDatabaseSelection = updateDatabaseSelection;
 window.selectAllTables = selectAllTables;
 window.selectAllScripts = selectAllScripts;
