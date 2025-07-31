@@ -280,7 +280,7 @@ window.addEventListener('load', () => {
   // Add a timeout to ensure FileMaker is available
   setTimeout(() => {
     fmCallScript("RequestMCPClientConfig", "");
-  }, 500);
+  }, 2000);
 });
 
 function disconnect() {
