@@ -631,9 +631,25 @@ function processToolExecutionResponse(result) {
   const { toolName, params, displayResult = true } = requestInfo;
   pendingToolRequests.delete(result.id); // Clean up
   
+  // List of developer tools that should show toast notifications
+  const developerToolNames = ['retrieve_profile', 'get_connections', 'add_connection', 'remove_connection', 
+     'get_tools', 'update_tool', 'refresh_connection', 'preflight_connection',
+     'create_static_token', 'remove_static_token', 'update_persona'];
+  
+  const isDeveloperTool = developerToolNames.includes(toolName);
+  
   // Only display result if requested (not for silent calls like toggle)
   if (displayResult) {
     displayToolResult(toolName, result);
+    
+    // Show toast for developer tools
+    if (isDeveloperTool) {
+      if (result.error) {
+        showToast(`${toolName} failed: ${result.error.message || result.error}`, "error");
+      } else {
+        showToast(`${toolName} executed successfully`, "success");
+      }
+    }
   } else {
     // For silent calls, just log success/error and show toast
     if (result.error) {
