@@ -909,17 +909,21 @@ function generateToolForm(tool) {
       switch (fieldName.toLowerCase()) {
         case 'server':
         case 'domain':
+        case 'host':
           defaultValue = window.FM_CONFIG.SERVER || '';
           break;
         case 'username':
         case 'user':
+        case 'account':
           defaultValue = window.FM_CONFIG.USERNAME || '';
           break;
         case 'password':
+        case 'pass':
           defaultValue = window.FM_CONFIG.PASSWORD || '';
           break;
         case 'database':
         case 'db':
+        case 'file':
           defaultValue = window.FM_CONFIG.DATABASE || '';
           break;
       }
