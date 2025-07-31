@@ -6,6 +6,24 @@ let CLIENT_MODE = null;
 let eventSource = null;
 let isInitialized = false;
 
+// Debug logging function
+function debugLog(message, data = null) {
+  const timestamp = new Date().toISOString();
+  console.log(`[MCP DEBUG ${timestamp}] ${message}`, data || '');
+  
+  // Also try to log to FileMaker if available
+  try {
+    if (window.FM || (window.webkit && window.webkit.messageHandlers)) {
+      fmCallScript("HandleMCP_Log", `DEBUG: ${message}${data ? ': ' + JSON.stringify(data) : ''}`);
+    }
+  } catch (e) {
+    // Ignore errors when trying to log to FileMaker
+  }
+}
+
+// Initialize debug logging
+debugLog('Script loaded, isInitialized:', isInitialized);
+
 // Store discovered tools globally
 let discoveredTools = [];
 let currentSessionId = null;
@@ -21,6 +39,7 @@ const SCRIPT_CALL_TIMEOUT = 30000; // 30 seconds
 
 // Called by FileMaker on page load
 window.initializeClient = function(configJson) {
+  debugLog('initializeClient called with config:', configJson);
   try {
     const config = JSON.parse(configJson);
     MCP_SERVER = config.MCP_SERVER;
@@ -28,6 +47,11 @@ window.initializeClient = function(configJson) {
     CLIENT_MODE = config.MODE || "usage";
     isInitialized = true;
     
+    debugLog('Configuration parsed successfully', {
+      MCP_SERVER,
+      CLIENT_MODE,
+      isInitialized
+    });
     
     // Initialize UI and connect
     initializeUI();
@@ -38,6 +62,7 @@ window.initializeClient = function(configJson) {
       discoverTools();
     }, 1000); // Wait 1 second for SSE connection to establish
   } catch (e) {
+    debugLog('initializeClient error:', e.message);
     console.error("Invalid config:", e.message);
     fmCallScript("HandleMCP_Error", "Invalid config: " + e.message);
   }
@@ -45,9 +70,13 @@ window.initializeClient = function(configJson) {
 
 // Initialize UI based on current state
 function initializeUI() {
+  debugLog('initializeUI called, isInitialized:', isInitialized);
+  
   if (isInitialized) {
+    debugLog('Showing management panel');
     const contentArea = document.getElementById('content-area');
     if (!contentArea) {
+      debugLog('ERROR: content-area element not found');
       return;
     }
     contentArea.innerHTML = `
@@ -113,7 +142,13 @@ function initializeUI() {
       initializeDraggableGutters();
     }, 0);
   } else {
-    document.getElementById('content-area').innerHTML = `
+    debugLog('Showing waiting panel');
+    const contentArea = document.getElementById('content-area');
+    if (!contentArea) {
+      debugLog('ERROR: content-area element not found for waiting panel');
+      return;
+    }
+    contentArea.innerHTML = `
       <div class="waiting-panel">
         <div class="waiting-message">
           <h3>MCP Client</h3>
@@ -121,6 +156,9 @@ function initializeUI() {
           <div class="status-indicator">
             <div class="status-dot"></div>
             <span>Ready to connect</span>
+          </div>
+          <div style="margin-top: 20px; font-size: 12px; color: #666;">
+            Debug: isInitialized = ${isInitialized}
           </div>
         </div>
       </div>
@@ -130,7 +168,14 @@ function initializeUI() {
 
 // SSE connection with fetch streaming to support Authorization headers
 function connectSSE() {
+  debugLog('connectSSE called', {
+    isInitialized,
+    hasMCP_SERVER: !!MCP_SERVER,
+    hasAUTH_TOKEN: !!AUTH_TOKEN
+  });
+  
   if (!isInitialized || !MCP_SERVER || !AUTH_TOKEN) {
+    debugLog('connectSSE aborted - missing requirements');
     return;
   }
   
@@ -384,7 +429,13 @@ function copyJSON(textareaId) {
 
 // Initialize waiting state on page load
 document.addEventListener('DOMContentLoaded', () => {
+  debugLog('DOMContentLoaded event fired, calling initializeUI');
   initializeUI();
+});
+
+// Also add a window.onload handler for additional debugging
+window.addEventListener('load', () => {
+  debugLog('Window load event fired, isInitialized:', isInitialized);
 });
 
 function disconnect() {
