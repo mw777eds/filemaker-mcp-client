@@ -45,12 +45,22 @@ window.initializeClient = function(configJson) {
     MCP_SERVER = config.MCP_SERVER;
     AUTH_TOKEN = config.AUTH_TOKEN || "";
     CLIENT_MODE = config.MODE || "usage";
+    
+    // Store FileMaker connection details for use in tools
+    window.FM_CONFIG = {
+      SERVER: config.SERVER,
+      USERNAME: config.USERNAME,
+      PASSWORD: config.PASSWORD,
+      DATABASE: config.DATABASE
+    };
+    
     isInitialized = true;
     
     debugLog('Configuration parsed successfully', {
       MCP_SERVER,
       CLIENT_MODE,
-      isInitialized
+      isInitialized,
+      hasServerConfig: !!(config.SERVER && config.USERNAME && config.PASSWORD && config.DATABASE)
     });
     
     // Initialize UI and connect
@@ -866,6 +876,16 @@ function generateToolForm(tool) {
     formHTML += `
       <div style="background: #e7f3ff; border: 1px solid #b3d9ff; padding: 8px; margin-bottom: 12px; border-radius: 4px; font-size: 12px;">
         <strong>Tip:</strong> After adding a connection, the tools list will automatically refresh to show new connection-specific tools.
+        ${window.FM_CONFIG && window.FM_CONFIG.SERVER ? '<br><strong>Auto-fill:</strong> FileMaker connection details will be pre-filled from configuration.' : ''}
+      </div>
+    `;
+  }
+  
+  if (tool.name === 'preflight_connection') {
+    formHTML += `
+      <div style="background: #fff3cd; border: 1px solid #ffeaa7; padding: 8px; margin-bottom: 12px; border-radius: 4px; font-size: 12px;">
+        <strong>Note:</strong> This will test connection capabilities and return available files, tables, and scripts.
+        ${window.FM_CONFIG && window.FM_CONFIG.SERVER ? '<br><strong>Auto-fill:</strong> FileMaker connection details will be pre-filled from configuration.' : ''}
       </div>
     `;
   }
@@ -882,6 +902,28 @@ function generateToolForm(tool) {
   Object.entries(properties).forEach(([fieldName, fieldSchema]) => {
     const isRequired = required.includes(fieldName);
     const fieldType = fieldSchema.type || 'string';
+    
+    // Determine if this field should be pre-filled from FM_CONFIG
+    let defaultValue = '';
+    if (window.FM_CONFIG && (tool.name === 'add_connection' || tool.name === 'preflight_connection')) {
+      switch (fieldName.toLowerCase()) {
+        case 'server':
+        case 'domain':
+          defaultValue = window.FM_CONFIG.SERVER || '';
+          break;
+        case 'username':
+        case 'user':
+          defaultValue = window.FM_CONFIG.USERNAME || '';
+          break;
+        case 'password':
+          defaultValue = window.FM_CONFIG.PASSWORD || '';
+          break;
+        case 'database':
+        case 'db':
+          defaultValue = window.FM_CONFIG.DATABASE || '';
+          break;
+      }
+    }
     
     formHTML += `
       <div class="form-field">
@@ -910,20 +952,21 @@ function generateToolForm(tool) {
       case 'integer':
         formHTML += `
           <input type="number" name="${fieldName}" ${isRequired ? 'required' : ''} 
-                 ${fieldType === 'integer' ? 'step="1"' : 'step="any"'} autocorrect="off">
+                 ${fieldType === 'integer' ? 'step="1"' : 'step="any"'} 
+                 ${defaultValue ? `value="${defaultValue}"` : ''} autocorrect="off">
         `;
         break;
       case 'array':
         formHTML += `
           <textarea name="${fieldName}" placeholder="Enter JSON array, e.g., [{&quot;Name&quot;: &quot;ScriptName&quot;}]" 
-                    ${isRequired ? 'required' : ''} autocorrect="off" spellcheck="false"></textarea>
+                    ${isRequired ? 'required' : ''} autocorrect="off" spellcheck="false">${defaultValue}</textarea>
           <small style="color: #6c757d; font-size: 11px;">Enter valid JSON array format</small>
         `;
         break;
       case 'object':
         formHTML += `
           <textarea name="${fieldName}" placeholder="Enter JSON object, e.g., {&quot;key&quot;: &quot;value&quot;}" 
-                    ${isRequired ? 'required' : ''} autocorrect="off" spellcheck="false"></textarea>
+                    ${isRequired ? 'required' : ''} autocorrect="off" spellcheck="false">${defaultValue}</textarea>
           <small style="color: #6c757d; font-size: 11px;">Enter valid JSON object format</small>
         `;
         break;
@@ -931,12 +974,14 @@ function generateToolForm(tool) {
         if (fieldSchema.maxLength && fieldSchema.maxLength > 100) {
           formHTML += `
             <textarea name="${fieldName}" ${isRequired ? 'required' : ''} 
-                      ${fieldSchema.maxLength ? `maxlength="${fieldSchema.maxLength}"` : ''} autocorrect="off"></textarea>
+                      ${fieldSchema.maxLength ? `maxlength="${fieldSchema.maxLength}"` : ''} 
+                      autocorrect="off">${defaultValue}</textarea>
           `;
         } else {
           formHTML += `
             <input type="text" name="${fieldName}" ${isRequired ? 'required' : ''} 
-                   ${fieldSchema.maxLength ? `maxlength="${fieldSchema.maxLength}"` : ''} autocorrect="off">
+                   ${fieldSchema.maxLength ? `maxlength="${fieldSchema.maxLength}"` : ''} 
+                   ${defaultValue ? `value="${defaultValue}"` : ''} autocorrect="off">
           `;
         }
         break;
