@@ -920,14 +920,12 @@ function displayToolResult(toolName, result) {
               });
             }
           } else if (toolName === 'get_tools') {
-            // Process get_tools response and merge with existing tools list
+            // Process get_tools response - this has the complete list with IDs and enabled status
             if (Array.isArray(parsedContent) && parsedContent.length > 0) {
               // Log all tools found including their enabled status
               logMessage(`get_tools found ${parsedContent.length} tools: ${parsedContent.map(t => `${t.name}(${t.Enabled !== false ? 'enabled' : 'disabled'})`).join(', ')}`, "info");
               
-              // Merge get_tools results with existing discoveredTools
-              // get_tools has the complete list with enabled/disabled status
-              // tools/list has the basic tool definitions
+              // Use get_tools as the authoritative source and merge with basic tools from tools/list
               const mergedTools = mergeToolLists(discoveredTools, parsedContent);
               discoveredTools = mergedTools;
               
@@ -1277,10 +1275,12 @@ function mergeToolLists(basicTools, completeTools) {
     basicToolsMap.set(tool.name, tool);
   });
   
-  // Start with basic tools and enhance with complete tool data
-  basicTools.forEach(basicTool => {
-    const completeTool = completeToolsMap.get(basicTool.name);
-    if (completeTool) {
+  // Start with ALL tools from get_tools (complete list) as the authoritative source
+  completeTools.forEach(completeTool => {
+    const toolName = completeTool.name || completeTool.Name;
+    const basicTool = basicToolsMap.get(toolName);
+    
+    if (basicTool) {
       // Merge basic tool definition with complete tool data
       merged.push({
         ...basicTool,
@@ -1288,35 +1288,36 @@ function mergeToolLists(basicTools, completeTools) {
         Enabled: completeTool.Enabled,
         Title: completeTool.Title || basicTool.name
       });
-      completeToolsMap.delete(basicTool.name); // Remove from map
     } else {
-      // Keep basic tool as-is (assume enabled if not in complete list)
+      // This tool exists in get_tools but not in tools/list (likely disabled)
+      // Create a basic tool structure for it
       merged.push({
-        ...basicTool,
-        Enabled: true
+        name: toolName,
+        description: completeTool.Description || `Executes the ${completeTool.Title || toolName} tool`,
+        inputSchema: completeTool.InputSchema || {
+          type: "object",
+          properties: {
+            scriptParameter: {
+              type: "string"
+            }
+          },
+          additionalProperties: false
+        },
+        ID: completeTool.ID,
+        Enabled: completeTool.Enabled,
+        Title: completeTool.Title || toolName
       });
+      logMessage(`Added missing tool from get_tools: ${toolName} (Enabled: ${completeTool.Enabled})`, "info");
     }
   });
   
-  // Add any remaining tools from complete list that weren't in basic list
-  // These are likely disabled tools that tools/list doesn't return
-  completeToolsMap.forEach(tool => {
-    if (!basicToolsMap.has(tool.name || tool.Name)) {
-      // This is a tool that exists in get_tools but not in tools/list
-      // Create a basic tool structure for it
+  // Add any basic tools that weren't in the complete list (shouldn't happen but just in case)
+  basicTools.forEach(basicTool => {
+    if (!completeToolsMap.has(basicTool.name)) {
       merged.push({
-        name: tool.name || tool.Name,
-        description: tool.Description || `Executes the ${tool.Title || tool.name} tool`,
-        inputSchema: tool.InputSchema || {
-          type: "object",
-          properties: {},
-          additionalProperties: false
-        },
-        ID: tool.ID,
-        Enabled: tool.Enabled,
-        Title: tool.Title || tool.name
+        ...basicTool,
+        Enabled: true // Assume enabled if not in complete list
       });
-      logMessage(`Added missing tool from get_tools: ${tool.name || tool.Name} (Enabled: ${tool.Enabled})`, "info");
     }
   });
   
