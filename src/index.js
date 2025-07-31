@@ -106,8 +106,7 @@ document.addEventListener('DOMContentLoaded', () => {
     </div>
   `;
   
-  // Auto-connect after 1 second
-  setTimeout(connectSSE, 1000);
+  // Don't auto-connect - wait for button click
 });
 
 function disconnect() {
