@@ -887,11 +887,37 @@ function showToolSchema(toolName) {
 function logMessage(message, type = "info") {
   const logDiv = document.getElementById('messages');
   const timestamp = new Date().toLocaleTimeString();
-  const className = type === "error" ? "error" : type === "success" ? "success" : "info";
+  const logId = `log-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
   
-  logDiv.innerHTML += `<div class="log-entry ${className}">
-    <span class="timestamp">${timestamp}</span>: ${message}
-  </div>`;
+  // Truncate message for header display
+  const shortMessage = message.length > 60 ? message.substring(0, 60) + '...' : message;
+  
+  // Determine type styling
+  let typeClass = 'info';
+  let typeLabel = 'INFO';
+  if (type === 'error') {
+    typeClass = 'error';
+    typeLabel = 'ERROR';
+  } else if (type === 'success') {
+    typeClass = 'success';
+    typeLabel = 'SUCCESS';
+  }
+  
+  const logEntry = `
+    <div class="log-entry ${typeClass}" onclick="toggleLogEntry('${logId}')">
+      <div class="log-header">
+        <span class="log-toggle collapsed" id="${logId}-toggle">▶</span>
+        <span class="timestamp">${timestamp}</span>
+        <span class="log-message">${shortMessage}</span>
+        <span class="log-type ${typeClass}">${typeLabel}</span>
+      </div>
+      <div class="log-details" id="${logId}-details">
+        <div class="full-message">${message}</div>
+      </div>
+    </div>
+  `;
+  
+  logDiv.innerHTML += logEntry;
   logDiv.scrollTop = logDiv.scrollHeight;
 }
 
@@ -1011,6 +1037,29 @@ function initializeDraggableGutters() {
   });
 }
 
+// Toggle log entry visibility
+function toggleLogEntry(logId) {
+  const detailsDiv = document.getElementById(`${logId}-details`);
+  const toggleIcon = document.getElementById(`${logId}-toggle`);
+  const logEntry = detailsDiv.closest('.log-entry');
+  
+  if (!detailsDiv || !toggleIcon || !logEntry) return;
+  
+  const isExpanded = logEntry.classList.contains('expanded');
+  
+  if (isExpanded) {
+    // Collapse
+    logEntry.classList.remove('expanded');
+    toggleIcon.classList.add('collapsed');
+    toggleIcon.textContent = '▶';
+  } else {
+    // Expand
+    logEntry.classList.add('expanded');
+    toggleIcon.classList.remove('collapsed');
+    toggleIcon.textContent = '▼';
+  }
+}
+
 // Make functions global
 window.connectSSE = connectSSE;
 window.disconnect = disconnect;
@@ -1020,3 +1069,4 @@ window.showTool = showTool;
 window.showToolSchema = showToolSchema;
 window.clearLog = clearLog;
 window.toggleCategory = toggleCategory;
+window.toggleLogEntry = toggleLogEntry;

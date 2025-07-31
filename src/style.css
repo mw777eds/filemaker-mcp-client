@@ -346,35 +346,86 @@ button:disabled {
 
 .log-entry {
   margin-bottom: 8px;
-  padding-bottom: 8px;
-  border-bottom: 1px solid #eee;
+  border: 1px solid #e9ecef;
+  border-radius: 4px;
+  background-color: #fff;
+  cursor: pointer;
+  transition: background-color 0.2s ease;
+}
+
+.log-entry:hover {
+  background-color: #f8f9fa;
 }
 
 .log-entry:last-child {
-  border-bottom: none;
   margin-bottom: 0;
+}
+
+.log-header {
+  padding: 8px 12px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  border-bottom: 1px solid transparent;
+}
+
+.log-entry.expanded .log-header {
+  border-bottom-color: #e9ecef;
+}
+
+.log-toggle {
+  font-size: 10px;
+  transition: transform 0.2s ease;
+  flex-shrink: 0;
+}
+
+.log-toggle.collapsed {
+  transform: rotate(-90deg);
 }
 
 .timestamp {
   color: #6c757d;
   font-size: 10px;
+  flex-shrink: 0;
 }
 
-.action {
-  font-weight: 600;
+.log-message {
+  font-weight: 500;
   color: #495057;
-  margin-left: 8px;
+  flex: 1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
-.data {
-  margin: 4px 0 0 0;
-  padding: 6px;
+.log-type {
+  padding: 2px 6px;
+  border-radius: 2px;
+  font-size: 10px;
+  font-weight: 500;
+  flex-shrink: 0;
+}
+
+.log-details {
+  display: none;
+  padding: 0 12px 12px 12px;
+  font-size: 11px;
+}
+
+.log-entry.expanded .log-details {
+  display: block;
+}
+
+.log-details .full-message {
+  margin-bottom: 8px;
+  padding: 8px;
   background-color: #f8f9fa;
   border: 1px solid #e9ecef;
   border-radius: 3px;
-  font-size: 10px;
   white-space: pre-wrap;
-  word-break: break-all;
+  word-break: break-word;
+  font-family: monospace;
 }
 
 /* Tab System */
