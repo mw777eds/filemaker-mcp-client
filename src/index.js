@@ -60,10 +60,13 @@ function initializeUI() {
             </div>
           </div>
           <div style="margin-bottom: 12px;">
-            <input type="text" id="available-tools-search" placeholder="Search tools..." 
-                   onkeyup="filterAvailableTools()" 
-                   class="search-input" 
-                   autocorrect="off" spellcheck="false">
+            <div class="search-container">
+              <input type="text" id="available-tools-search" placeholder="Search tools..." 
+                     onkeyup="filterAvailableTools()" 
+                     class="search-input" 
+                     autocorrect="off" spellcheck="false">
+              <button class="search-clear hidden" id="available-tools-clear" onclick="clearAvailableToolsSearch()" title="Clear search">×</button>
+            </div>
           </div>
           <div id="tools-list" class="tools-list">
             <div class="loading">Click "Refresh Tools" to load available tools</div>
@@ -1422,10 +1425,14 @@ function mergeToolLists(basicTools, completeTools) {
 function generateToolListView(tools) {
   let html = `
     <div class="tool-search-container" style="margin-bottom: 12px;">
-      <input type="text" id="tool-search" placeholder="Search tools..." 
-             onkeyup="filterToolList()" 
-             style="width: 100%; padding: 8px 12px; border: 1px solid #ced4da; border-radius: 4px; font-size: 13px;" 
-             autocorrect="off" spellcheck="false">
+      <div class="search-container">
+        <input type="text" id="tool-search" placeholder="Search tools..." 
+               onkeyup="filterToolList()" 
+               class="search-input"
+               style="padding: 8px 28px 8px 12px; font-size: 13px;" 
+               autocorrect="off" spellcheck="false">
+        <button class="search-clear hidden" id="tool-search-clear" onclick="clearToolListSearch()" title="Clear search">×</button>
+      </div>
     </div>
     <div class="tools-result-list" id="tools-result-list">
   `;
@@ -1581,11 +1588,22 @@ function updateToolFromEditor(event, toolId) {
 // Filter tool list based on search input
 function filterToolList() {
   const searchInput = document.getElementById('tool-search');
+  const clearButton = document.getElementById('tool-search-clear');
   const toolsList = document.getElementById('tools-result-list');
   
   if (!searchInput || !toolsList) return;
   
   const searchTerm = searchInput.value.toLowerCase();
+  
+  // Show/hide clear button
+  if (clearButton) {
+    if (searchTerm) {
+      clearButton.classList.remove('hidden');
+    } else {
+      clearButton.classList.add('hidden');
+    }
+  }
+  
   const toolItems = toolsList.querySelectorAll('.tool-result-item');
   
   toolItems.forEach(item => {
@@ -1608,11 +1626,22 @@ function filterToolList() {
 // Filter available tools based on search input
 function filterAvailableTools() {
   const searchInput = document.getElementById('available-tools-search');
+  const clearButton = document.getElementById('available-tools-clear');
   const toolsList = document.getElementById('tools-list');
   
   if (!searchInput || !toolsList) return;
   
   const searchTerm = searchInput.value.toLowerCase();
+  
+  // Show/hide clear button
+  if (clearButton) {
+    if (searchTerm) {
+      clearButton.classList.remove('hidden');
+    } else {
+      clearButton.classList.add('hidden');
+    }
+  }
+  
   const toolItems = toolsList.querySelectorAll('.tool-item');
   const categories = toolsList.querySelectorAll('.tools-category');
   
@@ -1702,5 +1731,43 @@ window.updateToolFromEditor = updateToolFromEditor;
 window.toggleJSON = toggleJSON;
 window.copyJSON = copyJSON;
 window.filterToolList = filterToolList;
+// Clear available tools search
+function clearAvailableToolsSearch() {
+  const searchInput = document.getElementById('available-tools-search');
+  const clearButton = document.getElementById('available-tools-clear');
+  
+  if (searchInput) {
+    searchInput.value = '';
+    searchInput.focus();
+  }
+  
+  if (clearButton) {
+    clearButton.classList.add('hidden');
+  }
+  
+  // Re-run filter to show all tools
+  filterAvailableTools();
+}
+
+// Clear tool list search
+function clearToolListSearch() {
+  const searchInput = document.getElementById('tool-search');
+  const clearButton = document.getElementById('tool-search-clear');
+  
+  if (searchInput) {
+    searchInput.value = '';
+    searchInput.focus();
+  }
+  
+  if (clearButton) {
+    clearButton.classList.add('hidden');
+  }
+  
+  // Re-run filter to show all tools
+  filterToolList();
+}
+
 window.filterAvailableTools = filterAvailableTools;
+window.clearAvailableToolsSearch = clearAvailableToolsSearch;
+window.clearToolListSearch = clearToolListSearch;
 window.copyToolId = copyToolId;
