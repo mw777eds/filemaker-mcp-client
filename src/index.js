@@ -64,7 +64,7 @@ window.initializeClient = function(configJson) {
   } catch (e) {
     debugLog('initializeClient error:', e.message);
     console.error("Invalid config:", e.message);
-    fmCallScript("HandleMCP_Error", "Invalid config: " + e.message);
+    // fmCallScript("HandleMCP_Error", "Invalid config: " + e.message);
   }
 };
 
@@ -621,11 +621,11 @@ function processToolExecutionResponse(result) {
   displayToolResult(toolName, result);
   
   // Send result to FileMaker
-  fmCallScript("HandleMCP_ToolResponse", JSON.stringify({
-    tool: toolName,
-    params: params,
-    result: result
-  }));
+  // fmCallScript("HandleMCP_ToolResponse", JSON.stringify({
+  //   tool: toolName,
+  //   params: params,
+  //   result: result
+  // }));
 }
 
 // Process tools response from SSE
@@ -1080,7 +1080,7 @@ function callTool(toolName, params = {}) {
     logMessage(`Tool execution failed: ${error.message}`, "error");
     
     // Send error to FileMaker
-    fmCallScript("HandleMCP_Error", `Tool execution failed: ${error.message}`);
+    // fmCallScript("HandleMCP_Error", `Tool execution failed: ${error.message}`);
   });
 }
 
@@ -1339,7 +1339,7 @@ window.callToolFromFileMaker = function(toolName, paramsJson) {
     callTool(toolName, params);
   } catch (e) {
     logMessage(`Invalid parameters for ${toolName}: ${e.message}`, "error");
-    fmCallScript("HandleMCP_Error", `Invalid parameters: ${e.message}`);
+    // fmCallScript("HandleMCP_Error", `Invalid parameters: ${e.message}`);
   }
 };
 
