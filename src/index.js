@@ -1463,7 +1463,7 @@ function generateToolEditor(tool) {
     <form class="tool-editor-form" onsubmit="updateToolFromEditor(event, '${toolId}')">
       <div class="editor-field">
         <label>ID</label>
-        <button type="button" onclick="copyToolId('${toolId}')" style="width: 100%; text-align: left; background-color: #f8f9fa; border: 1px solid #ced4da; padding: 8px 12px; border-radius: 4px; font-family: monospace; font-size: 12px; cursor: pointer;">${toolId}</button>
+        <button type="button" onclick="copyToolId('${toolId}')" style="width: 100%; text-align: left; background-color: #f8f9fa; border: 1px solid #ced4da; padding: 8px 12px; border-radius: 4px; font-family: monospace; font-size: 12px; cursor: pointer; color: #495057;">${toolId}</button>
       </div>
       
       <div class="editor-field">
