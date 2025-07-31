@@ -627,7 +627,9 @@ button:disabled {
 #tool-inspector {
   flex: 1;
   overflow-y: auto;
+  overflow-x: hidden;
   min-height: 0;
+  width: 100%;
 }
 
 .schema-details {
@@ -638,6 +640,8 @@ button:disabled {
   margin-bottom: 20px;
   padding-bottom: 12px;
   border-bottom: 1px solid #e9ecef;
+  width: 100%;
+  box-sizing: border-box;
 }
 
 .tool-info h4 {
@@ -910,6 +914,8 @@ button.secondary:hover {
 .form-field select,
 .form-field textarea {
   width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
   padding: 8px 12px;
   border: 1px solid #ced4da;
   border-radius: 4px;
@@ -921,6 +927,8 @@ button.secondary:hover {
   height: 80px;
   resize: vertical;
   font-family: monospace;
+  word-wrap: break-word;
+  overflow-wrap: break-word;
 }
 
 .form-actions {
@@ -1137,6 +1145,9 @@ button.secondary:hover {
 .json-input {
   font-family: monospace;
   font-size: 11px;
+  word-wrap: break-word;
+  overflow-wrap: break-word;
+  white-space: pre-wrap;
 }
 
 .editor-actions {
