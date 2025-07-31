@@ -810,6 +810,35 @@ button.secondary:hover {
   font-size: 13px;
   font-weight: 600;
   color: #495057;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  user-select: none;
+}
+
+.tools-category h4:hover {
+  color: #343a40;
+}
+
+.category-toggle {
+  font-size: 10px;
+  transition: transform 0.2s ease;
+}
+
+.category-toggle.collapsed {
+  transform: rotate(-90deg);
+}
+
+.category-tools {
+  transition: all 0.2s ease;
+  overflow: hidden;
+}
+
+.category-tools.collapsed {
+  max-height: 0;
+  opacity: 0;
+  margin: 0;
 }
 
 /* Log Entry Types */

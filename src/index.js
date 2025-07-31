@@ -409,7 +409,15 @@ function processToolsResponse(result) {
     let toolsHTML = '';
     
     if (developerTools.length > 0) {
-      toolsHTML += `<div class="tools-category"><h4>Developer Tools (${developerTools.length})</h4></div>`;
+      toolsHTML += `
+        <div class="tools-category">
+          <h4 onclick="toggleCategory('developer')">
+            <span class="category-toggle" id="developer-toggle">▼</span>
+            Developer Tools (${developerTools.length})
+          </h4>
+        </div>
+        <div class="category-tools" id="developer-tools">
+      `;
       developerTools.forEach(tool => {
         toolsHTML += `
           <div class="tool-item" onclick="showTool('${tool.name}')">
@@ -420,10 +428,19 @@ function processToolsResponse(result) {
           </div>
         `;
       });
+      toolsHTML += `</div>`;
     }
     
     if (connectionTools.length > 0) {
-      toolsHTML += `<div class="tools-category"><h4>Connection Tools (${connectionTools.length})</h4></div>`;
+      toolsHTML += `
+        <div class="tools-category">
+          <h4 onclick="toggleCategory('connection')">
+            <span class="category-toggle" id="connection-toggle">▼</span>
+            Connection Tools (${connectionTools.length})
+          </h4>
+        </div>
+        <div class="category-tools" id="connection-tools">
+      `;
       connectionTools.forEach(tool => {
         toolsHTML += `
           <div class="tool-item" onclick="showTool('${tool.name}')">
@@ -434,6 +451,7 @@ function processToolsResponse(result) {
           </div>
         `;
       });
+      toolsHTML += `</div>`;
     }
     
     console.log("Updating tools list with HTML:", toolsHTML);
@@ -884,6 +902,28 @@ window.callToolFromFileMaker = function(toolName, paramsJson) {
   }
 };
 
+// Toggle category visibility
+function toggleCategory(categoryName) {
+  const toolsDiv = document.getElementById(`${categoryName}-tools`);
+  const toggleIcon = document.getElementById(`${categoryName}-toggle`);
+  
+  if (!toolsDiv || !toggleIcon) return;
+  
+  const isCollapsed = toolsDiv.classList.contains('collapsed');
+  
+  if (isCollapsed) {
+    // Expand
+    toolsDiv.classList.remove('collapsed');
+    toggleIcon.classList.remove('collapsed');
+    toggleIcon.textContent = '▼';
+  } else {
+    // Collapse
+    toolsDiv.classList.add('collapsed');
+    toggleIcon.classList.add('collapsed');
+    toggleIcon.textContent = '▶';
+  }
+}
+
 // Make functions global
 window.connectSSE = connectSSE;
 window.disconnect = disconnect;
@@ -892,3 +932,4 @@ window.executeTool = executeTool;
 window.showTool = showTool;
 window.showToolSchema = showToolSchema;
 window.clearLog = clearLog;
+window.toggleCategory = toggleCategory;
