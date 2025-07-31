@@ -30,6 +30,11 @@ window.initializeClient = function(configJson) {
     // Initialize UI and connect
     initializeUI();
     connectSSE();
+    
+    // Refresh tools immediately after initialization
+    setTimeout(() => {
+      discoverTools();
+    }, 1000); // Wait 1 second for SSE connection to establish
   } catch (e) {
     console.error("Invalid config:", e.message);
     fmCallScript("HandleMCP_Error", "Invalid config: " + e.message);
