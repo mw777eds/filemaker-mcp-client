@@ -9,6 +9,7 @@ let isInitialized = false;
 // Store discovered tools globally
 let discoveredTools = [];
 let currentSessionId = null;
+let pendingToolRequests = new Map(); // Track pending tool execution requests
 
 console.log("=== MCP CLIENT READY ===");
 
@@ -171,12 +172,15 @@ function connectSSE() {
                   console.log("Session ID updated:", currentSessionId);
                 }
               } else {
-                // Check if this is a JSON-RPC response for tools/list
+                // Check if this is a JSON-RPC response
                 try {
                   const jsonData = JSON.parse(data);
                   if (jsonData.result && jsonData.result.tools && jsonData.method !== 'tools/list') {
                     // This is a tools/list response, process it
                     processToolsResponse(jsonData);
+                  } else if (jsonData.result && jsonData.id && !jsonData.result.tools) {
+                    // This is a tool execution response, process it
+                    processToolExecutionResponse(jsonData);
                   }
                 } catch (e) {
                   // Not JSON, just log it normally
@@ -239,6 +243,30 @@ function disconnect() {
     const statusEl = document.getElementById('connection-status');
     if (statusEl) statusEl.textContent = "Disconnected";
   }
+}
+
+// Process tool execution response from SSE
+function processToolExecutionResponse(result) {
+  console.log("Processing tool execution response:", result);
+  
+  // Find the tool name from the tracked request
+  const requestInfo = pendingToolRequests.get(result.id);
+  if (!requestInfo) {
+    console.warn("Received tool response for unknown request ID:", result.id);
+    return;
+  }
+  
+  const { toolName, params } = requestInfo;
+  pendingToolRequests.delete(result.id); // Clean up
+  
+  displayToolResult(toolName, result);
+  
+  // Send result to FileMaker
+  fmCallScript("HandleMCP_ToolResponse", JSON.stringify({
+    tool: toolName,
+    params: params,
+    result: result
+  }));
 }
 
 // Process tools response from SSE
@@ -539,15 +567,19 @@ function callTool(toolName, params = {}) {
   
   const sessionId = currentSessionId;
   const messagesUrl = `${MCP_SERVER.replace('/sse', '')}/messages?sessionId=${sessionId}`;
+  const requestId = Date.now();
   const jsonRpcRequest = {
     jsonrpc: "2.0",
-    id: Date.now(),
+    id: requestId,
     method: "tools/call",
     params: {
       name: toolName,
       arguments: params
     }
   };
+  
+  // Track this request
+  pendingToolRequests.set(requestId, { toolName, params });
   
   logMessage(`Executing tool: ${toolName}`, "info");
   console.log("Tool execution request:", jsonRpcRequest);
@@ -567,18 +599,16 @@ function callTool(toolName, params = {}) {
         throw new Error(`HTTP ${response.status}: ${errorText}`);
       });
     }
-    return response.json();
+    return response.text();
   })
-  .then(result => {
-    console.log("Tool execution result:", result);
-    displayToolResult(toolName, result);
+  .then(text => {
+    console.log("Tool execution response:", text);
     
-    // Also send result to FileMaker
-    fmCallScript("HandleMCP_ToolResponse", JSON.stringify({
-      tool: toolName,
-      params: params,
-      result: result
-    }));
+    if (text === "Accepted") {
+      logMessage(`Tool ${toolName} execution request sent, waiting for SSE response...`, "info");
+    } else {
+      logMessage(`Unexpected tool execution response: ${text}`, "error");
+    }
   })
   .catch(error => {
     console.error("Tool execution error:", error);
