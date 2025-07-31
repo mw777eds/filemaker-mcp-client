@@ -1254,16 +1254,20 @@ function displayToolResult(toolName, result) {
     
     // Special tabbed interface for get_tools
     if (toolName === 'get_tools' && Array.isArray(parsedContent)) {
+      // Check if there's already a tab selection to preserve
+      const existingActiveTab = document.querySelector('.tab-btn.active');
+      const isToolListActive = existingActiveTab && existingActiveTab.textContent.includes('Tool List');
+      
       resultHTML += `
         <div class="result-success">
           <div class="tabs">
-            <button class="tab-btn active" onclick="switchResultTab('raw-json')">Raw JSON</button>
-            <button class="tab-btn" onclick="switchResultTab('tool-list')">Tool List</button>
+            <button class="tab-btn ${!isToolListActive ? 'active' : ''}" onclick="switchResultTab('raw-json')">Raw JSON</button>
+            <button class="tab-btn ${isToolListActive ? 'active' : ''}" onclick="switchResultTab('tool-list')">Tool List</button>
           </div>
-          <div class="tab-content active" id="raw-json-tab">
+          <div class="tab-content ${!isToolListActive ? 'active' : ''}" id="raw-json-tab">
             <div class="json-viewer">${createCollapsibleJSON(displayResult)}</div>
           </div>
-          <div class="tab-content" id="tool-list-tab">
+          <div class="tab-content ${isToolListActive ? 'active' : ''}" id="tool-list-tab">
             ${generateToolListView(parsedContent)}
           </div>
         </div>
