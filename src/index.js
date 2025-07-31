@@ -874,6 +874,32 @@ function displayToolResult(toolName, result) {
         }
       }
       
+      // Parse the connection result to check for missing scripts
+      try {
+        const connectionData = JSON.parse(displayResult.content[0].text);
+        const createdTools = connectionData.Tools || [];
+        const createdToolNames = createdTools.map(tool => tool.Name);
+        
+        // Get the original script names from the add_connection params
+        const requestInfo = pendingToolRequests.get(result.id);
+        if (requestInfo && requestInfo.params.Scripts) {
+          const requestedScripts = requestInfo.params.Scripts.map(s => s.Name);
+          const missingScripts = requestedScripts.filter(scriptName => {
+            const expectedToolName = scriptName.toLowerCase().replace(/([A-Z])/g, '_$1').replace(/^_/, '');
+            return !createdToolNames.includes(expectedToolName);
+          });
+          
+          if (missingScripts.length > 0) {
+            logMessage(`WARNING: Scripts not found or inaccessible: ${missingScripts.join(', ')}`, "error");
+            logMessage(`Check that these scripts exist and the account has proper permissions`, "error");
+          }
+          
+          logMessage(`Successfully created tools: ${createdToolNames.join(', ')}`, "success");
+        }
+      } catch (e) {
+        logMessage(`Could not parse connection result for script validation: ${e.message}`, "error");
+      }
+      
       setTimeout(() => {
         discoverTools();
       }, 1000); // Wait 1 second for server to process
