@@ -56,12 +56,14 @@ function initializeUI() {
           <div class="section-header">
             <h3>Available Tools</h3>
             <div class="header-controls">
-              <input type="text" id="available-tools-search" placeholder="Search tools..." 
-                     onkeyup="filterAvailableTools()" 
-                     class="search-input" 
-                     autocorrect="off" spellcheck="false">
               <button onclick="discoverTools()">Refresh Tools</button>
             </div>
+          </div>
+          <div style="margin-bottom: 12px;">
+            <input type="text" id="available-tools-search" placeholder="Search tools..." 
+                   onkeyup="filterAvailableTools()" 
+                   class="search-input" 
+                   autocorrect="off" spellcheck="false">
           </div>
           <div id="tools-list" class="tools-list">
             <div class="loading">Click "Refresh Tools" to load available tools</div>
