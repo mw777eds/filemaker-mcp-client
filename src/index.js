@@ -2671,11 +2671,27 @@ window.receiveFMToolsData = function(toolsDataJson) {
   try {
     const toolsData = JSON.parse(toolsDataJson);
     fmToolsData = toolsData;
+    
+    // Console log the raw data for debugging
+    console.log('FM Tools Data received:', toolsData);
+    console.log('FM Tools Data structure:', JSON.stringify(toolsData, null, 2));
+    
     logMessage(`Received ${toolsData.length} tools from FileMaker`, "success");
     
     // Log the tool names for debugging
     const toolNames = toolsData.map(tool => tool.Title).join(', ');
     logMessage(`FM Tool names: ${toolNames}`, "info");
+    
+    // Log each tool's structure for debugging
+    toolsData.forEach((tool, index) => {
+      console.log(`FM Tool ${index}:`, {
+        Name: tool.Name,
+        Title: tool.Title,
+        Description: tool.Description,
+        Enabled: tool.Enabled,
+        InputSchema: tool.InputSchema
+      });
+    });
     
     // Update button text with count
     updateFMToolsButtonText();
@@ -2779,7 +2795,15 @@ function populateUpdateToolForm() {
     const toolId = toolData.ID;
     
     // Check if there's a matching FM tool
-    const matchingFMTool = fmToolsData.find(fmTool => fmTool.Title === toolName);
+    console.log('Looking for matching FM tool for:', toolName);
+    console.log('Available FM tools:', fmToolsData.map(t => ({ Name: t.Name, Title: t.Title })));
+    
+    const matchingFMTool = fmToolsData.find(fmTool => {
+      console.log(`Comparing "${fmTool.Title}" with "${toolName}"`);
+      return fmTool.Title === toolName;
+    });
+    
+    console.log('Matching FM tool found:', matchingFMTool);
     
     let fieldsHTML = `
       <form id="update-tool-form" onsubmit="executeUpdateTool(event, '${toolId}')">
