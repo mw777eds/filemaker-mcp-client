@@ -345,20 +345,25 @@ function refreshToolList() {
     return;
   }
   
-  // Use the correct endpoint path - remove /tools since MCP_SERVER already includes the full path
-  const toolsUrl = MCP_SERVER.replace('/sse', '/tools');
-  
-  fetch(toolsUrl, {
+  // For tools endpoint, use standard MCP protocol
+  fetch(MCP_SERVER, {
+    method: 'POST',
     headers: { 
       'Authorization': AUTH_TOKEN,
       'Content-Type': 'application/json'
-    }
+    },
+    body: JSON.stringify({
+      jsonrpc: "2.0",
+      id: Date.now(),
+      method: "tools/list"
+    })
   })
     .then(res => {
       if (!res.ok) throw new Error("HTTP " + res.status);
       return res.json();
     })
-    .then(tools => {
+    .then(response => {
+      const tools = response.result || [];
       availableTools = tools;
       updateToolsDisplay(tools);
       updateToolCount(tools.length);
@@ -384,10 +389,8 @@ window.callToolFromFileMaker = function(jsonString) {
   
   logActivity("Calling tool", payload);
   
-  // Use the correct endpoint path - remove /invoke since MCP_SERVER already includes the full path
-  const invokeUrl = MCP_SERVER.replace('/sse', '/invoke');
-  
-  fetch(invokeUrl, {
+  // Use the same endpoint for tool calls
+  fetch(MCP_SERVER, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
@@ -451,8 +454,10 @@ function testSelectedTool() {
     }
   }
   
-  // Match the expected tool invocation format from the documentation
+  // Use standard MCP protocol format
   const payload = {
+    jsonrpc: "2.0",
+    id: Date.now(),
     method: "tools/call",
     params: {
       name: selector.value,
