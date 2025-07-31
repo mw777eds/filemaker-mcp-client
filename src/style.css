@@ -460,11 +460,13 @@ button:disabled {
   display: none;
   flex: 1;
   overflow-y: auto;
+  min-height: 0;
 }
 
 .tab-content.active {
   display: flex;
   flex-direction: column;
+  flex: 1;
 }
 
 /* Schema Preview */
@@ -862,6 +864,10 @@ button.secondary:hover {
   border: 1px solid #c3e6cb;
   border-radius: 4px;
   padding: 12px;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
 }
 
 .result-success pre {
