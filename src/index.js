@@ -96,7 +96,7 @@ function initializeUI() {
           <div class="section-header">
             <h3>Available Tools</h3>
             <div class="header-controls">
-              <button onclick="getFMTools()">Get FM Tools</button>
+              <button onclick="getFMTools()" id="get-fm-tools-btn">Get FM Tools</button>
               <button onclick="discoverTools()">Refresh Tools</button>
             </div>
           </div>
@@ -2646,6 +2646,9 @@ window.receiveFMToolsData = function(toolsDataJson) {
     const toolNames = toolsData.map(tool => tool.Title).join(', ');
     logMessage(`FM Tool names: ${toolNames}`, "info");
     
+    // Update button text with count
+    updateFMToolsButtonText();
+    
     showToast(`Loaded ${toolsData.length} FileMaker tools`, "success");
   } catch (e) {
     logMessage(`Error parsing FileMaker tools data: ${e.message}`, "error");
@@ -2688,9 +2691,22 @@ function updateToolFromFM(toolId, toolName) {
   toggleToolEditor(toolId);
 }
 
+// Update the Get FM Tools button text with count
+function updateFMToolsButtonText() {
+  const button = document.getElementById('get-fm-tools-btn');
+  if (button) {
+    if (fmToolsData.length > 0) {
+      button.textContent = `Get FM Tools (${fmToolsData.length})`;
+    } else {
+      button.textContent = 'Get FM Tools';
+    }
+  }
+}
+
 window.getFMTools = getFMTools;
 window.updateToolFromFM = updateToolFromFM;
 window.receiveFMToolsData = receiveFMToolsData;
+window.updateFMToolsButtonText = updateFMToolsButtonText;
 window.updateDatabaseSelection = updateDatabaseSelection;
 window.selectAllTables = selectAllTables;
 window.selectAllScripts = selectAllScripts;
