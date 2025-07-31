@@ -1046,6 +1046,20 @@ function generateToolForm(tool) {
 function executeTool(event, toolName) {
   event.preventDefault();
   
+  // Disable submit button for add_connection to prevent multiple submissions
+  const submitButton = event.target.querySelector('button[type="submit"]');
+  if (toolName === 'add_connection' && submitButton) {
+    submitButton.disabled = true;
+    const originalText = submitButton.textContent;
+    submitButton.textContent = 'Creating Connection...';
+    
+    // Re-enable after 5 seconds
+    setTimeout(() => {
+      submitButton.disabled = false;
+      submitButton.textContent = originalText;
+    }, 5000);
+  }
+  
   const formData = new FormData(event.target);
   const params = {};
   
