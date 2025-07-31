@@ -1478,15 +1478,15 @@ function logMessage(message, type = "info") {
   }
   
   const logEntry = `
-    <div class="log-entry ${typeClass}" onclick="toggleLogEntry('${logId}')">
-      <div class="log-header">
+    <div class="log-entry ${typeClass}">
+      <div class="log-header" onclick="toggleLogEntry('${logId}', event)">
         <span class="log-toggle collapsed" id="${logId}-toggle">▶</span>
         <span class="timestamp">${timestamp}</span>
         <span class="log-message">${shortMessage}</span>
         <span class="log-type ${typeClass}">${typeLabel}</span>
       </div>
       <div class="log-details" id="${logId}-details">
-        <div class="full-message">${message}</div>
+        <div class="full-message selectable-text">${message}</div>
       </div>
     </div>
   `;
@@ -1618,7 +1618,12 @@ function initializeDraggableGutters() {
 }
 
 // Toggle log entry visibility
-function toggleLogEntry(logId) {
+function toggleLogEntry(logId, event) {
+  // Only toggle if the click was on the header itself, not on child elements
+  if (event && event.target !== event.currentTarget) {
+    return;
+  }
+  
   const detailsDiv = document.getElementById(`${logId}-details`);
   const toggleIcon = document.getElementById(`${logId}-toggle`);
   const logEntry = detailsDiv.closest('.log-entry');
