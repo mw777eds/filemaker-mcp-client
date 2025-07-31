@@ -14,6 +14,10 @@ let keepAliveInterval = null;
 let reconnectAttempts = 0;
 let maxReconnectAttempts = 5;
 
+// Track pending script calls for timeout handling
+let pendingScriptCalls = new Map();
+const SCRIPT_CALL_TIMEOUT = 30000; // 30 seconds
+
 console.log("=== MCP CLIENT READY ===");
 
 // Called by FileMaker on page load
