@@ -51,7 +51,7 @@ function initializeUI() {
       return;
     }
     contentArea.innerHTML = `
-      <div class="management-panel">
+      <div class="management-panel" id="management-panel">
         <div class="tools-section">
           <div class="section-header">
             <h3>Available Tools</h3>
@@ -63,6 +63,8 @@ function initializeUI() {
             <div class="loading">Click "Refresh Tools" to load available tools</div>
           </div>
         </div>
+        
+        <div class="gutter gutter-left" data-direction="left"></div>
         
         <div class="inspector-section">
           <div class="section-header">
@@ -76,6 +78,8 @@ function initializeUI() {
             <div class="no-selection">Select a tool from the list to inspect and execute it</div>
           </div>
         </div>
+        
+        <div class="gutter gutter-right" data-direction="right"></div>
         
         <div class="log-section">
           <div class="section-header">
@@ -94,6 +98,11 @@ function initializeUI() {
         <span id="connection-status">Connecting...</span>
       </div>
     `;
+    
+    // Initialize draggable gutters after DOM is created
+    setTimeout(() => {
+      initializeDraggableGutters();
+    }, 0);
   } else {
     document.getElementById('content-area').innerHTML = `
       <div class="waiting-panel">
@@ -922,6 +931,84 @@ function toggleCategory(categoryName) {
     toggleIcon.classList.add('collapsed');
     toggleIcon.textContent = '▶';
   }
+}
+
+// Initialize draggable gutters
+function initializeDraggableGutters() {
+  const panel = document.getElementById('management-panel');
+  if (!panel) return;
+  
+  const gutters = panel.querySelectorAll('.gutter');
+  
+  gutters.forEach(gutter => {
+    let isResizing = false;
+    let startX = 0;
+    let startLeftWidth = 0;
+    let startRightWidth = 0;
+    
+    gutter.addEventListener('mousedown', (e) => {
+      isResizing = true;
+      startX = e.clientX;
+      
+      // Get current column widths
+      const computedStyle = window.getComputedStyle(panel);
+      const columns = computedStyle.gridTemplateColumns.split(' ');
+      
+      if (gutter.dataset.direction === 'left') {
+        startLeftWidth = parseFloat(columns[0]);
+        startRightWidth = parseFloat(columns[2]);
+      } else {
+        startLeftWidth = parseFloat(columns[2]);
+        startRightWidth = parseFloat(columns[4]);
+      }
+      
+      document.body.style.cursor = 'col-resize';
+      document.body.style.userSelect = 'none';
+      
+      e.preventDefault();
+    });
+    
+    document.addEventListener('mousemove', (e) => {
+      if (!isResizing) return;
+      
+      const deltaX = e.clientX - startX;
+      const panelWidth = panel.offsetWidth;
+      const gutterWidth = 12;
+      
+      if (gutter.dataset.direction === 'left') {
+        // Resizing between tools and inspector
+        const newLeftWidth = Math.max(200, Math.min(panelWidth * 0.6, startLeftWidth + deltaX));
+        const newRightWidth = Math.max(300, startRightWidth - deltaX);
+        
+        // Get current right column width
+        const computedStyle = window.getComputedStyle(panel);
+        const columns = computedStyle.gridTemplateColumns.split(' ');
+        const rightColumnWidth = columns[4];
+        
+        panel.style.gridTemplateColumns = `${newLeftWidth}px ${gutterWidth}px 1fr ${gutterWidth}px ${rightColumnWidth}`;
+      } else {
+        // Resizing between inspector and log
+        const newRightWidth = Math.max(200, Math.min(panelWidth * 0.4, startRightWidth - deltaX));
+        
+        // Get current left column width
+        const computedStyle = window.getComputedStyle(panel);
+        const columns = computedStyle.gridTemplateColumns.split(' ');
+        const leftColumnWidth = columns[0];
+        
+        panel.style.gridTemplateColumns = `${leftColumnWidth} ${gutterWidth}px 1fr ${gutterWidth}px ${newRightWidth}px`;
+      }
+      
+      e.preventDefault();
+    });
+    
+    document.addEventListener('mouseup', () => {
+      if (isResizing) {
+        isResizing = false;
+        document.body.style.cursor = '';
+        document.body.style.userSelect = '';
+      }
+    });
+  });
 }
 
 // Make functions global
