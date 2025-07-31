@@ -118,8 +118,11 @@ function initializeUI() {
           <div class="section-header">
             <h3>Tool Inspector</h3>
             <div class="header-controls">
-              <button onclick="connectSSE()">Reconnect SSE</button>
-              <button onclick="disconnect()">Disconnect</button>
+              <button class="hamburger-menu" onclick="toggleActivityLog()" title="Toggle Activity Log">
+                <span class="hamburger-line"></span>
+                <span class="hamburger-line"></span>
+                <span class="hamburger-line"></span>
+              </button>
             </div>
           </div>
           <div id="tool-inspector">
@@ -1960,6 +1963,25 @@ function copyToolId(toolId) {
   }
 }
 
+// Toggle activity log visibility
+function toggleActivityLog() {
+  const panel = document.getElementById('management-panel');
+  const logSection = panel.querySelector('.log-section');
+  const rightGutter = panel.querySelector('.gutter-right');
+  
+  if (logSection.style.display === 'none') {
+    // Show log section
+    logSection.style.display = 'flex';
+    rightGutter.style.display = 'block';
+    panel.style.gridTemplateColumns = '350px 12px 1fr 12px 300px';
+  } else {
+    // Hide log section
+    logSection.style.display = 'none';
+    rightGutter.style.display = 'none';
+    panel.style.gridTemplateColumns = '350px 12px 1fr';
+  }
+}
+
 // Make functions global
 window.connectSSE = connectSSE;
 window.disconnect = disconnect;
@@ -1978,6 +2000,7 @@ window.updateToolFromEditor = updateToolFromEditor;
 window.toggleJSON = toggleJSON;
 window.copyJSON = copyJSON;
 window.filterToolList = filterToolList;
+window.toggleActivityLog = toggleActivityLog;
 // Clear available tools search
 function clearAvailableToolsSearch() {
   const searchInput = document.getElementById('available-tools-search');
