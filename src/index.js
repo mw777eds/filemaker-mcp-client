@@ -707,14 +707,17 @@ function processToolsResponse(result) {
     let toolsHTML = '';
     
     if (developerTools.length > 0) {
+      // Keep developer tools expanded if there are no connection tools
+      const shouldExpandDeveloper = connectionTools.length === 0;
+      
       toolsHTML += `
         <div class="tools-category">
           <h4 onclick="toggleCategory('developer')">
-            <span class="category-toggle collapsed" id="developer-toggle">▶</span>
+            <span class="category-toggle ${shouldExpandDeveloper ? '' : 'collapsed'}" id="developer-toggle">${shouldExpandDeveloper ? '▼' : '▶'}</span>
             Developer Tools (${developerTools.length})
           </h4>
         </div>
-        <div class="category-tools collapsed" id="developer-tools">
+        <div class="category-tools ${shouldExpandDeveloper ? '' : 'collapsed'}" id="developer-tools">
       `;
       developerTools.forEach(tool => {
         toolsHTML += `
