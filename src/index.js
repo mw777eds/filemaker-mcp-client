@@ -460,7 +460,7 @@ function processToolsResponse(result) {
           <div class="tool-item" onclick="showTool('${tool.name}')">
             <div class="tool-header">
               <span class="tool-name">${tool.name}</span>
-              <span class="tool-id">${tool.ID || 'No ID'}</span>
+              <span class="tool-id">${tool.ID || tool.id || 'No ID'}</span>
             </div>
             <div class="tool-description">${tool.description || 'No description available'}</div>
             <div class="tool-meta">
@@ -932,6 +932,11 @@ function displayToolResult(toolName, result) {
               
               // Re-process the tools display to show ALL tools including disabled ones
               processToolsResponse({ result: { tools: mergedTools } });
+              
+              // Force update the left panel with the merged tools that include IDs
+              setTimeout(() => {
+                processToolsResponse({ result: { tools: mergedTools } });
+              }, 100);
               
               // Check for orphaned tools (tools that exist but have no parent connection)
               const orphanedTools = parsedContent.filter(tool => 
