@@ -462,7 +462,7 @@ function generateToolForm(tool) {
         break;
       case 'array':
         formHTML += `
-          <textarea name="${fieldName}" placeholder="Enter JSON array, e.g., [&quot;item1&quot;, &quot;item2&quot;]" 
+          <textarea name="${fieldName}" placeholder="Enter JSON array, e.g., [{&quot;Name&quot;: &quot;ScriptName&quot;}]" 
                     ${isRequired ? 'required' : ''}></textarea>
         `;
         break;
@@ -537,7 +537,11 @@ function executeTool(event, toolName) {
           break;
         case 'array':
         case 'object':
-          params[key] = JSON.parse(value);
+          try {
+            params[key] = JSON.parse(value);
+          } catch (parseError) {
+            throw new Error(`Invalid JSON in field "${key}": ${parseError.message}`);
+          }
           break;
         default:
           params[key] = value;
