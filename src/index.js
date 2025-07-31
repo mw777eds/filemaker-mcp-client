@@ -232,7 +232,11 @@ function connectSSE(retryMs = 5000) {
     console.log("Headers:", Object.fromEntries(response.headers.entries()));
     
     if (!response.ok) {
-      throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+      // Read the error response body since it's JSON
+      return response.text().then(errorText => {
+        console.log("SSE Error response body:", errorText);
+        throw new Error(`HTTP ${response.status}: ${errorText}`);
+      });
     }
     
     console.log("SSE connection opened successfully");
@@ -319,25 +323,39 @@ function connectSSE(retryMs = 5000) {
   .catch(error => {
     console.error("SSE connection error:", error);
     
+    // Parse the error message to see if we got a JSON error response
+    let errorDetails = error.message;
+    try {
+      if (errorDetails.includes('{')) {
+        const jsonStart = errorDetails.indexOf('{');
+        const jsonPart = errorDetails.substring(jsonStart);
+        const parsedError = JSON.parse(jsonPart);
+        console.log("Parsed SSE error:", parsedError);
+        errorDetails = parsedError.error || parsedError.message || errorDetails;
+      }
+    } catch (e) {
+      // Ignore JSON parsing errors
+    }
+    
     // Check if it's a server error (5xx) vs client error (4xx)
     if (error.message.includes('HTTP 5')) {
-      logToFileMaker("Server error (500): " + error.message);
+      logToFileMaker("Server error (500): " + errorDetails);
       updateConnectionStatus("Server error");
       
-      // For server errors, retry with longer delays
-      if (retryMs < 60000) {
+      // For server errors, don't retry as aggressively - might be a protocol issue
+      if (retryMs < 30000) {
         console.log(`Server error - retrying in ${retryMs}ms`);
-        setTimeout(() => connectSSE(Math.min(retryMs * 2, 60000)), retryMs);
+        setTimeout(() => connectSSE(Math.min(retryMs * 2, 30000)), retryMs);
       } else {
-        logToFileMaker("SSE connection abandoned - server errors persist");
-        updateConnectionStatus("Server unavailable");
+        logToFileMaker("SSE connection abandoned - server may not support SSE or requires different auth");
+        updateConnectionStatus("SSE not supported");
       }
     } else if (error.message.includes('HTTP 4')) {
-      logToFileMaker("Client error (4xx): " + error.message + " - check auth token");
+      logToFileMaker("Client error (4xx): " + errorDetails + " - check auth token");
       updateConnectionStatus("Auth failed");
       // Don't retry on auth errors
     } else {
-      logToFileMaker("SSE connection failed: " + error.message);
+      logToFileMaker("SSE connection failed: " + errorDetails);
       updateConnectionStatus("Connection failed");
       
       // Retry connection for other errors
