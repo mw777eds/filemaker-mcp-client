@@ -185,8 +185,8 @@ function discoverTools() {
   
   console.log("\n--- Discovering Tools ---");
   
-  // Try using /tools endpoint instead of base URL
-  const jsonRpcUrl = MCP_SERVER.replace('/sse', '/tools');
+  // Try using base URL without /sse for management tools
+  const jsonRpcUrl = MCP_SERVER.replace('/sse', '');
   
   const toolsRequest = {
     jsonrpc: "2.0",
