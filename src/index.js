@@ -403,9 +403,9 @@ function processToolsResponse(result) {
     const connectionTools = tools.filter(tool => !developerToolNames.includes(tool.name));
     
     // Log all tools to ensure none are being filtered out
-    logMessage(`All tools found: ${tools.map(t => `${t.name}(${t.Enabled !== false ? 'enabled' : 'disabled'})`).join(', ')}`, "info");
-    logMessage(`Developer tools: ${developerTools.map(t => t.name).join(', ')}`, "info");
-    logMessage(`Connection tools: ${connectionTools.map(t => t.name).join(', ')}`, "info");
+    logMessage(`processToolsResponse - All tools found: ${tools.map(t => `${t.name}(${t.Enabled !== false ? 'enabled' : 'disabled'})`).join(', ')}`, "info");
+    logMessage(`processToolsResponse - Developer tools: ${developerTools.map(t => t.name).join(', ')}`, "info");
+    logMessage(`processToolsResponse - Connection tools: ${connectionTools.map(t => t.name).join(', ')}`, "info");
     
     // Check for orphaned tools when no connections exist
     if (connectionTools.length > 0) {
@@ -860,6 +860,9 @@ function displayToolResult(toolName, result) {
             if (Array.isArray(parsedContent) && parsedContent.length > 0) {
               // Update the global discoveredTools with the fresh data from get_tools
               discoveredTools = parsedContent;
+              
+              // Log all tools found including their enabled status
+              logMessage(`get_tools found ${parsedContent.length} tools: ${parsedContent.map(t => `${t.name}(${t.Enabled !== false ? 'enabled' : 'disabled'})`).join(', ')}`, "info");
               
               // Re-process the tools display to show ALL tools including disabled ones
               processToolsResponse({ result: { tools: parsedContent } });
