@@ -1671,7 +1671,9 @@ function generateToolListView(tools) {
             <span class="tool-result-id">${toolId}</span>
           </div>
           <div class="tool-result-status">
-            <span class="tool-enabled ${isEnabled ? 'enabled' : 'disabled'}">
+            <span class="tool-enabled ${isEnabled ? 'enabled' : 'disabled'}" 
+                  oncontextmenu="toggleToolEnabled(event, '${toolId}', '${toolName}', ${isEnabled})" 
+                  title="Right-click to toggle enabled/disabled">
               ${isEnabled ? 'Enabled' : 'Disabled'}
             </span>
             <span class="tool-result-toggle" id="toggle-${toolId}">▼</span>
@@ -2250,7 +2252,33 @@ window.filterAvailableTools = filterAvailableTools;
 window.clearAvailableToolsSearch = clearAvailableToolsSearch;
 window.clearToolListSearch = clearToolListSearch;
 window.copyToolId = copyToolId;
+// Toggle tool enabled status via right-click
+function toggleToolEnabled(event, toolId, toolName, currentEnabled) {
+  event.preventDefault(); // Prevent context menu
+  event.stopPropagation(); // Prevent triggering the header click
+  
+  const newEnabled = !currentEnabled;
+  const action = newEnabled ? 'enable' : 'disable';
+  
+  if (confirm(`Are you sure you want to ${action} the tool "${toolName}"?`)) {
+    const params = {
+      ID: toolId,
+      Enabled: newEnabled
+    };
+    
+    logMessage(`${newEnabled ? 'Enabling' : 'Disabling'} tool: ${toolName} (ID: ${toolId})`, "info");
+    callTool('update_tool', params);
+    
+    // Update the UI immediately for better UX
+    const enabledSpan = event.target;
+    enabledSpan.className = `tool-enabled ${newEnabled ? 'enabled' : 'disabled'}`;
+    enabledSpan.textContent = newEnabled ? 'Enabled' : 'Disabled';
+    enabledSpan.setAttribute('oncontextmenu', `toggleToolEnabled(event, '${toolId}', '${toolName}', ${newEnabled})`);
+  }
+}
+
 window.selectAllTables = selectAllTables;
 window.selectAllScripts = selectAllScripts;
 window.updateConnectionPreview = updateConnectionPreview;
 window.createConnectionFromPreflight = createConnectionFromPreflight;
+window.toggleToolEnabled = toggleToolEnabled;
