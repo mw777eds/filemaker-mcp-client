@@ -9,32 +9,84 @@ console.log("Token length:", AUTH_TOKEN.length);
 
 let eventSource = null;
 
-// Simple SSE connection - exactly like EventSource would do it
+// SSE connection with fetch streaming to support Authorization headers
 function connectSSE() {
   console.log("\n--- Connecting to SSE ---");
   console.log("URL:", SSE_URL);
+  console.log("Auth Token:", AUTH_TOKEN.substring(0, 20) + "...");
   
-  // EventSource doesn't support custom headers, so we can't send Authorization
-  // But let's try the basic EventSource connection first
-  eventSource = new EventSource(SSE_URL);
-  
-  eventSource.onopen = function(event) {
-    console.log("SSE Connection opened:", event);
+  fetch(SSE_URL, {
+    method: 'GET',
+    headers: {
+      'Accept': 'text/event-stream',
+      'Cache-Control': 'no-cache',
+      'Authorization': AUTH_TOKEN
+    }
+  })
+  .then(response => {
+    console.log("Response Status:", response.status);
+    console.log("Response Headers:", Object.fromEntries(response.headers.entries()));
+    
+    if (!response.ok) {
+      return response.text().then(errorText => {
+        console.log("Error Response Body:", errorText);
+        throw new Error(`HTTP ${response.status}: ${errorText}`);
+      });
+    }
+    
+    console.log("SSE Connection opened successfully");
     document.getElementById('status').textContent = "Connected";
-  };
-  
-  eventSource.onmessage = function(event) {
-    console.log("SSE Message received:", event.data);
-    const logDiv = document.getElementById('messages');
-    logDiv.innerHTML += `<div>${new Date().toLocaleTimeString()}: ${event.data}</div>`;
-    logDiv.scrollTop = logDiv.scrollHeight;
-  };
-  
-  eventSource.onerror = function(event) {
-    console.log("SSE Error:", event);
-    console.log("ReadyState:", eventSource.readyState);
-    document.getElementById('status').textContent = "Error - ReadyState: " + eventSource.readyState;
-  };
+    
+    const reader = response.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = '';
+    
+    function readStream() {
+      reader.read().then(({ done, value }) => {
+        if (done) {
+          console.log("SSE stream ended");
+          document.getElementById('status').textContent = "Disconnected";
+          return;
+        }
+        
+        // Decode the chunk and add to buffer
+        buffer += decoder.decode(value, { stream: true });
+        
+        // Process complete SSE messages
+        const lines = buffer.split('\n');
+        buffer = lines.pop() || ''; // Keep incomplete line in buffer
+        
+        for (const line of lines) {
+          if (line.startsWith('data: ')) {
+            const data = line.slice(6); // Remove 'data: ' prefix
+            if (data.trim()) {
+              console.log("SSE Message received:", data);
+              const logDiv = document.getElementById('messages');
+              logDiv.innerHTML += `<div>${new Date().toLocaleTimeString()}: ${data}</div>`;
+              logDiv.scrollTop = logDiv.scrollHeight;
+            }
+          }
+        }
+        
+        // Continue reading
+        readStream();
+      }).catch(error => {
+        console.error("SSE read error:", error);
+        document.getElementById('status').textContent = "Read Error";
+      });
+    }
+    
+    // Start reading the stream
+    readStream();
+    
+    // Store for cleanup
+    eventSource = { reader, close: () => reader.cancel() };
+    
+  })
+  .catch(error => {
+    console.error("SSE connection error:", error);
+    document.getElementById('status').textContent = "Connection Failed";
+  });
 }
 
 // Start the connection when page loads
@@ -59,7 +111,7 @@ document.addEventListener('DOMContentLoaded', () => {
 });
 
 function disconnect() {
-  if (eventSource) {
+  if (eventSource && eventSource.close) {
     eventSource.close();
     console.log("SSE Connection closed");
     document.getElementById('status').textContent = "Disconnected";
