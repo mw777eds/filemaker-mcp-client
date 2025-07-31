@@ -2717,30 +2717,26 @@ function updateToolFromFM(toolId, toolName) {
     return;
   }
   
-  // Parse the Name field which contains the full tool definition as JSON
-  let fmToolDefinition;
-  try {
-    fmToolDefinition = JSON.parse(matchingFMTool.Name);
-  } catch (e) {
-    logMessage(`Error parsing FileMaker tool definition for ${toolName}: ${e.message}`, "error");
-    return;
-  }
-  
+  // The FileMaker tool data is already structured - no need to parse JSON
   const params = {
     ID: toolId,
-    Title: fmToolDefinition.Title || matchingFMTool.Title,
-    Description: fmToolDefinition.Description || matchingFMTool.Description,
-    Enabled: fmToolDefinition.Enabled !== undefined ? fmToolDefinition.Enabled : matchingFMTool.Enabled,
-    InputSchema: fmToolDefinition.InputSchema || matchingFMTool.InputSchema
+    Title: matchingFMTool.Title,
+    Description: matchingFMTool.Description,
+    Enabled: matchingFMTool.Enabled,
+    InputSchema: matchingFMTool.InputSchema
   };
   
   logMessage(`Updating tool ${toolName} from FileMaker data`, "info");
+  console.log('FM Tool data being used:', matchingFMTool);
+  console.log('Update params:', params);
   
   // Use silent tool call to avoid showing result in inspector
   callToolSilently('update_tool', params);
   
-  // Close the editor after submitting
-  toggleToolEditor(toolId);
+  // Close the editor after submitting if we're in the tool list view
+  if (typeof toggleToolEditor === 'function') {
+    toggleToolEditor(toolId);
+  }
 }
 
 // Update the Get FM Tools button text with count
