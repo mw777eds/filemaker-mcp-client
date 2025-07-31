@@ -770,9 +770,25 @@ function displayToolResult(toolName, result) {
     `;
     logMessage(`Tool ${toolName} failed: ${result.error.message || result.error}`, "error");
   } else if (result.result) {
+    let displayResult = result.result;
+    
+    // Special handling for get_tools - extract the actual tools array from nested structure
+    if (toolName === 'get_tools' && result.result.content && Array.isArray(result.result.content)) {
+      try {
+        const textContent = result.result.content.find(item => item.type === 'text');
+        if (textContent && textContent.text) {
+          const parsedTools = JSON.parse(textContent.text);
+          displayResult = parsedTools;
+          logMessage(`Found ${parsedTools.length} tools in get_tools response`, "info");
+        }
+      } catch (e) {
+        logMessage(`Error parsing get_tools response: ${e.message}`, "error");
+      }
+    }
+    
     resultHTML += `
       <div class="result-success">
-        <pre>${JSON.stringify(result.result, null, 2)}</pre>
+        <pre>${JSON.stringify(displayResult, null, 2)}</pre>
       </div>
     `;
     logMessage(`Tool ${toolName} executed successfully`, "success");
