@@ -924,7 +924,7 @@ function generateToolForm(tool) {
   let formHTML = `
     <div class="tool-info">
       <h4>${tool.name}</h4>
-      <p class="tool-description">${tool.description.replace(/\\r\\n/g, '<br>').replace(/\\n/g, '<br>').replace(/\\r/g, '<br>')}</p>
+      <pre class="tool-description">${tool.description}</pre>
     </div>
     <form id="tool-form" onsubmit="executeTool(event, '${tool.name}')">
   `;
@@ -934,7 +934,7 @@ function generateToolForm(tool) {
     return `
       <div class="tool-info">
         <h4>${tool.name}</h4>
-        <p class="tool-description">${tool.description.replace(/\\r\\n/g, '<br>').replace(/\\n/g, '<br>').replace(/\\r/g, '<br>')}</p>
+        <pre class="tool-description">${tool.description}</pre>
       </div>
       ${generateUpdateToolSelector()}
     `;
