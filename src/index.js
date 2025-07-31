@@ -325,8 +325,10 @@ function fmCallScript(scriptName, param, timeoutMs = SCRIPT_CALL_TIMEOUT) {
     startTime: Date.now()
   });
   
-  if (window.FM && typeof window.FM.PerformScript === "function") {
-    FM.PerformScript(scriptName, param);
+  if (window.FileMaker && typeof window.FileMaker.PerformScript === "function") {
+    FileMaker.PerformScript(scriptName, param);
+  } else if (window.FileMaker && typeof window.FileMaker.PerformScriptWithOption === "function") {
+    FileMaker.PerformScriptWithOption(scriptName, param, 0);
   } else if (
     window.webkit &&
     window.webkit.messageHandlers &&
@@ -2566,15 +2568,27 @@ function getFMTools() {
   // Try multiple approaches to call FileMaker script
   let scriptCalled = false;
   
-  // Method 1: Direct FM.PerformScript
-  if (window.FM && typeof window.FM.PerformScript === "function") {
+  // Method 1: Direct FileMaker.PerformScript
+  if (window.FileMaker && typeof window.FileMaker.PerformScript === "function") {
     try {
-      window.FM.PerformScript("GetFMTools", "");
-      debugLog("Called GetFMTools via FM.PerformScript");
-      logMessage("Called GetFMTools via FM.PerformScript", "info");
+      window.FileMaker.PerformScript("GetFMTools", "");
+      debugLog("Called GetFMTools via FileMaker.PerformScript");
+      logMessage("Called GetFMTools via FileMaker.PerformScript", "info");
       scriptCalled = true;
     } catch (error) {
-      debugLog("FM.PerformScript failed:", error);
+      debugLog("FileMaker.PerformScript failed:", error);
+    }
+  }
+  
+  // Method 1b: FileMaker.PerformScriptWithOption as alternative
+  if (!scriptCalled && window.FileMaker && typeof window.FileMaker.PerformScriptWithOption === "function") {
+    try {
+      window.FileMaker.PerformScriptWithOption("GetFMTools", "", 0);
+      debugLog("Called GetFMTools via FileMaker.PerformScriptWithOption");
+      logMessage("Called GetFMTools via FileMaker.PerformScriptWithOption", "info");
+      scriptCalled = true;
+    } catch (error) {
+      debugLog("FileMaker.PerformScriptWithOption failed:", error);
     }
   }
   
