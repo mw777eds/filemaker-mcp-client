@@ -563,13 +563,15 @@ function generateToolForm(tool) {
       case 'array':
         formHTML += `
           <textarea name="${fieldName}" placeholder="Enter JSON array, e.g., [{&quot;Name&quot;: &quot;ScriptName&quot;}]" 
-                    ${isRequired ? 'required' : ''} autocorrect="off"></textarea>
+                    ${isRequired ? 'required' : ''} autocorrect="off" spellcheck="false"></textarea>
+          <small style="color: #6c757d; font-size: 11px;">Enter valid JSON array format</small>
         `;
         break;
       case 'object':
         formHTML += `
           <textarea name="${fieldName}" placeholder="Enter JSON object, e.g., {&quot;key&quot;: &quot;value&quot;}" 
-                    ${isRequired ? 'required' : ''} autocorrect="off"></textarea>
+                    ${isRequired ? 'required' : ''} autocorrect="off" spellcheck="false"></textarea>
+          <small style="color: #6c757d; font-size: 11px;">Enter valid JSON object format</small>
         `;
         break;
       default: // string
@@ -638,9 +640,19 @@ function executeTool(event, toolName) {
         case 'array':
         case 'object':
           try {
-            params[key] = JSON.parse(value);
+            // Trim whitespace and validate non-empty
+            const trimmedValue = value.trim();
+            if (!trimmedValue) {
+              // Skip empty values for optional fields
+              break;
+            }
+            params[key] = JSON.parse(trimmedValue);
           } catch (parseError) {
-            throw new Error(`Invalid JSON in field "${key}": ${parseError.message}`);
+            // Provide more helpful error message
+            const errorMsg = parseError.message.includes('Unterminated string') 
+              ? 'Unterminated string - check for missing quotes or escape characters'
+              : parseError.message;
+            throw new Error(`Invalid JSON in field "${key}": ${errorMsg}. Please check your JSON syntax.`);
           }
           break;
         default:
