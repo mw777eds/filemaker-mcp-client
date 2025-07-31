@@ -185,8 +185,8 @@ function discoverTools() {
   
   console.log("\n--- Discovering All Tools (JSON-RPC tools/list) ---");
   
-  // Use the SSE message endpoint we got from the connection
-  // The MCP Inspector sends JSON-RPC requests to the same endpoint as SSE
+  // Use the base MCP server URL without /sse for JSON-RPC requests
+  const jsonRpcUrl = MCP_SERVER.replace('/sse', '');
   const jsonRpcRequest = {
     jsonrpc: "2.0",
     id: Date.now(),
@@ -195,9 +195,9 @@ function discoverTools() {
   };
   
   console.log("JSON-RPC Request:", JSON.stringify(jsonRpcRequest, null, 2));
-  console.log("Sending to:", MCP_SERVER);
+  console.log("Sending to:", jsonRpcUrl);
   
-  fetch(MCP_SERVER, {
+  fetch(jsonRpcUrl, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
