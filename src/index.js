@@ -18,7 +18,6 @@ let maxReconnectAttempts = 5;
 let pendingScriptCalls = new Map();
 const SCRIPT_CALL_TIMEOUT = 30000; // 30 seconds
 
-console.log("=== MCP CLIENT READY ===");
 
 // Called by FileMaker on page load
 window.initializeClient = function(configJson) {
@@ -29,7 +28,6 @@ window.initializeClient = function(configJson) {
     CLIENT_MODE = config.MODE || "usage";
     isInitialized = true;
     
-    console.log("MCP Client initialized with config:", config);
     
     // Initialize UI and connect
     initializeUI();
@@ -48,10 +46,8 @@ window.initializeClient = function(configJson) {
 // Initialize UI based on current state
 function initializeUI() {
   if (isInitialized) {
-    console.log("Initializing management UI");
     const contentArea = document.getElementById('content-area');
     if (!contentArea) {
-      console.error("content-area element not found");
       return;
     }
     contentArea.innerHTML = `
@@ -126,13 +122,8 @@ function initializeUI() {
 // SSE connection with fetch streaming to support Authorization headers
 function connectSSE() {
   if (!isInitialized || !MCP_SERVER || !AUTH_TOKEN) {
-    console.log("Client not initialized yet, skipping SSE connection");
     return;
   }
-  
-  console.log("\n--- Connecting to SSE ---");
-  console.log("URL:", MCP_SERVER);
-  console.log("Auth Token:", AUTH_TOKEN.substring(0, 20) + "...");
   
   fetch(MCP_SERVER, {
     method: 'GET',
@@ -143,17 +134,11 @@ function connectSSE() {
     }
   })
   .then(response => {
-    console.log("Response Status:", response.status);
-    console.log("Response Headers:", Object.fromEntries(response.headers.entries()));
-    
     if (!response.ok) {
       return response.text().then(errorText => {
-        console.log("Error Response Body:", errorText);
         throw new Error(`HTTP ${response.status}: ${errorText}`);
       });
     }
-    
-    console.log("SSE Connection opened successfully");
     const statusEl = document.getElementById('connection-status');
     if (statusEl) statusEl.textContent = "Connected";
     
@@ -164,7 +149,6 @@ function connectSSE() {
     function readStream() {
       reader.read().then(({ done, value }) => {
         if (done) {
-          console.log("SSE stream ended");
           const statusEl = document.getElementById('connection-status');
           if (statusEl) statusEl.textContent = "Disconnected";
           
@@ -188,7 +172,6 @@ function connectSSE() {
           if (line.startsWith('data: ')) {
             const data = line.slice(6); // Remove 'data: ' prefix
             if (data.trim()) {
-              console.log("SSE Message received:", data);
               logMessage(data, "info");
               
               // Check if this is a session ID message or JSON-RPC response
@@ -197,7 +180,6 @@ function connectSSE() {
                 const sessionMatch = data.match(/\/messages\?sessionId=([^"\s]+)/);
                 if (sessionMatch) {
                   currentSessionId = sessionMatch[1].trim();
-                  console.log("Session ID updated:", currentSessionId);
                 }
               } else {
                 // Check if this is a JSON-RPC response
@@ -221,7 +203,6 @@ function connectSSE() {
         // Continue reading
         readStream();
       }).catch(error => {
-        console.error("SSE read error:", error);
         const statusEl = document.getElementById('connection-status');
         if (statusEl) statusEl.textContent = "Read Error";
         
@@ -248,7 +229,6 @@ function connectSSE() {
     
   })
   .catch(error => {
-    console.error("SSE connection error:", error);
     const statusEl = document.getElementById('connection-status');
     if (statusEl) statusEl.textContent = "Connection Failed";
     
@@ -317,7 +297,6 @@ function disconnect() {
   
   if (eventSource && eventSource.close) {
     eventSource.close();
-    console.log("SSE Connection closed");
     const statusEl = document.getElementById('connection-status');
     if (statusEl) statusEl.textContent = "Disconnected";
   }
@@ -354,14 +333,12 @@ function startKeepAlive() {
         body: JSON.stringify(pingRequest)
       })
       .then(response => {
-        if (response.ok) {
-          console.log("Keep-alive ping sent successfully");
-        } else {
-          console.warn("Keep-alive ping failed:", response.status);
+        if (!response.ok) {
+          // If ping fails, attempt to reconnect
+          attemptReconnect();
         }
       })
       .catch(error => {
-        console.warn("Keep-alive ping error:", error);
         // If ping fails, attempt to reconnect
         attemptReconnect();
       });
@@ -372,7 +349,6 @@ function startKeepAlive() {
 // Attempt to reconnect with exponential backoff
 function attemptReconnect() {
   if (reconnectAttempts >= maxReconnectAttempts) {
-    console.log("Max reconnection attempts reached");
     logMessage("Connection lost - max reconnection attempts reached", "error");
     return;
   }
@@ -380,7 +356,6 @@ function attemptReconnect() {
   reconnectAttempts++;
   const delay = Math.min(1000 * Math.pow(2, reconnectAttempts - 1), 30000); // Exponential backoff, max 30s
   
-  console.log(`Attempting reconnection ${reconnectAttempts}/${maxReconnectAttempts} in ${delay}ms`);
   logMessage(`Reconnecting in ${delay/1000}s (attempt ${reconnectAttempts}/${maxReconnectAttempts})`, "info");
   
   const statusEl = document.getElementById('connection-status');
@@ -393,12 +368,9 @@ function attemptReconnect() {
 
 // Process tool execution response from SSE
 function processToolExecutionResponse(result) {
-  console.log("Processing tool execution response:", result);
-  
   // Find the tool name from the tracked request
   const requestInfo = pendingToolRequests.get(result.id);
   if (!requestInfo) {
-    console.warn("Received tool response for unknown request ID:", result.id);
     return;
   }
   
@@ -417,13 +389,10 @@ function processToolExecutionResponse(result) {
 
 // Process tools response from SSE
 function processToolsResponse(result) {
-  console.log("Processing tools response:", result);
-  
   // Handle JSON-RPC response format
   const tools = result.result?.tools || [];
   
   if (tools && Array.isArray(tools) && tools.length > 0) {
-    console.log(`Found ${tools.length} total tools!`);
     discoveredTools = tools; // Store tools globally
     
     // Separate developer tools from connection tools
@@ -447,7 +416,6 @@ function processToolsResponse(result) {
     // Update tools list UI
     const toolsList = document.getElementById('tools-list');
     if (!toolsList) {
-      console.error("tools-list element not found");
       logMessage("Error: tools-list element not found in DOM", "error");
       return;
     }
@@ -510,7 +478,6 @@ function processToolsResponse(result) {
       toolsHTML += `</div>`;
     }
     
-    console.log("Updating tools list with HTML:", toolsHTML);
     toolsList.innerHTML = toolsHTML;
     logMessage(`Discovered ${tools.length} tools (${developerTools.length} developer, ${connectionTools.length} connection)`, "success");
     
@@ -523,7 +490,6 @@ function processToolsResponse(result) {
     // Send tools list to FileMaker
     fmCallScript("HandleMCP_ToolList", JSON.stringify(tools));
   } else {
-    console.log("No tools found in JSON-RPC response");
     const toolsList = document.getElementById('tools-list');
     if (toolsList) {
       toolsList.innerHTML = '<div class="no-tools">No tools found</div>';
@@ -535,14 +501,10 @@ function processToolsResponse(result) {
 // Discover all tools using Claris MCP session-based messaging
 function discoverTools() {
   if (!isInitialized || !MCP_SERVER || !AUTH_TOKEN) {
-    console.log("Client not initialized yet, cannot discover tools");
     return;
   }
   
-  console.log("\n--- Discovering All Tools (Claris Session API) ---");
-  
   if (!currentSessionId) {
-    console.log("No session ID available");
     logMessage("No session ID available for tools discovery", "error");
     return;
   }
@@ -557,9 +519,6 @@ function discoverTools() {
     params: {}
   };
   
-  console.log("JSON-RPC Request (tools/list):", JSON.stringify(toolsListRequest, null, 2));
-  console.log("Sending to:", messagesUrl);
-  
   fetch(messagesUrl, {
     method: 'POST',
     headers: {
@@ -570,12 +529,8 @@ function discoverTools() {
     body: JSON.stringify(toolsListRequest)
   })
   .then(response => {
-    console.log("Response Status:", response.status);
-    console.log("Response Headers:", Object.fromEntries(response.headers.entries()));
-    
     if (!response.ok) {
       return response.text().then(errorText => {
-        console.log("Error Response Body:", errorText);
         throw new Error(`HTTP ${response.status}: ${errorText}`);
       });
     }
@@ -583,8 +538,6 @@ function discoverTools() {
     return response.text();
   })
   .then(text => {
-    console.log("Raw Response:", text);
-    
     if (text === "Accepted") {
       logMessage("Tools discovery request sent, waiting for SSE response...", "info");
       
@@ -597,7 +550,6 @@ function discoverTools() {
     }
   })
   .catch(error => {
-    console.error("Tools discovery error:", error);
     logMessage(`Tools discovery error: ${error.message}`, "error");
   });
 }
@@ -608,8 +560,6 @@ function callGetToolsForComplete() {
     logMessage("No session ID available for get_tools", "error");
     return;
   }
-  
-  console.log("--- Calling get_tools for complete tool list ---");
   
   const sessionId = currentSessionId;
   const messagesUrl = `${MCP_SERVER.replace('/sse', '')}/messages?sessionId=${sessionId}`;
@@ -625,8 +575,6 @@ function callGetToolsForComplete() {
   
   // Track this request
   pendingToolRequests.set(getToolsRequest.id, { toolName: 'get_tools', params: {} });
-  
-  console.log("JSON-RPC Request (get_tools):", JSON.stringify(getToolsRequest, null, 2));
   
   fetch(messagesUrl, {
     method: 'POST',
@@ -646,8 +594,6 @@ function callGetToolsForComplete() {
     return response.text();
   })
   .then(text => {
-    console.log("get_tools response:", text);
-    
     if (text === "Accepted") {
       logMessage("get_tools request sent, waiting for complete tool list...", "info");
     } else {
@@ -655,7 +601,6 @@ function callGetToolsForComplete() {
     }
   })
   .catch(error => {
-    console.error("get_tools error:", error);
     logMessage(`get_tools error: ${error.message}`, "error");
   });
 }
@@ -864,7 +809,6 @@ function callTool(toolName, params = {}) {
   pendingToolRequests.set(requestId, { toolName, params });
   
   logMessage(`Executing tool: ${toolName}`, "info");
-  console.log("Tool execution request:", jsonRpcRequest);
   
   fetch(messagesUrl, {
     method: 'POST',
@@ -884,8 +828,6 @@ function callTool(toolName, params = {}) {
     return response.text();
   })
   .then(text => {
-    console.log("Tool execution response:", text);
-    
     if (text === "Accepted") {
       logMessage(`Tool ${toolName} execution request sent, waiting for SSE response...`, "info");
     } else {
@@ -893,7 +835,6 @@ function callTool(toolName, params = {}) {
     }
   })
   .catch(error => {
-    console.error("Tool execution error:", error);
     logMessage(`Tool execution failed: ${error.message}`, "error");
     
     // Send error to FileMaker
