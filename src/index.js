@@ -227,8 +227,8 @@ function connectSSE(retryMs = 5000) {
   
   console.log("MCP Initialize Request:", JSON.stringify(initRequest, null, 2));
   
-  // Use the MCP_SERVER directly - it should be the base URL for JSON-RPC
-  const jsonRpcUrl = MCP_SERVER.replace('/sse', '');
+  // Use the MCP_SERVER directly for JSON-RPC calls
+  const jsonRpcUrl = MCP_SERVER.endsWith('/sse') ? MCP_SERVER.replace('/sse', '') : MCP_SERVER;
   
   fetch(jsonRpcUrl, {
     method: 'POST',
@@ -351,7 +351,7 @@ function refreshToolList() {
   console.log("Body:", JSON.stringify(toolsRequest, null, 2));
   
   // Use the base URL for JSON-RPC calls
-  const jsonRpcUrl = MCP_SERVER.replace('/sse', '');
+  const jsonRpcUrl = MCP_SERVER.endsWith('/sse') ? MCP_SERVER.replace('/sse', '') : MCP_SERVER;
   
   fetch(jsonRpcUrl, {
     method: 'POST',
@@ -414,8 +414,8 @@ window.callToolFromFileMaker = function(jsonString) {
   });
   console.log("Payload:", JSON.stringify(payload, null, 2));
   
-  // Use the base URL for JSON-RPC calls
-  const jsonRpcUrl = MCP_SERVER.replace('/sse', '');
+  // Use the base URL for JSON-RPC calls  
+  const jsonRpcUrl = MCP_SERVER.endsWith('/sse') ? MCP_SERVER.replace('/sse', '') : MCP_SERVER;
   
   fetch(jsonRpcUrl, {
     method: "POST",
