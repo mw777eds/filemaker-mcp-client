@@ -219,11 +219,19 @@ function discoverTools() {
   })
   .then(result => {
     console.log("Tools Response JSON:", JSON.stringify(result, null, 2));
+    console.log("Response type:", typeof result);
+    console.log("Is array:", Array.isArray(result));
+    console.log("Result keys:", Object.keys(result || {}));
     
     // Handle both direct array and wrapped result formats
     const tools = Array.isArray(result) ? result : (result.result || result.tools || []);
     
-    if (tools.length > 0) {
+    console.log("Extracted tools:", tools);
+    console.log("Tools type:", typeof tools);
+    console.log("Tools is array:", Array.isArray(tools));
+    console.log("Tools length:", tools ? tools.length : 'undefined');
+    
+    if (tools && tools.length > 0) {
       console.log(`Found ${tools.length} tools!`);
       const logDiv = document.getElementById('messages');
       logDiv.innerHTML += `<div><strong>${new Date().toLocaleTimeString()}: Found ${tools.length} tools:</strong></div>`;
@@ -232,13 +240,15 @@ function discoverTools() {
         const toolName = tool.Name || tool.name;
         const toolDesc = tool.Description || tool.description;
         console.log(`${index + 1}. ${toolName} - ${toolDesc}`);
+        console.log("Tool object:", tool);
         logDiv.innerHTML += `<div>${index + 1}. ${toolName} - ${toolDesc}</div>`;
       });
       logDiv.scrollTop = logDiv.scrollHeight;
     } else {
       console.log("No tools found or unexpected response format");
+      console.log("Raw result for debugging:", result);
       const logDiv = document.getElementById('messages');
-      logDiv.innerHTML += `<div>${new Date().toLocaleTimeString()}: No tools found</div>`;
+      logDiv.innerHTML += `<div>${new Date().toLocaleTimeString()}: No tools found - check console for details</div>`;
       logDiv.scrollTop = logDiv.scrollHeight;
     }
   })
