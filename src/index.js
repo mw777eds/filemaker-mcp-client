@@ -426,11 +426,11 @@ function processToolsResponse(result) {
       toolsHTML += `
         <div class="tools-category">
           <h4 onclick="toggleCategory('developer')">
-            <span class="category-toggle" id="developer-toggle">▼</span>
+            <span class="category-toggle collapsed" id="developer-toggle">▶</span>
             Developer Tools (${developerTools.length})
           </h4>
         </div>
-        <div class="category-tools" id="developer-tools">
+        <div class="category-tools collapsed" id="developer-tools">
       `;
       developerTools.forEach(tool => {
         toolsHTML += `
