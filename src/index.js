@@ -526,17 +526,17 @@ function callTool(toolName, params = {}) {
     return;
   }
   
-  // Get session ID from last SSE message
+  // Get session ID from last SSE message (same logic as discoverTools)
   const messagesDiv = document.getElementById('messages');
   const lastMessage = messagesDiv ? messagesDiv.lastElementChild?.textContent : '';
-  const sessionMatch = lastMessage.match(/\/messages\?sessionId=([^"]+)/);
+  const sessionMatch = lastMessage.match(/\/messages\?sessionId=([^"\s]+)/);
   
   if (!sessionMatch) {
     logMessage("No session ID available for tool execution", "error");
     return;
   }
   
-  const sessionId = sessionMatch[1];
+  const sessionId = sessionMatch[1].trim();
   const messagesUrl = `${MCP_SERVER.replace('/sse', '')}/messages?sessionId=${sessionId}`;
   const jsonRpcRequest = {
     jsonrpc: "2.0",
