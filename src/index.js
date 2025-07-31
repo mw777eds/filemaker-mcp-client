@@ -10,6 +10,9 @@ let isInitialized = false;
 let discoveredTools = [];
 let currentSessionId = null;
 let pendingToolRequests = new Map(); // Track pending tool execution requests
+let keepAliveInterval = null;
+let reconnectAttempts = 0;
+let maxReconnectAttempts = 5;
 
 console.log("=== MCP CLIENT READY ===");
 
@@ -146,6 +149,13 @@ function connectSSE() {
           console.log("SSE stream ended");
           const statusEl = document.getElementById('connection-status');
           if (statusEl) statusEl.textContent = "Disconnected";
+          
+          // Stop keep-alive and attempt reconnection
+          if (keepAliveInterval) {
+            clearInterval(keepAliveInterval);
+            keepAliveInterval = null;
+          }
+          attemptReconnect();
           return;
         }
         
@@ -196,6 +206,13 @@ function connectSSE() {
         console.error("SSE read error:", error);
         const statusEl = document.getElementById('connection-status');
         if (statusEl) statusEl.textContent = "Read Error";
+        
+        // Stop keep-alive and attempt reconnection
+        if (keepAliveInterval) {
+          clearInterval(keepAliveInterval);
+          keepAliveInterval = null;
+        }
+        attemptReconnect();
       });
     }
     
@@ -205,11 +222,20 @@ function connectSSE() {
     // Store for cleanup
     eventSource = { reader, close: () => reader.cancel() };
     
+    // Start keep-alive mechanism
+    startKeepAlive();
+    
+    // Reset reconnect attempts on successful connection
+    reconnectAttempts = 0;
+    
   })
   .catch(error => {
     console.error("SSE connection error:", error);
     const statusEl = document.getElementById('connection-status');
     if (statusEl) statusEl.textContent = "Connection Failed";
+    
+    // Attempt to reconnect with exponential backoff
+    attemptReconnect();
   });
 }
 
@@ -237,12 +263,86 @@ document.addEventListener('DOMContentLoaded', () => {
 });
 
 function disconnect() {
+  // Stop keep-alive
+  if (keepAliveInterval) {
+    clearInterval(keepAliveInterval);
+    keepAliveInterval = null;
+  }
+  
   if (eventSource && eventSource.close) {
     eventSource.close();
     console.log("SSE Connection closed");
     const statusEl = document.getElementById('connection-status');
     if (statusEl) statusEl.textContent = "Disconnected";
   }
+  
+  // Reset reconnect attempts
+  reconnectAttempts = 0;
+}
+
+// Keep-alive mechanism to prevent connection timeout
+function startKeepAlive() {
+  // Clear any existing keep-alive
+  if (keepAliveInterval) {
+    clearInterval(keepAliveInterval);
+  }
+  
+  // Send a ping every 30 seconds to keep connection alive
+  keepAliveInterval = setInterval(() => {
+    if (currentSessionId && MCP_SERVER && AUTH_TOKEN) {
+      const messagesUrl = `${MCP_SERVER.replace('/sse', '')}/messages?sessionId=${currentSessionId}`;
+      const pingRequest = {
+        jsonrpc: "2.0",
+        id: Date.now(),
+        method: "ping",
+        params: {}
+      };
+      
+      fetch(messagesUrl, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${AUTH_TOKEN}`,
+          'Accept': 'application/json'
+        },
+        body: JSON.stringify(pingRequest)
+      })
+      .then(response => {
+        if (response.ok) {
+          console.log("Keep-alive ping sent successfully");
+        } else {
+          console.warn("Keep-alive ping failed:", response.status);
+        }
+      })
+      .catch(error => {
+        console.warn("Keep-alive ping error:", error);
+        // If ping fails, attempt to reconnect
+        attemptReconnect();
+      });
+    }
+  }, 30000); // 30 seconds
+}
+
+// Attempt to reconnect with exponential backoff
+function attemptReconnect() {
+  if (reconnectAttempts >= maxReconnectAttempts) {
+    console.log("Max reconnection attempts reached");
+    logMessage("Connection lost - max reconnection attempts reached", "error");
+    return;
+  }
+  
+  reconnectAttempts++;
+  const delay = Math.min(1000 * Math.pow(2, reconnectAttempts - 1), 30000); // Exponential backoff, max 30s
+  
+  console.log(`Attempting reconnection ${reconnectAttempts}/${maxReconnectAttempts} in ${delay}ms`);
+  logMessage(`Reconnecting in ${delay/1000}s (attempt ${reconnectAttempts}/${maxReconnectAttempts})`, "info");
+  
+  const statusEl = document.getElementById('connection-status');
+  if (statusEl) statusEl.textContent = `Reconnecting (${reconnectAttempts}/${maxReconnectAttempts})`;
+  
+  setTimeout(() => {
+    connectSSE();
+  }, delay);
 }
 
 // Process tool execution response from SSE
