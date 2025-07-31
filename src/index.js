@@ -1,21 +1,74 @@
-// SIMPLE SSE CONNECTION TEST
-// Hard-coded credentials for testing
-const SSE_URL = "https://mcp.connect.claris.com/sse";
-const AUTH_TOKEN = "eyJhbGciOiJSUzI1NiIsImtpZCI6IjJSMHV3NnBIZEVDZzlHQ0pTc0dCVncrSnJuWlJZNjEyeVlJVjhCbTFpc2siLCJ0eXAiOiJKV1QifQ.eyJhdF9oYXNoIjoiQ1YweHNMYkdUQUFUb0R3Q1lkUXgiLCJhdWQiOlsiNDMyaGJva2ZxOW1nYnNzYzN0dDk1azQ1bnUiXSwiY3VzdG9tOm1hZy51c2VySWQiOjY5OCwiZW1haWwiOiJtaWNoYWVsLndhbGxhY2VAZW1wb3dlcmVkZHMuY29tIiwiZXhwIjoxNzUzOTI2MzMwLCJpYXQiOjE3NTM5MjI3MzAsImlzcyI6ImNsYXJpcy5jb20iLCJub25jZSI6IndRUW1OYnVOUnVXa2IlMkJxM2EzSExKUSUzRCUzRCIsInN1YiI6IjM4N2M5MDc4LTJhYmUtNGVlMy05OTEwLWY3ZDkyN2FlODgxOSIsInRva2VuX3VzZSI6ImlkIn0.k3GqzDF-PCmM63CNwT_OEDyncbiP8aqas_rG91P6aU-ZLzA4Tnv5tfkhy4xp9-e1tlj8eCSRoZqiXLnVLH-oP2kq50xrF7ocOIlkDyl6slwbL1HmVQULNP655gvsAkWqbXo0k1l2izvkLNBLNltGFYA0SOiz4WHyBqmeUJeQfrQrTpVqGeumYTRW2JN31aFP6nxfPSlJw_4csNDZgSzswCHSOs1h_fxbSciI4uyZSQ6wYp7L8Y47GxoNYFl7-iKCyWOOB2ekjx58CBRktY-ADQVDAAJWG6US8I9mVc7dlfqIQ1cJFiQD7omYWAVIVtNKPPLeyy-3EVRBc87Hqj_wd4bL3ni6uj23bIHik_CaXAnAlEOftrjcAmURhG-OZzFZzQrNUnuxucAhqfz2tNyrZ6N0Y7lbqSbuOT3je4tAy3S_AWJ2HqqplKuLsQNH2UYr0CQych1biENjUwywvhxlee8L5Ur7cjbKcMtBJEA7XNDHqpt9tvIHD5OgLguGLqfCOEy9hczWJEZK_ljTeUnfIqEjtaXbcLQ7B-J55MD7InAbJgL5JHFnP5_n2vsFnDl1aPPZ6o6Cv9ItIA0L-xcSpnoTb6As6-DeCGwTdvee6RpSPnZcbrXdCOWUkqb-AM_r7aoY6qQCJQ6HU_hCD2PzHmurTwCYUL-da-IjnIYNxFQ";
-
-console.log("=== SIMPLE SSE CONNECTION TEST ===");
-console.log("SSE URL:", SSE_URL);
-console.log("Token length:", AUTH_TOKEN.length);
-
+// MCP Client Global Variables
+let MCP_SERVER = null;
+let AUTH_TOKEN = null;
+let CLIENT_MODE = null;
 let eventSource = null;
+let isInitialized = false;
+
+console.log("=== MCP CLIENT READY ===");
+
+// Called by FileMaker on page load
+window.initializeClient = function(configJson) {
+  try {
+    const config = JSON.parse(configJson);
+    MCP_SERVER = config.MCP_SERVER;
+    AUTH_TOKEN = config.AUTH_TOKEN || "";
+    CLIENT_MODE = config.MODE || "usage";
+    isInitialized = true;
+    
+    console.log("MCP Client initialized with config:", config);
+    
+    // Initialize UI and connect
+    initializeUI();
+    connectSSE();
+  } catch (e) {
+    console.error("Invalid config:", e.message);
+    fmCallScript("HandleMCP_Error", "Invalid config: " + e.message);
+  }
+};
+
+// Initialize UI based on current state
+function initializeUI() {
+  if (isInitialized) {
+    document.getElementById('content-area').innerHTML = `
+      <div style="padding: 20px; font-family: monospace;">
+        <h2>MCP Client Connected</h2>
+        <p>Server: ${MCP_SERVER}</p>
+        <p>Mode: ${CLIENT_MODE}</p>
+        <p>Status: <span id="status">Connecting...</span></p>
+        <button onclick="connectSSE()" style="padding: 10px 20px; font-size: 16px; margin-right: 10px;">
+          Reconnect SSE
+        </button>
+        <button onclick="disconnect()" style="padding: 10px 20px; font-size: 16px;">
+          Disconnect
+        </button>
+        <h3>Messages:</h3>
+        <div id="messages" style="border: 1px solid #ccc; height: 300px; overflow-y: auto; padding: 10px; background: #f5f5f5;"></div>
+      </div>
+    `;
+  } else {
+    document.getElementById('content-area').innerHTML = `
+      <div style="padding: 20px; font-family: monospace;">
+        <h2>MCP Client</h2>
+        <p>Status: <span id="status">Waiting for FileMaker initialization...</span></p>
+        <p>Call <code>initializeClient(config)</code> to start</p>
+      </div>
+    `;
+  }
+}
 
 // SSE connection with fetch streaming to support Authorization headers
 function connectSSE() {
+  if (!isInitialized || !MCP_SERVER || !AUTH_TOKEN) {
+    console.log("Client not initialized yet, skipping SSE connection");
+    return;
+  }
+  
   console.log("\n--- Connecting to SSE ---");
-  console.log("URL:", SSE_URL);
+  console.log("URL:", MCP_SERVER);
   console.log("Auth Token:", AUTH_TOKEN.substring(0, 20) + "...");
   
-  fetch(SSE_URL, {
+  fetch(MCP_SERVER, {
     method: 'GET',
     headers: {
       'Accept': 'text/event-stream',
@@ -89,24 +142,27 @@ function connectSSE() {
   });
 }
 
-// Start the connection when page loads
+// FileMaker callback utility (supports both jsinFM and webkit)
+function fmCallScript(scriptName, param) {
+  if (window.FM && typeof window.FM.PerformScript === "function") {
+    console.log(`Calling FileMaker script: ${scriptName}`);
+    FM.PerformScript(scriptName, param);
+  } else if (
+    window.webkit &&
+    window.webkit.messageHandlers &&
+    window.webkit.messageHandlers[scriptName]
+  ) {
+    console.log(`Calling FileMaker webkit handler: ${scriptName}`);
+    window.webkit.messageHandlers[scriptName].postMessage(param);
+  } else {
+    console.warn(`FileMaker not available - would call script: ${scriptName}`, param);
+  }
+}
+
+// Initialize waiting state on page load
 document.addEventListener('DOMContentLoaded', () => {
-  document.getElementById('content-area').innerHTML = `
-    <div style="padding: 20px; font-family: monospace;">
-      <h2>Simple SSE Connection Test</h2>
-      <p>Status: <span id="status">Not connected</span></p>
-      <button onclick="connectSSE()" style="padding: 10px 20px; font-size: 16px; margin-right: 10px;">
-        Connect SSE
-      </button>
-      <button onclick="disconnect()" style="padding: 10px 20px; font-size: 16px;">
-        Disconnect
-      </button>
-      <h3>Messages:</h3>
-      <div id="messages" style="border: 1px solid #ccc; height: 300px; overflow-y: auto; padding: 10px; background: #f5f5f5;"></div>
-    </div>
-  `;
-  
-  // Don't auto-connect - wait for button click
+  initializeUI();
+  fmCallScript("RequestMCPClientConfig", "");
 });
 
 function disconnect() {
