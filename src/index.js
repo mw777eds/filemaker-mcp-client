@@ -1990,6 +1990,10 @@ function clearToolListSearch() {
 
 // Generate preflight connection selector interface
 function generatePreflightSelector(preflightData) {
+  // Debug: Log the preflight data structure
+  console.log('Preflight data received:', preflightData);
+  logMessage(`Preflight data structure: ${JSON.stringify(preflightData, null, 2)}`, 'info');
+  
   let html = `
     <div class="preflight-selector">
       <div class="preflight-header">
@@ -1999,8 +2003,43 @@ function generatePreflightSelector(preflightData) {
       <div class="preflight-content">
   `;
   
+  // Handle different possible data structures
+  let tables = [];
+  let scripts = [];
+  
+  // Try different possible paths for tables
+  if (preflightData.tables) {
+    tables = preflightData.tables;
+  } else if (preflightData.Tables) {
+    tables = preflightData.Tables;
+  } else if (preflightData.files && preflightData.files.length > 0) {
+    // Check if tables are nested in files
+    const firstFile = preflightData.files[0];
+    if (firstFile.tables) {
+      tables = firstFile.tables;
+    } else if (firstFile.Tables) {
+      tables = firstFile.Tables;
+    }
+  }
+  
+  // Try different possible paths for scripts
+  if (preflightData.scripts) {
+    scripts = preflightData.scripts;
+  } else if (preflightData.Scripts) {
+    scripts = preflightData.Scripts;
+  } else if (preflightData.files && preflightData.files.length > 0) {
+    // Check if scripts are nested in files
+    const firstFile = preflightData.files[0];
+    if (firstFile.scripts) {
+      scripts = firstFile.scripts;
+    } else if (firstFile.Scripts) {
+      scripts = firstFile.Scripts;
+    }
+  }
+  
+  logMessage(`Found ${tables.length} tables and ${scripts.length} scripts in preflight data`, 'info');
+  
   // Handle tables
-  const tables = preflightData.tables || [];
   if (tables.length > 0) {
     html += `
       <div class="preflight-section">
@@ -2034,7 +2073,6 @@ function generatePreflightSelector(preflightData) {
   }
   
   // Handle scripts
-  const scripts = preflightData.scripts || [];
   if (scripts.length > 0) {
     html += `
       <div class="preflight-section">
@@ -2062,6 +2100,22 @@ function generatePreflightSelector(preflightData) {
     });
     
     html += `
+        </div>
+      </div>
+    `;
+  }
+  
+  // Show debug info if no tables or scripts found
+  if (tables.length === 0 && scripts.length === 0) {
+    html += `
+      <div class="preflight-section">
+        <div class="debug-info" style="background-color: #fff3cd; border: 1px solid #ffeaa7; padding: 12px; border-radius: 4px;">
+          <h5 style="color: #856404; margin: 0 0 8px 0;">Debug Information</h5>
+          <p style="margin: 0; font-size: 12px; color: #856404;">
+            No tables or scripts found in preflight response. 
+            <br>Raw data keys: ${Object.keys(preflightData).join(', ')}
+            <br>Check the server response format.
+          </p>
         </div>
       </div>
     `;
