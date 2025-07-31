@@ -1476,6 +1476,9 @@ function initializeDraggableGutters() {
     let startRightWidth = 0;
     
     gutter.addEventListener('mousedown', (e) => {
+      // Check if this gutter is currently visible
+      if (gutter.style.display === 'none') return;
+      
       isResizing = true;
       startX = e.clientX;
       
@@ -1486,9 +1489,12 @@ function initializeDraggableGutters() {
       if (gutter.dataset.direction === 'left') {
         startLeftWidth = parseFloat(columns[0]);
         startRightWidth = parseFloat(columns[2]);
-      } else {
+      } else if (gutter.dataset.direction === 'right' && columns.length >= 5) {
         startLeftWidth = parseFloat(columns[2]);
         startRightWidth = parseFloat(columns[4]);
+      } else {
+        // Right gutter not available in current layout
+        return;
       }
       
       document.body.style.cursor = 'col-resize';
@@ -1504,24 +1510,25 @@ function initializeDraggableGutters() {
       const panelWidth = panel.offsetWidth;
       const gutterWidth = 12;
       
+      // Get current column layout
+      const computedStyle = window.getComputedStyle(panel);
+      const columns = computedStyle.gridTemplateColumns.split(' ');
+      
       if (gutter.dataset.direction === 'left') {
         // Resizing between tools and inspector
         const newLeftWidth = Math.max(200, Math.min(panelWidth * 0.6, startLeftWidth + deltaX));
-        const newRightWidth = Math.max(300, startRightWidth - deltaX);
         
-        // Get current right column width
-        const computedStyle = window.getComputedStyle(panel);
-        const columns = computedStyle.gridTemplateColumns.split(' ');
-        const rightColumnWidth = columns[4];
-        
-        panel.style.gridTemplateColumns = `${newLeftWidth}px ${gutterWidth}px 1fr ${gutterWidth}px ${rightColumnWidth}`;
-      } else {
-        // Resizing between inspector and log
+        if (columns.length >= 5) {
+          // 5-column layout (with activity log)
+          const rightColumnWidth = columns[4];
+          panel.style.gridTemplateColumns = `${newLeftWidth}px ${gutterWidth}px 1fr ${gutterWidth}px ${rightColumnWidth}`;
+        } else {
+          // 3-column layout (without activity log)
+          panel.style.gridTemplateColumns = `${newLeftWidth}px ${gutterWidth}px 1fr`;
+        }
+      } else if (gutter.dataset.direction === 'right' && columns.length >= 5) {
+        // Resizing between inspector and log (only in 5-column layout)
         const newRightWidth = Math.max(200, Math.min(panelWidth * 0.4, startRightWidth - deltaX));
-        
-        // Get current left column width
-        const computedStyle = window.getComputedStyle(panel);
-        const columns = computedStyle.gridTemplateColumns.split(' ');
         const leftColumnWidth = columns[0];
         
         panel.style.gridTemplateColumns = `${leftColumnWidth} ${gutterWidth}px 1fr ${gutterWidth}px ${newRightWidth}px`;
