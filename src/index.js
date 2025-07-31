@@ -2710,49 +2710,27 @@ function updateFMToolsButtonText() {
 
 // Generate tool selector for update_tool
 function generateUpdateToolSelector() {
-  // Get all tools that have IDs (connection tools)
-  const toolsWithIds = discoveredTools.filter(tool => tool.ID);
-  
-  if (toolsWithIds.length === 0) {
-    return `
-      <div style="background: #fff3cd; border: 1px solid #ffeaa7; padding: 8px; margin-bottom: 12px; border-radius: 4px; font-size: 12px;">
-        <strong>Note:</strong> No tools with IDs found. Run "get_tools" first to load all available tools.
-      </div>
-    `;
-  }
-  
-  // Sort tools alphabetically by name
-  const sortedTools = toolsWithIds.sort((a, b) => {
-    const nameA = a.name || a.Name || '';
-    const nameB = b.name || b.Name || '';
-    return nameA.localeCompare(nameB);
-  });
-  
-  let selectorHTML = `
+  return `
+    <div style="background: #e7f3ff; border: 1px solid #b3d9ff; padding: 8px; margin-bottom: 12px; border-radius: 4px; font-size: 12px;">
+      <strong>Note:</strong> Click "Load Connection Tools" to fetch all available tools with IDs for updating.
+    </div>
     <div class="form-field">
-      <label for="tool-selector">Select Tool to Update</label>
-      <select id="tool-selector" onchange="populateUpdateToolForm()" style="margin-bottom: 12px;">
-        <option value="">Choose a tool...</option>
-  `;
-  
-  sortedTools.forEach(tool => {
-    const toolName = tool.name || tool.Name;
-    const toolId = tool.ID;
-    const isEnabled = tool.Enabled !== false;
-    const statusText = isEnabled ? 'Enabled' : 'Disabled';
-    
-    selectorHTML += `<option value="${toolId}" data-tool='${JSON.stringify(tool)}'>${toolName} (${statusText})</option>`;
-  });
-  
-  selectorHTML += `
-      </select>
+      <button type="button" onclick="loadConnectionToolsForUpdate()" style="width: 100%; background-color: #17a2b8; color: white; border: 1px solid #17a2b8; padding: 8px 12px; border-radius: 4px; font-size: 12px; cursor: pointer; margin-bottom: 12px;">
+        Load Connection Tools
+      </button>
     </div>
-    <div id="tool-update-fields" style="display: none;">
-      <!-- Tool fields will be populated here -->
+    <div id="tool-selector-container" style="display: none;">
+      <div class="form-field">
+        <label for="tool-selector">Select Tool to Update</label>
+        <select id="tool-selector" onchange="populateUpdateToolForm()" style="margin-bottom: 12px;">
+          <option value="">Choose a tool...</option>
+        </select>
+      </div>
+      <div id="tool-update-fields" style="display: none;">
+        <!-- Tool fields will be populated here -->
+      </div>
     </div>
   `;
-  
-  return selectorHTML;
 }
 
 // Populate update tool form when a tool is selected
@@ -2820,6 +2798,70 @@ function populateUpdateToolForm() {
   }
 }
 
+// Load connection tools for update_tool using get_tools
+function loadConnectionToolsForUpdate() {
+  logMessage("Loading connection tools for update...", "info");
+  
+  // Call get_tools to get complete list with IDs
+  callToolSilently('get_tools', {});
+  
+  // Store a flag to know we're loading for update_tool
+  window.loadingForUpdateTool = true;
+}
+
+// Process get_tools response specifically for update_tool
+function processGetToolsForUpdate(tools) {
+  const selectorContainer = document.getElementById('tool-selector-container');
+  const toolSelector = document.getElementById('tool-selector');
+  
+  if (!selectorContainer || !toolSelector) return;
+  
+  // Filter to only connection tools (tools with IDs that aren't developer tools)
+  const developerToolNames = ['retrieve_profile', 'get_connections', 'add_connection', 'remove_connection', 
+     'get_tools', 'update_tool', 'refresh_connection', 'preflight_connection',
+     'create_static_token', 'remove_static_token', 'update_persona'];
+  
+  const connectionTools = tools.filter(tool => 
+    tool.ID && !developerToolNames.includes(tool.Name || tool.name)
+  );
+  
+  if (connectionTools.length === 0) {
+    logMessage("No connection tools found with IDs", "error");
+    showToast("No connection tools available for updating", "error");
+    return;
+  }
+  
+  // Sort tools alphabetically by name
+  const sortedTools = connectionTools.sort((a, b) => {
+    const nameA = (tool.Name || tool.name || '').toLowerCase();
+    const nameB = (tool.Name || tool.name || '').toLowerCase();
+    return nameA.localeCompare(nameB);
+  });
+  
+  // Clear existing options except the first one
+  toolSelector.innerHTML = '<option value="">Choose a tool...</option>';
+  
+  // Add tools to selector
+  sortedTools.forEach(tool => {
+    const toolName = tool.Name || tool.name;
+    const toolId = tool.ID;
+    const isEnabled = tool.Enabled !== false;
+    const statusText = isEnabled ? 'Enabled' : 'Disabled';
+    
+    const option = document.createElement('option');
+    option.value = toolId;
+    option.setAttribute('data-tool', JSON.stringify(tool));
+    option.textContent = `${toolName} (${statusText})`;
+    toolSelector.appendChild(option);
+  });
+  
+  // Show the selector container
+  selectorContainer.style.display = 'block';
+  
+  logMessage(`Loaded ${connectionTools.length} connection tools for updating`, "success");
+  showToast(`Loaded ${connectionTools.length} connection tools`, "success");
+}
+
 window.getFMTools = getFMTools;
 window.updateToolFromFM = updateToolFromFM;
 window.receiveFMToolsData = receiveFMToolsData;
@@ -2832,3 +2874,4 @@ window.createConnectionFromPreflight = createConnectionFromPreflight;
 window.toggleToolEnabled = toggleToolEnabled;
 window.showToast = showToast;
 window.populateUpdateToolForm = populateUpdateToolForm;
+window.loadConnectionToolsForUpdate = loadConnectionToolsForUpdate;
