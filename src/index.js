@@ -1418,7 +1418,8 @@ function generateToolListView(tools) {
     <div class="tool-search-container" style="margin-bottom: 12px;">
       <input type="text" id="tool-search" placeholder="Search tools..." 
              onkeyup="filterToolList()" 
-             style="width: 100%; padding: 8px 12px; border: 1px solid #ced4da; border-radius: 4px; font-size: 13px;">
+             style="width: 100%; padding: 8px 12px; border: 1px solid #ced4da; border-radius: 4px; font-size: 13px;" 
+             autocorrect="off" spellcheck="false">
     </div>
     <div class="tools-result-list" id="tools-result-list">
   `;
