@@ -730,7 +730,7 @@ function processToolsResponse(result) {
     }
     
     // Send tools list to FileMaker
-    fmCallScript("HandleMCP_ToolList", JSON.stringify(tools));
+    // fmCallScript("HandleMCP_ToolList", JSON.stringify(tools));
   } else {
     const toolsList = document.getElementById('tools-list');
     if (toolsList) {
