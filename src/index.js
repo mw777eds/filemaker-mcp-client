@@ -1,3 +1,4 @@
+// Save Point!!
 // MCP Client Global Variables
 let MCP_SERVER = null;
 let AUTH_TOKEN = null;
