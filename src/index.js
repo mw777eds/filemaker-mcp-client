@@ -1478,15 +1478,15 @@ function logMessage(message, type = "info") {
   }
   
   const logEntry = `
-    <div class="log-entry ${typeClass}">
-      <div class="log-header" onclick="toggleLogEntry('${logId}', event)">
+    <div class="log-entry ${typeClass}" onclick="toggleLogEntry('${logId}', event)" oncontextmenu="copyLogEntry('${logId}', event)">
+      <div class="log-header">
         <span class="log-toggle collapsed" id="${logId}-toggle">▶</span>
         <span class="timestamp">${timestamp}</span>
         <span class="log-message">${shortMessage}</span>
         <span class="log-type ${typeClass}">${typeLabel}</span>
       </div>
       <div class="log-details" id="${logId}-details">
-        <div class="full-message selectable-text">${message}</div>
+        <div class="full-message">${message}</div>
       </div>
     </div>
   `;
@@ -1619,8 +1619,8 @@ function initializeDraggableGutters() {
 
 // Toggle log entry visibility
 function toggleLogEntry(logId, event) {
-  // Only toggle if the click was on the header itself, not on child elements
-  if (event && event.target !== event.currentTarget) {
+  // Prevent toggling if this is a right-click (context menu)
+  if (event && event.button === 2) {
     return;
   }
   
@@ -1642,6 +1642,62 @@ function toggleLogEntry(logId, event) {
     logEntry.classList.add('expanded');
     toggleIcon.classList.remove('collapsed');
     toggleIcon.textContent = '▼';
+  }
+}
+
+// Copy log entry content to clipboard
+function copyLogEntry(logId, event) {
+  event.preventDefault();
+  event.stopPropagation();
+  
+  const fullMessageDiv = document.querySelector(`#${logId}-details .full-message`);
+  if (!fullMessageDiv) return;
+  
+  const content = fullMessageDiv.textContent;
+  
+  // Try modern Clipboard API first
+  if (navigator.clipboard && window.isSecureContext) {
+    navigator.clipboard.writeText(content).then(() => {
+      showToast('Log entry copied to clipboard', 'success', 1500);
+      logMessage('Log entry copied to clipboard using Clipboard API', 'info');
+    }).catch(err => {
+      logMessage(`Clipboard API failed: ${err.message}`, 'error');
+      fallbackCopyText(content);
+    });
+  } else {
+    // Fallback to older method
+    fallbackCopyText(content);
+  }
+}
+
+// Fallback copy method
+function fallbackCopyText(text) {
+  try {
+    // Create temporary textarea
+    const textarea = document.createElement('textarea');
+    textarea.value = text;
+    textarea.style.position = 'absolute';
+    textarea.style.left = '-9999px';
+    textarea.style.top = '0';
+    textarea.style.opacity = '0';
+    
+    document.body.appendChild(textarea);
+    textarea.focus();
+    textarea.select();
+    textarea.setSelectionRange(0, textarea.value.length);
+    
+    const successful = document.execCommand('copy');
+    document.body.removeChild(textarea);
+    
+    if (successful) {
+      showToast('Log entry copied to clipboard', 'success', 1500);
+      logMessage('Log entry copied to clipboard using fallback method', 'info');
+    } else {
+      throw new Error('execCommand returned false');
+    }
+  } catch (err) {
+    logMessage(`Failed to copy log entry: ${err.message}`, "error");
+    showToast('Failed to copy log entry', 'error');
   }
 }
 
@@ -2183,6 +2239,7 @@ window.showToolSchema = showToolSchema;
 window.clearLog = clearLog;
 window.toggleCategory = toggleCategory;
 window.toggleLogEntry = toggleLogEntry;
+window.copyLogEntry = copyLogEntry;
 window.disableTool = disableTool;
 window.deleteTool = deleteTool;
 window.switchResultTab = switchResultTab;

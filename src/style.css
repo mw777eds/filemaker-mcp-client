@@ -449,7 +449,12 @@ button:disabled {
   border: 1px solid #e9ecef;
   border-radius: 4px;
   background-color: #fff;
+  cursor: pointer;
   transition: background-color 0.2s ease;
+}
+
+.log-entry:hover {
+  background-color: #f8f9fa;
 }
 
 .log-entry:last-child {
@@ -463,12 +468,6 @@ button:disabled {
   gap: 8px;
   font-size: 12px;
   border-bottom: 1px solid transparent;
-  cursor: pointer;
-  transition: background-color 0.2s ease;
-}
-
-.log-header:hover {
-  background-color: #f8f9fa;
 }
 
 .log-entry.expanded .log-header {
@@ -527,17 +526,8 @@ button:disabled {
   white-space: pre-wrap;
   word-break: break-word;
   font-family: monospace;
-  cursor: text;
   user-select: text;
-}
-
-.selectable-text {
-  user-select: text !important;
-  cursor: text !important;
-}
-
-.selectable-text:hover {
-  background-color: #e9ecef;
+  cursor: text;
 }
 
 /* Tab System */
