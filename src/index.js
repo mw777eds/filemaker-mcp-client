@@ -635,11 +635,13 @@ function processToolExecutionResponse(result) {
   if (displayResult) {
     displayToolResult(toolName, result);
   } else {
-    // For silent calls, just log success/error
+    // For silent calls, just log success/error and show toast
     if (result.error) {
       logMessage(`Tool ${toolName} failed: ${result.error.message || result.error}`, "error");
+      showToast(`${toolName} failed: ${result.error.message || result.error}`, "error");
     } else {
       logMessage(`Tool ${toolName} executed successfully`, "success");
+      showToast(`${toolName} updated successfully`, "success");
     }
   }
   
@@ -2025,6 +2027,46 @@ function copyToolId(toolId) {
   }
 }
 
+// Show toast notification
+function showToast(message, type = "info", duration = 3000) {
+  // Create toast container if it doesn't exist
+  let toastContainer = document.getElementById('toast-container');
+  if (!toastContainer) {
+    toastContainer = document.createElement('div');
+    toastContainer.id = 'toast-container';
+    toastContainer.className = 'toast-container';
+    document.body.appendChild(toastContainer);
+  }
+  
+  // Create toast element
+  const toast = document.createElement('div');
+  toast.className = `toast toast-${type}`;
+  toast.innerHTML = `
+    <div class="toast-content">
+      <span class="toast-message">${message}</span>
+      <button class="toast-close" onclick="this.parentElement.parentElement.remove()">×</button>
+    </div>
+  `;
+  
+  // Add toast to container
+  toastContainer.appendChild(toast);
+  
+  // Animate in
+  setTimeout(() => {
+    toast.classList.add('toast-show');
+  }, 10);
+  
+  // Auto remove after duration
+  setTimeout(() => {
+    toast.classList.remove('toast-show');
+    setTimeout(() => {
+      if (toast.parentElement) {
+        toast.remove();
+      }
+    }, 300);
+  }, duration);
+}
+
 // Toggle activity log visibility
 function toggleActivityLog() {
   const panel = document.getElementById('management-panel');
@@ -2389,3 +2431,4 @@ window.selectAllScripts = selectAllScripts;
 window.updateConnectionPreview = updateConnectionPreview;
 window.createConnectionFromPreflight = createConnectionFromPreflight;
 window.toggleToolEnabled = toggleToolEnabled;
+window.showToast = showToast;
