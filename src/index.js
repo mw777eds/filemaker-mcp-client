@@ -1266,10 +1266,15 @@ function deleteTool(toolId, toolName) {
 function mergeToolLists(basicTools, completeTools) {
   const merged = [];
   const completeToolsMap = new Map();
+  const basicToolsMap = new Map();
   
-  // Create a map of complete tools by name for easy lookup
+  // Create maps for easy lookup
   completeTools.forEach(tool => {
     completeToolsMap.set(tool.name || tool.Name, tool);
+  });
+  
+  basicTools.forEach(tool => {
+    basicToolsMap.set(tool.name, tool);
   });
   
   // Start with basic tools and enhance with complete tool data
@@ -1294,8 +1299,25 @@ function mergeToolLists(basicTools, completeTools) {
   });
   
   // Add any remaining tools from complete list that weren't in basic list
+  // These are likely disabled tools that tools/list doesn't return
   completeToolsMap.forEach(tool => {
-    merged.push(tool);
+    if (!basicToolsMap.has(tool.name || tool.Name)) {
+      // This is a tool that exists in get_tools but not in tools/list
+      // Create a basic tool structure for it
+      merged.push({
+        name: tool.name || tool.Name,
+        description: tool.Description || `Executes the ${tool.Title || tool.name} tool`,
+        inputSchema: tool.InputSchema || {
+          type: "object",
+          properties: {},
+          additionalProperties: false
+        },
+        ID: tool.ID,
+        Enabled: tool.Enabled,
+        Title: tool.Title || tool.name
+      });
+      logMessage(`Added missing tool from get_tools: ${tool.name || tool.Name} (Enabled: ${tool.Enabled})`, "info");
+    }
   });
   
   logMessage(`Merged tool lists: ${basicTools.length} basic + ${completeTools.length} complete = ${merged.length} total`, "info");
