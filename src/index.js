@@ -2258,23 +2258,19 @@ function toggleToolEnabled(event, toolId, toolName, currentEnabled) {
   event.stopPropagation(); // Prevent triggering the header click
   
   const newEnabled = !currentEnabled;
-  const action = newEnabled ? 'enable' : 'disable';
+  const params = {
+    ID: toolId,
+    Enabled: newEnabled
+  };
   
-  if (confirm(`Are you sure you want to ${action} the tool "${toolName}"?`)) {
-    const params = {
-      ID: toolId,
-      Enabled: newEnabled
-    };
-    
-    logMessage(`${newEnabled ? 'Enabling' : 'Disabling'} tool: ${toolName} (ID: ${toolId})`, "info");
-    callTool('update_tool', params);
-    
-    // Update the UI immediately for better UX
-    const enabledSpan = event.target;
-    enabledSpan.className = `tool-enabled ${newEnabled ? 'enabled' : 'disabled'}`;
-    enabledSpan.textContent = newEnabled ? 'Enabled' : 'Disabled';
-    enabledSpan.setAttribute('oncontextmenu', `toggleToolEnabled(event, '${toolId}', '${toolName}', ${newEnabled})`);
-  }
+  logMessage(`${newEnabled ? 'Enabling' : 'Disabling'} tool: ${toolName} (ID: ${toolId})`, "info");
+  callTool('update_tool', params);
+  
+  // Update the UI immediately for better UX
+  const enabledSpan = event.target;
+  enabledSpan.className = `tool-enabled ${newEnabled ? 'enabled' : 'disabled'}`;
+  enabledSpan.textContent = newEnabled ? 'Enabled' : 'Disabled';
+  enabledSpan.setAttribute('oncontextmenu', `toggleToolEnabled(event, '${toolId}', '${toolName}', ${newEnabled})`);
 }
 
 window.selectAllTables = selectAllTables;
