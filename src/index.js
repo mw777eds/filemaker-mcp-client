@@ -625,10 +625,20 @@ function processToolExecutionResponse(result) {
     return;
   }
   
-  const { toolName, params } = requestInfo;
+  const { toolName, params, displayResult = true } = requestInfo;
   pendingToolRequests.delete(result.id); // Clean up
   
-  displayToolResult(toolName, result);
+  // Only display result if requested (not for silent calls like toggle)
+  if (displayResult) {
+    displayToolResult(toolName, result);
+  } else {
+    // For silent calls, just log success/error
+    if (result.error) {
+      logMessage(`Tool ${toolName} failed: ${result.error.message || result.error}`, "error");
+    } else {
+      logMessage(`Tool ${toolName} executed successfully`, "success");
+    }
+  }
   
   // Send result to FileMaker
   // fmCallScript("HandleMCP_ToolResponse", JSON.stringify({
@@ -1078,6 +1088,16 @@ function executeTool(event, toolName) {
 
 // Call a tool via JSON-RPC
 function callTool(toolName, params = {}) {
+  return callToolInternal(toolName, params, true);
+}
+
+// Call a tool silently (don't display result in inspector)
+function callToolSilently(toolName, params = {}) {
+  return callToolInternal(toolName, params, false);
+}
+
+// Internal tool calling function
+function callToolInternal(toolName, params = {}, displayResult = true) {
   if (!isInitialized || !MCP_SERVER || !AUTH_TOKEN) {
     logMessage("Client not initialized", "error");
     return;
@@ -1101,8 +1121,8 @@ function callTool(toolName, params = {}) {
     }
   };
   
-  // Track this request
-  pendingToolRequests.set(requestId, { toolName, params });
+  // Track this request with display preference
+  pendingToolRequests.set(requestId, { toolName, params, displayResult });
   
   logMessage(`Executing tool: ${toolName}`, "info");
   
@@ -2264,7 +2284,9 @@ function toggleToolEnabled(event, toolId, toolName, currentEnabled) {
   };
   
   logMessage(`${newEnabled ? 'Enabling' : 'Disabling'} tool: ${toolName} (ID: ${toolId})`, "info");
-  callTool('update_tool', params);
+  
+  // Call update_tool but don't display the result in the inspector
+  callToolSilently('update_tool', params);
   
   // Update the UI immediately for better UX
   const enabledSpan = event.target;
