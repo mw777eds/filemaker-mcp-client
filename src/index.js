@@ -550,8 +550,10 @@ function processToolsResponse(result) {
        'get_tools', 'update_tool', 'refresh_connection', 'preflight_connection',
        'create_static_token', 'remove_static_token', 'update_persona'];
     
-    const developerTools = tools.filter(tool => developerToolNames.includes(tool.name));
-    const connectionTools = tools.filter(tool => !developerToolNames.includes(tool.name));
+    const developerTools = tools.filter(tool => developerToolNames.includes(tool.name))
+      .sort((a, b) => a.name.localeCompare(b.name));
+    const connectionTools = tools.filter(tool => !developerToolNames.includes(tool.name))
+      .sort((a, b) => a.name.localeCompare(b.name));
     
     // Log all tools to ensure none are being filtered out
     logMessage(`processToolsResponse - All tools found: ${tools.map(t => `${t.name}(${t.Enabled !== false ? 'enabled' : 'disabled'})`).join(', ')}`, "info");
@@ -1488,7 +1490,14 @@ function generateToolListView(tools) {
     <div class="tools-result-list" id="tools-result-list">
   `;
   
-  tools.forEach(tool => {
+  // Sort tools alphabetically by name
+  const sortedTools = tools.sort((a, b) => {
+    const nameA = a.name || a.Name || '';
+    const nameB = b.name || b.Name || '';
+    return nameA.localeCompare(nameB);
+  });
+  
+  sortedTools.forEach(tool => {
     const toolName = tool.name || tool.Name;
     const toolId = tool.ID;
     const isEnabled = tool.Enabled !== false;
