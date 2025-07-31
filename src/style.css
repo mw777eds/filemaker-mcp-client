@@ -934,3 +934,117 @@ button.secondary:hover {
 .log-entry.info {
   color: #495057;
 }
+
+/* Tool Result List Styles */
+.tools-result-list {
+  max-height: 400px;
+  overflow-y: auto;
+}
+
+.tool-result-item {
+  border: 1px solid #e9ecef;
+  border-radius: 4px;
+  margin-bottom: 8px;
+  background-color: #fff;
+}
+
+.tool-result-header {
+  padding: 12px;
+  cursor: pointer;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  border-bottom: 1px solid transparent;
+}
+
+.tool-result-header:hover {
+  background-color: #f8f9fa;
+}
+
+.tool-result-info {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.tool-result-name {
+  font-weight: 600;
+  color: #495057;
+}
+
+.tool-result-id {
+  font-size: 10px;
+  color: #6c757d;
+  font-family: monospace;
+  background-color: #f8f9fa;
+  padding: 2px 6px;
+  border-radius: 2px;
+}
+
+.tool-result-status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.tool-result-toggle {
+  font-size: 12px;
+  color: #6c757d;
+}
+
+.tool-result-editor {
+  border-top: 1px solid #e9ecef;
+  padding: 16px;
+  background-color: #f8f9fa;
+}
+
+.tool-editor-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.editor-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.editor-field label {
+  font-weight: 600;
+  font-size: 12px;
+  color: #495057;
+}
+
+.editor-field input,
+.editor-field select,
+.editor-field textarea {
+  padding: 6px 8px;
+  border: 1px solid #ced4da;
+  border-radius: 3px;
+  font-size: 12px;
+  margin-bottom: 0;
+}
+
+.editor-field input:disabled {
+  background-color: #e9ecef;
+  color: #6c757d;
+}
+
+.json-input {
+  font-family: monospace;
+  font-size: 11px;
+}
+
+.editor-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.editor-actions button {
+  flex: 1;
+  padding: 8px 12px;
+  font-size: 12px;
+  margin-bottom: 0;
+}

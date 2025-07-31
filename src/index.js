@@ -888,13 +888,14 @@ function displayToolResult(toolName, result) {
     logMessage(`Tool ${toolName} failed: ${result.error.message || result.error}`, "error");
   } else if (result.result) {
     let displayResult = result.result;
+    let parsedContent = null;
     
     // Special handling for tools that return nested content structures
     if (result.result.content && Array.isArray(result.result.content)) {
       try {
         const textContent = result.result.content.find(item => item.type === 'text');
         if (textContent && textContent.text) {
-          const parsedContent = JSON.parse(textContent.text);
+          parsedContent = JSON.parse(textContent.text);
           displayResult = parsedContent;
           
           // Log specific messages based on tool type
@@ -957,11 +958,30 @@ function displayToolResult(toolName, result) {
       }
     }
     
-    resultHTML += `
-      <div class="result-success">
-        <pre>${JSON.stringify(displayResult, null, 2)}</pre>
-      </div>
-    `;
+    // Special tabbed interface for get_tools
+    if (toolName === 'get_tools' && Array.isArray(parsedContent)) {
+      resultHTML += `
+        <div class="result-success">
+          <div class="tabs">
+            <button class="tab-btn active" onclick="switchResultTab('raw-json')">Raw JSON</button>
+            <button class="tab-btn" onclick="switchResultTab('tool-list')">Tool List</button>
+          </div>
+          <div class="tab-content active" id="raw-json-tab">
+            <pre>${JSON.stringify(displayResult, null, 2)}</pre>
+          </div>
+          <div class="tab-content" id="tool-list-tab">
+            ${generateToolListView(parsedContent)}
+          </div>
+        </div>
+      `;
+    } else {
+      resultHTML += `
+        <div class="result-success">
+          <pre>${JSON.stringify(displayResult, null, 2)}</pre>
+        </div>
+      `;
+    }
+    
     logMessage(`Tool ${toolName} executed successfully`, "success");
     
     // If this was add_connection, automatically refresh tools and connections
@@ -1326,6 +1346,148 @@ function mergeToolLists(basicTools, completeTools) {
   return merged;
 }
 
+// Generate tool list view for get_tools result
+function generateToolListView(tools) {
+  let html = '<div class="tools-result-list">';
+  
+  tools.forEach(tool => {
+    const toolName = tool.name || tool.Name;
+    const toolId = tool.ID;
+    const isEnabled = tool.Enabled !== false;
+    
+    html += `
+      <div class="tool-result-item">
+        <div class="tool-result-header" onclick="toggleToolEditor('${toolId}')">
+          <div class="tool-result-info">
+            <span class="tool-result-name">${toolName}</span>
+            <span class="tool-result-id">${toolId}</span>
+          </div>
+          <div class="tool-result-status">
+            <span class="tool-enabled ${isEnabled ? 'enabled' : 'disabled'}">
+              ${isEnabled ? 'Enabled' : 'Disabled'}
+            </span>
+            <span class="tool-result-toggle" id="toggle-${toolId}">▼</span>
+          </div>
+        </div>
+        <div class="tool-result-editor" id="editor-${toolId}" style="display: none;">
+          ${generateToolEditor(tool)}
+        </div>
+      </div>
+    `;
+  });
+  
+  html += '</div>';
+  return html;
+}
+
+// Generate tool editor form
+function generateToolEditor(tool) {
+  const toolId = tool.ID;
+  const toolName = tool.name || tool.Name;
+  
+  return `
+    <form class="tool-editor-form" onsubmit="updateToolFromEditor(event, '${toolId}')">
+      <div class="editor-field">
+        <label>ID (read-only)</label>
+        <input type="text" value="${toolId}" disabled>
+      </div>
+      
+      <div class="editor-field">
+        <label>Name</label>
+        <input type="text" name="Name" value="${toolName}" maxlength="64" required>
+      </div>
+      
+      <div class="editor-field">
+        <label>Title</label>
+        <input type="text" name="Title" value="${tool.Title || ''}" maxlength="64">
+      </div>
+      
+      <div class="editor-field">
+        <label>Enabled</label>
+        <select name="Enabled">
+          <option value="true" ${tool.Enabled !== false ? 'selected' : ''}>True</option>
+          <option value="false" ${tool.Enabled === false ? 'selected' : ''}>False</option>
+        </select>
+      </div>
+      
+      <div class="editor-field">
+        <label>Description</label>
+        <textarea name="Description" maxlength="1024" rows="3">${tool.Description || ''}</textarea>
+      </div>
+      
+      <div class="editor-field">
+        <label>Input Schema (JSON)</label>
+        <textarea name="InputSchema" rows="8" class="json-input">${JSON.stringify(tool.InputSchema || {}, null, 2)}</textarea>
+      </div>
+      
+      <div class="editor-actions">
+        <button type="submit">Update Tool</button>
+        <button type="button" onclick="toggleToolEditor('${toolId}')">Cancel</button>
+      </div>
+    </form>
+  `;
+}
+
+// Switch between result tabs
+function switchResultTab(tabName) {
+  // Update tab buttons
+  document.querySelectorAll('.tab-btn').forEach(btn => btn.classList.remove('active'));
+  event.target.classList.add('active');
+  
+  // Update tab content
+  document.querySelectorAll('.tab-content').forEach(content => content.classList.remove('active'));
+  document.getElementById(`${tabName}-tab`).classList.add('active');
+}
+
+// Toggle tool editor visibility
+function toggleToolEditor(toolId) {
+  const editor = document.getElementById(`editor-${toolId}`);
+  const toggle = document.getElementById(`toggle-${toolId}`);
+  
+  if (editor.style.display === 'none') {
+    editor.style.display = 'block';
+    toggle.textContent = '▲';
+  } else {
+    editor.style.display = 'none';
+    toggle.textContent = '▼';
+  }
+}
+
+// Update tool from editor form
+function updateToolFromEditor(event, toolId) {
+  event.preventDefault();
+  
+  const formData = new FormData(event.target);
+  const params = {
+    ID: toolId
+  };
+  
+  // Get form values
+  for (const [key, value] of formData.entries()) {
+    if (value === '') continue; // Skip empty values
+    
+    switch (key) {
+      case 'Enabled':
+        params[key] = value === 'true';
+        break;
+      case 'InputSchema':
+        try {
+          params[key] = JSON.parse(value);
+        } catch (e) {
+          logMessage(`Invalid JSON in InputSchema: ${e.message}`, "error");
+          return;
+        }
+        break;
+      default:
+        params[key] = value;
+        break;
+    }
+  }
+  
+  logMessage(`Updating tool ${toolId} with new properties`, "info");
+  callTool('update_tool', params);
+}
+
 // Make functions global
 window.connectSSE = connectSSE;
 window.disconnect = disconnect;
@@ -1338,3 +1500,6 @@ window.toggleCategory = toggleCategory;
 window.toggleLogEntry = toggleLogEntry;
 window.disableTool = disableTool;
 window.deleteTool = deleteTool;
+window.switchResultTab = switchResultTab;
+window.toggleToolEditor = toggleToolEditor;
+window.updateToolFromEditor = updateToolFromEditor;
