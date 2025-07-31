@@ -929,9 +929,15 @@ function generateToolForm(tool) {
     <form id="tool-form" onsubmit="executeTool(event, '${tool.name}')">
   `;
   
-  // Special handling for update_tool - add tool selection dropdown
+  // Special handling for update_tool - replace entire form with selector
   if (tool.name === 'update_tool') {
-    formHTML += generateUpdateToolSelector();
+    return `
+      <div class="tool-info">
+        <h4>${tool.name}</h4>
+        <p class="tool-description">${tool.description}</p>
+      </div>
+      ${generateUpdateToolSelector()}
+    `;
   }
   
   // Add helpful hints for specific tools
