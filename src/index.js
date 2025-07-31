@@ -176,80 +176,74 @@ function disconnect() {
   }
 }
 
-// Discover tools using JSON-RPC
+// Discover tools using GET with URL params
 function discoverTools() {
   if (!isInitialized || !MCP_SERVER || !AUTH_TOKEN) {
     console.log("Client not initialized yet, cannot discover tools");
     return;
   }
   
-  console.log("\n--- Discovering Tools ---");
+  console.log("\n--- Discovering Tools (GET) ---");
   
-  // Use /tools endpoint to avoid "moof" response
-  const jsonRpcUrl = MCP_SERVER.replace('/sse', '/tools');
+  // Try a simple GET to the tools endpoint first
+  const toolsUrl = MCP_SERVER.replace('/sse', '/tools');
   
-  const toolsRequest = {
-    jsonrpc: "2.0",
-    id: Date.now(),
-    method: "tools/list",
-    params: {}
-  };
+  console.log("Tools URL:", toolsUrl);
   
-  console.log("Tools Request URL:", jsonRpcUrl);
-  console.log("Tools Request:", JSON.stringify(toolsRequest, null, 2));
-  
-  fetch(jsonRpcUrl, {
-    method: 'POST',
+  fetch(toolsUrl, {
+    method: 'GET',
     headers: {
-      'Content-Type': 'application/json',
-      'Authorization': `Bearer ${AUTH_TOKEN}`
-    },
-    body: JSON.stringify(toolsRequest)
+      'Authorization': `Bearer ${AUTH_TOKEN}`,
+      'Accept': 'application/json'
+    }
   })
   .then(response => {
-    console.log("Tools Response Status:", response.status);
-    console.log("Tools Response Headers:", Object.fromEntries(response.headers.entries()));
+    console.log("Response Status:", response.status);
+    console.log("Response Headers:", Object.fromEntries(response.headers.entries()));
     
     if (!response.ok) {
       return response.text().then(errorText => {
-        console.log("Tools Error Response Body:", errorText);
+        console.log("Error Response Body:", errorText);
         throw new Error(`HTTP ${response.status}: ${errorText}`);
       });
     }
-    return response.json();
+    
+    return response.text(); // Get as text first to see raw response
   })
-  .then(result => {
-    console.log("Tools Response JSON:", JSON.stringify(result, null, 2));
-    console.log("Response type:", typeof result);
-    console.log("Is array:", Array.isArray(result));
-    console.log("Result keys:", Object.keys(result || {}));
+  .then(text => {
+    console.log("Raw Response:", text);
     
-    // Handle MCP protocol response format - tools are in result.tools
-    const tools = result.result?.tools || result.tools || (Array.isArray(result) ? result : []);
-    
-    console.log("Extracted tools:", tools);
-    console.log("Tools type:", typeof tools);
-    console.log("Tools is array:", Array.isArray(tools));
-    console.log("Tools length:", tools ? tools.length : 'undefined');
-    
-    if (tools && tools.length > 0) {
-      console.log(`Found ${tools.length} tools!`);
-      const logDiv = document.getElementById('messages');
-      logDiv.innerHTML += `<div><strong>${new Date().toLocaleTimeString()}: Found ${tools.length} tools:</strong></div>`;
+    // Try to parse as JSON
+    try {
+      const result = JSON.parse(text);
+      console.log("Parsed JSON:", JSON.stringify(result, null, 2));
       
-      tools.forEach((tool, index) => {
-        const toolName = tool.Name || tool.name;
-        const toolDesc = tool.Description || tool.description;
-        console.log(`${index + 1}. ${toolName} - ${toolDesc}`);
-        console.log("Tool object:", tool);
-        logDiv.innerHTML += `<div>${index + 1}. ${toolName} - ${toolDesc}</div>`;
-      });
-      logDiv.scrollTop = logDiv.scrollHeight;
-    } else {
-      console.log("No tools found or unexpected response format");
-      console.log("Raw result for debugging:", result);
+      // Handle MCP protocol response format - tools are in result.tools
+      const tools = result.result?.tools || result.tools || (Array.isArray(result) ? result : []);
+      
+      if (tools && tools.length > 0) {
+        console.log(`Found ${tools.length} tools!`);
+        const logDiv = document.getElementById('messages');
+        logDiv.innerHTML += `<div><strong>${new Date().toLocaleTimeString()}: Found ${tools.length} tools:</strong></div>`;
+        
+        tools.forEach((tool, index) => {
+          const toolName = tool.Name || tool.name;
+          const toolDesc = tool.Description || tool.description;
+          console.log(`${index + 1}. ${toolName} - ${toolDesc}`);
+          logDiv.innerHTML += `<div>${index + 1}. ${toolName} - ${toolDesc}</div>`;
+        });
+        logDiv.scrollTop = logDiv.scrollHeight;
+      } else {
+        console.log("No tools found");
+        const logDiv = document.getElementById('messages');
+        logDiv.innerHTML += `<div>${new Date().toLocaleTimeString()}: No tools found in response</div>`;
+        logDiv.scrollTop = logDiv.scrollHeight;
+      }
+      
+    } catch (e) {
+      console.log("Not JSON, raw text response:", text);
       const logDiv = document.getElementById('messages');
-      logDiv.innerHTML += `<div>${new Date().toLocaleTimeString()}: No tools found - check console for details</div>`;
+      logDiv.innerHTML += `<div>${new Date().toLocaleTimeString()}: Raw response: ${text.substring(0, 200)}${text.length > 200 ? '...' : ''}</div>`;
       logDiv.scrollTop = logDiv.scrollHeight;
     }
   })
