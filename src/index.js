@@ -467,6 +467,12 @@ function processToolsResponse(result) {
     toolsList.innerHTML = toolsHTML;
     logMessage(`Discovered ${tools.length} tools (${developerTools.length} developer, ${connectionTools.length} connection)`, "success");
     
+    // Log all connection tool names for debugging missing scripts
+    if (connectionTools.length > 0) {
+      const connectionToolNames = connectionTools.map(tool => tool.name).join(', ');
+      logMessage(`Connection tools: ${connectionToolNames}`, "info");
+    }
+    
     // Send tools list to FileMaker
     fmCallScript("HandleMCP_ToolList", JSON.stringify(tools));
   } else {
@@ -815,9 +821,25 @@ function displayToolResult(toolName, result) {
           // Log specific messages based on tool type
           if (toolName === 'get_tools') {
             logMessage(`Found ${parsedContent.length} tools in get_tools response`, "info");
+            
+            // Log tool names for debugging
+            const toolNames = parsedContent.map(tool => tool.name || tool.Name).filter(Boolean);
+            if (toolNames.length > 0) {
+              logMessage(`Tool names: ${toolNames.join(', ')}`, "info");
+            }
           } else if (toolName === 'get_connections') {
             const connections = parsedContent.connections || parsedContent || [];
             logMessage(`Found ${connections.length} connections in get_connections response`, "info");
+            
+            // Log connection details for debugging
+            if (Array.isArray(connections) && connections.length > 0) {
+              connections.forEach((conn, index) => {
+                const connName = conn.name || conn.Name || `Connection ${index + 1}`;
+                const scriptCount = (conn.scripts || []).length;
+                const tableCount = (conn.tables || []).length;
+                logMessage(`${connName}: ${scriptCount} scripts, ${tableCount} tables`, "info");
+              });
+            }
           } else if (toolName === 'retrieve_profile') {
             logMessage(`Retrieved profile data successfully`, "info");
           } else {
@@ -839,6 +861,19 @@ function displayToolResult(toolName, result) {
     // If this was add_connection, automatically refresh tools and connections
     if (toolName === 'add_connection') {
       logMessage("Connection added successfully, refreshing tools...", "info");
+      
+      // Log the connection details for debugging
+      if (displayResult && displayResult.connection) {
+        const conn = displayResult.connection;
+        logMessage(`Added connection: ${conn.name || 'unnamed'} to ${conn.domain}/${conn.database}`, "info");
+        if (conn.scripts && conn.scripts.length > 0) {
+          logMessage(`Configured scripts: ${conn.scripts.map(s => s.Name || s).join(', ')}`, "info");
+        }
+        if (conn.tables && conn.tables.length > 0) {
+          logMessage(`Configured tables: ${conn.tables.map(t => t.Name || t).join(', ')}`, "info");
+        }
+      }
+      
       setTimeout(() => {
         discoverTools();
       }, 1000); // Wait 1 second for server to process
