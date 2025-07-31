@@ -407,6 +407,9 @@ function processToolsResponse(result) {
         'create_static_token', 'remove_static_token', 'update_persona'].includes(tool.name)
     );
     
+    // Log all tools to ensure none are being filtered out
+    logMessage(`All tools found: ${tools.map(t => `${t.name}(${t.Enabled !== false ? 'enabled' : 'disabled'})`).join(', ')}`, "info");
+    
     // Check for orphaned tools when no connections exist
     if (connectionTools.length > 0) {
       logMessage(`Found ${connectionTools.length} connection tools - checking for orphans...`, "info");
