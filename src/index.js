@@ -160,6 +160,17 @@ function connectSSE() {
             if (data.trim()) {
               console.log("SSE Message received:", data);
               logMessage(data, "info");
+              
+              // Check if this is a JSON-RPC response for tools/list
+              try {
+                const jsonData = JSON.parse(data);
+                if (jsonData.result && jsonData.result.tools && jsonData.method !== 'tools/list') {
+                  // This is a tools/list response, process it
+                  processToolsResponse(jsonData);
+                }
+              } catch (e) {
+                // Not JSON, just log it normally
+              }
             }
           }
         }
@@ -219,6 +230,84 @@ function disconnect() {
   }
 }
 
+// Process tools response from SSE
+function processToolsResponse(result) {
+  console.log("Processing tools response:", result);
+  
+  // Handle JSON-RPC response format
+  const tools = result.result?.tools || [];
+  
+  if (tools && Array.isArray(tools) && tools.length > 0) {
+    console.log(`Found ${tools.length} total tools!`);
+    discoveredTools = tools; // Store tools globally
+    
+    // Separate developer tools from connection tools
+    const developerTools = tools.filter(tool => 
+      ['retrieve_profile', 'get_connections', 'add_connection', 'remove_connection', 
+       'get_tools', 'update_tool', 'refresh_connection', 'preflight_connection',
+       'create_static_token', 'remove_static_token', 'update_persona'].includes(tool.name)
+    );
+    
+    const connectionTools = tools.filter(tool => 
+      !['retrieve_profile', 'get_connections', 'add_connection', 'remove_connection', 
+        'get_tools', 'update_tool', 'refresh_connection', 'preflight_connection',
+        'create_static_token', 'remove_static_token', 'update_persona'].includes(tool.name)
+    );
+    
+    // Update tools list UI
+    const toolsList = document.getElementById('tools-list');
+    if (!toolsList) {
+      console.error("tools-list element not found");
+      logMessage("Error: tools-list element not found in DOM", "error");
+      return;
+    }
+    
+    let toolsHTML = '';
+    
+    if (developerTools.length > 0) {
+      toolsHTML += `<div class="tools-category"><h4>Developer Tools (${developerTools.length})</h4></div>`;
+      developerTools.forEach(tool => {
+        toolsHTML += `
+          <div class="tool-item" onclick="showTool('${tool.name}')">
+            <div class="tool-header">
+              <span class="tool-name">${tool.name}</span>
+            </div>
+            <div class="tool-description">${tool.description || 'No description available'}</div>
+          </div>
+        `;
+      });
+    }
+    
+    if (connectionTools.length > 0) {
+      toolsHTML += `<div class="tools-category"><h4>Connection Tools (${connectionTools.length})</h4></div>`;
+      connectionTools.forEach(tool => {
+        toolsHTML += `
+          <div class="tool-item" onclick="showTool('${tool.name}')">
+            <div class="tool-header">
+              <span class="tool-name">${tool.name}</span>
+            </div>
+            <div class="tool-description">${tool.description || 'No description available'}</div>
+          </div>
+        `;
+      });
+    }
+    
+    console.log("Updating tools list with HTML:", toolsHTML);
+    toolsList.innerHTML = toolsHTML;
+    logMessage(`Discovered ${tools.length} tools (${developerTools.length} developer, ${connectionTools.length} connection)`, "success");
+    
+    // Send tools list to FileMaker
+    fmCallScript("HandleMCP_ToolList", JSON.stringify(tools));
+  } else {
+    console.log("No tools found in JSON-RPC response");
+    const toolsList = document.getElementById('tools-list');
+    if (toolsList) {
+      toolsList.innerHTML = '<div class="no-tools">No tools found</div>';
+    }
+    logMessage("No tools found in response", "error");
+  }
+}
+
 // Discover all tools using Claris MCP session-based messaging
 function discoverTools() {
   if (!isInitialized || !MCP_SERVER || !AUTH_TOKEN) {
@@ -231,7 +320,7 @@ function discoverTools() {
   // Extract session ID from the last SSE message if available
   const messagesDiv = document.getElementById('messages');
   const lastMessage = messagesDiv ? messagesDiv.lastElementChild?.textContent : '';
-  const sessionMatch = lastMessage.match(/\/messages\?sessionId=([^"]+)/);
+  const sessionMatch = lastMessage.match(/\/messages\?sessionId=([^"\s]+)/);
   
   if (!sessionMatch) {
     console.log("No session ID found in SSE messages");
@@ -239,7 +328,7 @@ function discoverTools() {
     return;
   }
   
-  const sessionId = sessionMatch[1];
+  const sessionId = sessionMatch[1].trim();
   const messagesUrl = `${MCP_SERVER.replace('/sse', '')}/messages?sessionId=${sessionId}`;
   const jsonRpcRequest = {
     jsonrpc: "2.0",
@@ -271,92 +360,15 @@ function discoverTools() {
       });
     }
     
-    return response.text(); // Get as text first to see raw response
+    return response.text();
   })
   .then(text => {
     console.log("Raw Response:", text);
     
-    // Try to parse as JSON
-    try {
-      const result = JSON.parse(text);
-      console.log("Parsed JSON:", JSON.stringify(result, null, 2));
-      
-      // Handle JSON-RPC response format
-      const tools = result.result?.tools || [];
-      
-      if (tools && Array.isArray(tools) && tools.length > 0) {
-        console.log(`Found ${tools.length} total tools!`);
-        discoveredTools = tools; // Store tools globally
-        
-        // Separate developer tools from connection tools
-        const developerTools = tools.filter(tool => 
-          ['retrieve_profile', 'get_connections', 'add_connection', 'remove_connection', 
-           'get_tools', 'update_tool', 'refresh_connection', 'preflight_connection',
-           'create_static_token', 'remove_static_token', 'update_persona'].includes(tool.name)
-        );
-        
-        const connectionTools = tools.filter(tool => 
-          !['retrieve_profile', 'get_connections', 'add_connection', 'remove_connection', 
-            'get_tools', 'update_tool', 'refresh_connection', 'preflight_connection',
-            'create_static_token', 'remove_static_token', 'update_persona'].includes(tool.name)
-        );
-        
-        // Update tools list UI
-        const toolsList = document.getElementById('tools-list');
-        if (!toolsList) {
-          console.error("tools-list element not found");
-          logMessage("Error: tools-list element not found in DOM", "error");
-          return;
-        }
-        
-        let toolsHTML = '';
-        
-        if (developerTools.length > 0) {
-          toolsHTML += `<div class="tools-category"><h4>Developer Tools (${developerTools.length})</h4></div>`;
-          developerTools.forEach(tool => {
-            toolsHTML += `
-              <div class="tool-item" onclick="showTool('${tool.name}')">
-                <div class="tool-header">
-                  <span class="tool-name">${tool.name}</span>
-                </div>
-                <div class="tool-description">${tool.description || 'No description available'}</div>
-              </div>
-            `;
-          });
-        }
-        
-        if (connectionTools.length > 0) {
-          toolsHTML += `<div class="tools-category"><h4>Connection Tools (${connectionTools.length})</h4></div>`;
-          connectionTools.forEach(tool => {
-            toolsHTML += `
-              <div class="tool-item" onclick="showTool('${tool.name}')">
-                <div class="tool-header">
-                  <span class="tool-name">${tool.name}</span>
-                </div>
-                <div class="tool-description">${tool.description || 'No description available'}</div>
-              </div>
-            `;
-          });
-        }
-        
-        console.log("Updating tools list with HTML:", toolsHTML);
-        toolsList.innerHTML = toolsHTML;
-        logMessage(`Discovered ${tools.length} tools (${developerTools.length} developer, ${connectionTools.length} connection)`, "success");
-        
-        // Send tools list to FileMaker
-        fmCallScript("HandleMCP_ToolList", JSON.stringify(tools));
-      } else {
-        console.log("No tools found in JSON-RPC response");
-        const toolsList = document.getElementById('tools-list');
-        if (toolsList) {
-          toolsList.innerHTML = '<div class="no-tools">No tools found</div>';
-        }
-        logMessage("No tools found in response", "error");
-      }
-      
-    } catch (e) {
-      console.log("Not JSON, raw text response:", text);
-      logMessage(`Raw response: ${text.substring(0, 200)}${text.length > 200 ? '...' : ''}`, "error");
+    if (text === "Accepted") {
+      logMessage("Tools discovery request sent, waiting for SSE response...", "info");
+    } else {
+      logMessage(`Unexpected response: ${text}`, "error");
     }
   })
   .catch(error => {
