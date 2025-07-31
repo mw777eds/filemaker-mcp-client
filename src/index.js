@@ -1752,8 +1752,8 @@ function generateToolEditor(tool) {
       </div>
       
       <div class="editor-field">
-        <label>Title (Read-only)</label>
-        <input type="text" value="${tool.Title || ''}" disabled style="background-color: #e9ecef; color: #6c757d;">
+        <label>Title</label>
+        <input type="text" name="Title" value="${tool.Title || ''}" maxlength="64">
       </div>
       
       <div class="editor-field">
@@ -1765,9 +1765,8 @@ function generateToolEditor(tool) {
       </div>
       
       <div class="editor-field">
-        <label>Description (Read-only)</label>
-        <textarea disabled rows="3" style="background-color: #e9ecef; color: #6c757d;">${tool.Description || ''}</textarea>
-        <small style="color: #6c757d; font-size: 11px;">Auto-generated tool descriptions cannot be modified</small>
+        <label>Description</label>
+        <textarea name="Description" maxlength="1024" rows="3">${tool.Description || ''}</textarea>
       </div>
       
       <div class="editor-field">
@@ -1777,7 +1776,7 @@ function generateToolEditor(tool) {
       </div>
       
       <div class="editor-actions">
-        <button type="submit">Update Enabled Status</button>
+        <button type="submit">Update Tool</button>
         <button type="button" onclick="toggleToolEditor('${toolId}')">Cancel</button>
       </div>
     `;
