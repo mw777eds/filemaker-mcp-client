@@ -856,8 +856,15 @@ function displayToolResult(toolName, result) {
               });
             }
           } else if (toolName === 'get_tools') {
-            // Check for orphaned tools (tools that exist but have no parent connection)
+            // Process get_tools response and update the main tools list
             if (Array.isArray(parsedContent) && parsedContent.length > 0) {
+              // Update the global discoveredTools with the fresh data from get_tools
+              discoveredTools = parsedContent;
+              
+              // Re-process the tools display to show ALL tools including disabled ones
+              processToolsResponse({ result: { tools: parsedContent } });
+              
+              // Check for orphaned tools (tools that exist but have no parent connection)
               const orphanedTools = parsedContent.filter(tool => 
                 !['retrieve_profile', 'get_connections', 'add_connection', 'remove_connection', 
                   'get_tools', 'update_tool', 'refresh_connection', 'preflight_connection',
