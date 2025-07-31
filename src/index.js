@@ -258,21 +258,50 @@ function connectSSE() {
 }
 
 // FileMaker callback utility (supports both jsinFM and webkit)
-function fmCallScript(scriptName, param) {
+function fmCallScript(scriptName, param, timeoutMs = SCRIPT_CALL_TIMEOUT) {
+  const callId = `${scriptName}_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
+  
+  // Set up timeout tracking
+  const timeoutId = setTimeout(() => {
+    if (pendingScriptCalls.has(callId)) {
+      pendingScriptCalls.delete(callId);
+      logMessage(`Script call timeout: ${scriptName} (${timeoutMs}ms)`, "error");
+    }
+  }, timeoutMs);
+  
+  pendingScriptCalls.set(callId, {
+    scriptName,
+    param,
+    timeoutId,
+    startTime: Date.now()
+  });
+  
   if (window.FM && typeof window.FM.PerformScript === "function") {
-    console.log(`Calling FileMaker script: ${scriptName}`);
     FM.PerformScript(scriptName, param);
   } else if (
     window.webkit &&
     window.webkit.messageHandlers &&
     window.webkit.messageHandlers[scriptName]
   ) {
-    console.log(`Calling FileMaker webkit handler: ${scriptName}`);
     window.webkit.messageHandlers[scriptName].postMessage(param);
-  } else {
-    console.warn(`FileMaker not available - would call script: ${scriptName}`, param);
   }
+  
+  return callId;
 }
+
+// Function to mark script call as completed (call from FileMaker when script finishes)
+window.markScriptCallComplete = function(scriptName) {
+  // Find and clear any pending calls for this script
+  for (const [callId, callInfo] of pendingScriptCalls.entries()) {
+    if (callInfo.scriptName === scriptName) {
+      clearTimeout(callInfo.timeoutId);
+      pendingScriptCalls.delete(callId);
+      const duration = Date.now() - callInfo.startTime;
+      logMessage(`Script completed: ${scriptName} (${duration}ms)`, "info");
+      break;
+    }
+  }
+};
 
 // Initialize waiting state on page load
 document.addEventListener('DOMContentLoaded', () => {
