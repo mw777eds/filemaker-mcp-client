@@ -1511,6 +1511,16 @@ function switchResultTab(tabName) {
   // Update tab content
   document.querySelectorAll('.tab-content').forEach(content => content.classList.remove('active'));
   document.getElementById(`${tabName}-tab`).classList.add('active');
+  
+  // Focus on search field when switching to tool list tab
+  if (tabName === 'tool-list') {
+    setTimeout(() => {
+      const searchInput = document.getElementById('tool-search');
+      if (searchInput) {
+        searchInput.focus();
+      }
+    }, 0);
+  }
 }
 
 // Toggle tool editor visibility
