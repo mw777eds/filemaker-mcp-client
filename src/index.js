@@ -1889,7 +1889,12 @@ function updateToolFromEditor(event, toolId) {
   }
   
   logMessage(`Updating tool ${toolId} with new properties`, "info");
-  callTool('update_tool', params);
+  
+  // Use silent tool call to avoid showing result in inspector
+  callToolSilently('update_tool', params);
+  
+  // Close the editor after submitting
+  toggleToolEditor(toolId);
 }
 
 // Filter tool list based on search input
