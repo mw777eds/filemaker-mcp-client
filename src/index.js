@@ -3005,8 +3005,8 @@ function processGetToolsForUpdate(tools) {
   
   // Sort tools alphabetically by name
   const sortedTools = connectionTools.sort((a, b) => {
-    const nameA = (tool.Name || tool.name || '').toLowerCase();
-    const nameB = (tool.Name || tool.name || '').toLowerCase();
+    const nameA = (a.Name || a.name || '').toLowerCase();
+    const nameB = (b.Name || b.name || '').toLowerCase();
     return nameA.localeCompare(nameB);
   });
   
