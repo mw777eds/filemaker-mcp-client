@@ -2699,6 +2699,15 @@ function toggleToolEnabled(event, toolId, toolName, currentEnabled) {
   enabledSpan.textContent = newEnabled ? 'Enabled' : 'Disabled';
   enabledSpan.setAttribute('oncontextmenu', `toggleToolEnabled(event, '${toolId}', '${toolName}', ${newEnabled})`);
   
+  // Update the underlying tool data in discoveredTools array
+  const toolIndex = discoveredTools.findIndex(tool => 
+    (tool.ID === toolId) || (tool.name === toolName || tool.Name === toolName)
+  );
+  if (toolIndex !== -1) {
+    discoveredTools[toolIndex].Enabled = newEnabled;
+    logMessage(`Updated underlying data for tool ${toolName} to Enabled: ${newEnabled}`, "info");
+  }
+  
   // Update the expanded editor form if it's open
   const editor = document.getElementById(`editor-${toolId}`);
   if (editor && editor.style.display !== 'none') {
