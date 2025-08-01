@@ -1836,7 +1836,7 @@ function mergeToolLists(basicTools, completeTools) {
         description: completeTool.Description || basicTool.description,
         InputSchema: completeTool.InputSchema || basicTool.inputSchema,
         inputSchema: completeTool.InputSchema || basicTool.inputSchema,
-        Enabled: completeTool.Enabled // CRITICAL: Enabled status from get_tools
+        Enabled: completeTool.Enabled !== undefined ? completeTool.Enabled : true // CRITICAL: Preserve boolean false, default to true if undefined
       };
       
       // Validate the merged tool has required fields
