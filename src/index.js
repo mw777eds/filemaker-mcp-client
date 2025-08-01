@@ -1768,19 +1768,27 @@ function mergeToolLists(basicTools, completeTools) {
     basicToolsMap.set(tool.name, tool);
   });
   
-  // DEBUG: Log the Enabled values from both sources
-  console.log('[DEBUG] mergeToolLists - completeTools Enabled values:', completeTools.map(t => ({
+  // DEBUG: Log the ID and Enabled values from both sources
+  console.log('[DEBUG] mergeToolLists - completeTools ID and Enabled values:', completeTools.map(t => ({
     name: t.name || t.Name,
+    ID: t.ID,
+    IDType: typeof t.ID,
+    hasIDProp: t.hasOwnProperty('ID'),
     Enabled: t.Enabled,
     EnabledType: typeof t.Enabled,
-    hasEnabledProp: t.hasOwnProperty('Enabled')
+    hasEnabledProp: t.hasOwnProperty('Enabled'),
+    allKeys: Object.keys(t)
   })));
   
-  console.log('[DEBUG] mergeToolLists - basicTools Enabled values:', basicTools.map(t => ({
+  console.log('[DEBUG] mergeToolLists - basicTools ID and Enabled values:', basicTools.map(t => ({
     name: t.name,
+    ID: t.ID,
+    IDType: typeof t.ID,
+    hasIDProp: t.hasOwnProperty('ID'),
     Enabled: t.Enabled,
     EnabledType: typeof t.Enabled,
-    hasEnabledProp: t.hasOwnProperty('Enabled')
+    hasEnabledProp: t.hasOwnProperty('Enabled'),
+    allKeys: Object.keys(t)
   })));
   
   // Start with ALL tools from get_tools (complete list) as the authoritative source
@@ -1811,8 +1819,14 @@ function mergeToolLists(basicTools, completeTools) {
         Enabled: completeTool.Enabled !== undefined ? completeTool.Enabled : true // CRITICAL: Preserve boolean false, default to true if undefined
       };
       
-      // DEBUG: Log the Enabled value assignment for merged tools
+      // DEBUG: Log the ID and Enabled value assignment for merged tools
       console.log(`[DEBUG] mergeToolLists - Merged tool ${toolName}:`, {
+        completeToolID: completeTool.ID,
+        completeToolIDType: typeof completeTool.ID,
+        basicToolID: basicTool.ID,
+        basicToolIDType: typeof basicTool.ID,
+        finalID: mergedTool.ID,
+        finalIDType: typeof mergedTool.ID,
         completeToolEnabled: completeTool.Enabled,
         completeToolEnabledType: typeof completeTool.Enabled,
         basicToolEnabled: basicTool.Enabled,
@@ -1861,8 +1875,12 @@ function mergeToolLists(basicTools, completeTools) {
         Title: completeTool.Title || standaloneToolName
       };
       
-      // DEBUG: Log the Enabled value assignment for standalone tools
+      // DEBUG: Log the ID and Enabled value assignment for standalone tools
       console.log(`[DEBUG] mergeToolLists - Standalone tool ${standaloneToolName}:`, {
+        originalID: completeTool.ID,
+        originalIDType: typeof completeTool.ID,
+        finalID: standaloneTool.ID,
+        finalIDType: typeof standaloneTool.ID,
         originalEnabled: completeTool.Enabled,
         originalEnabledType: typeof completeTool.Enabled,
         finalEnabled: standaloneTool.Enabled,
@@ -1889,8 +1907,12 @@ function mergeToolLists(basicTools, completeTools) {
         Enabled: basicTool.Enabled !== undefined ? basicTool.Enabled : true // Assume enabled if not specified
       });
       
-      // DEBUG: Log the Enabled value for basic-only tools
+      // DEBUG: Log the ID and Enabled value for basic-only tools
       console.log(`[DEBUG] mergeToolLists - Basic-only tool ${basicTool.name}:`, {
+        originalID: basicTool.ID,
+        originalIDType: typeof basicTool.ID,
+        finalID: basicTool.ID,
+        finalIDType: typeof basicTool.ID,
         originalEnabled: basicTool.Enabled,
         originalEnabledType: typeof basicTool.Enabled,
         finalEnabled: basicTool.Enabled !== undefined ? basicTool.Enabled : true,

@@ -56,8 +56,13 @@ When right-clicking on a tool's enabled/disabled status to toggle it, the change
 
 11. **Hypothesis**: The `Enabled` property is not being properly initialized when tools are first loaded into the `discoveredTools` array
     - **Null Hypothesis**: If tools had proper initial `Enabled` values during the merge process, there would be no `undefined` state
+    - **Status**: DISPROVEN
+    - **Evidence**: Latest logs show the issue is not with `Enabled` values but with missing ID fields in the `discoveredTools` array
+
+12. **Hypothesis**: The `discoveredTools` array contains tools but ALL tools have `undefined` ID values, making ID-based lookups impossible
+    - **Null Hypothesis**: If tools had proper ID values preserved from `get_tools`, the lookup would succeed
     - **Status**: CONFIRMED
-    - **Evidence**: Log shows `oldEnabled: undefined` but `newEnabled: false`, indicating the initial state was undefined rather than a boolean value
+    - **Evidence**: `availableToolIds: [undefined, undefined, ...]` (45 items) and `toolIndex: -1` when searching for valid `toolId: "joqf1u8lvj2uf"`
 
 7. **Hypothesis**: The `discoveredTools` array is being overwritten or corrupted after the merge process
    - **Null Hypothesis**: If the merge works correctly, the array should maintain proper IDs until the next refresh
@@ -75,13 +80,14 @@ When right-clicking on a tool's enabled/disabled status to toggle it, the change
 
 **Console Evidence of Current Issue**:
 ```
-oldEnabled: undefined
-newEnabled: false
+availableToolIds: [undefined, undefined, undefined, ...] (45)
+toolIndex: -1
+toolId: "joqf1u8lvj2uf"
 ```
 
-This shows that while tool lookup works correctly, the initial `Enabled` state is `undefined` instead of a proper boolean value.
+This shows that all tools in `discoveredTools` have `undefined` ID values, making ID-based lookups impossible even though the tools exist in the array.
 
-**Critical Code Location**: The `mergeToolLists` function in `src/index.js` needs to ensure proper boolean defaults for the `Enabled` property during tool initialization.
+**Critical Code Location**: The `mergeToolLists` function in `src/index.js` is not properly preserving the `ID` field from the `get_tools` response during the merge process.
 
 ## Current Status
 
@@ -92,9 +98,9 @@ This shows that while tool lookup works correctly, the initial `Enabled` state i
 - Data structure intact: `discoveredToolsLength: 46` with proper tools
 - **Remaining Issue**: Initial `Enabled` values are `undefined` instead of proper boolean values (`oldEnabled: undefined`)
 
-**Root Cause Identified**: The issue is now isolated to the initial data loading/merging process not setting proper default `Enabled` values when tools are first loaded into the `discoveredTools` array.
+**Root Cause Identified**: The `mergeToolLists` function is **not preserving the ID field** from the `get_tools` response into the `discoveredTools` array. All 45 tools exist in the array but have `undefined` IDs, making ID-based lookups fail.
 
-**Next Investigation**: Focus on the `mergeToolLists` function to ensure proper boolean defaults are set for the `Enabled` property during tool loading.
+**Next Investigation**: Fix the `mergeToolLists` function to ensure it properly preserves the `ID` field from the `get_tools` response during the merge process.
 
 ## Testing Protocol
 
