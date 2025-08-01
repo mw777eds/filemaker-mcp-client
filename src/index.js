@@ -1803,25 +1803,45 @@ function mergeToolLists(basicTools, completeTools) {
     const toolName = completeTool.name || completeTool.Name;
     const basicTool = basicToolsMap.get(toolName);
     
+    // CRITICAL: Always ensure ID is preserved from completeTool
+    if (!completeTool.ID) {
+      console.warn(`Tool ${toolName} from get_tools has no ID field:`, completeTool);
+      logMessage(`WARNING: Tool ${toolName} from get_tools has no ID field`, "error");
+    }
+    
     if (basicTool) {
       // Merge basic tool definition with complete tool data
-      merged.push({
+      const mergedTool = {
+        // Start with basic tool properties
         ...basicTool,
-        ID: completeTool.ID,
-        Enabled: completeTool.Enabled,
+        // Override with complete tool data (authoritative)
+        ID: completeTool.ID, // CRITICAL: ID from get_tools
+        Name: completeTool.Name || completeTool.name || basicTool.name,
+        name: completeTool.name || completeTool.Name || basicTool.name,
         Title: completeTool.Title || basicTool.name,
-        Name: completeTool.Name || completeTool.name,
         Description: completeTool.Description || basicTool.description,
-        InputSchema: completeTool.InputSchema || basicTool.inputSchema
-      });
+        description: completeTool.Description || basicTool.description,
+        InputSchema: completeTool.InputSchema || basicTool.inputSchema,
+        inputSchema: completeTool.InputSchema || basicTool.inputSchema,
+        Enabled: completeTool.Enabled // CRITICAL: Enabled status from get_tools
+      };
+      
+      // Validate the merged tool has required fields
+      if (!mergedTool.ID) {
+        console.error(`Merged tool ${toolName} still has no ID:`, mergedTool);
+        logMessage(`ERROR: Merged tool ${toolName} still has no ID`, "error");
+      }
+      
+      merged.push(mergedTool);
     } else {
-      // This tool exists in get_tools but not in tools/list (likely disabled)
-      // Create a basic tool structure for it
-      merged.push({
-        name: completeTool.name || completeTool.Name,
-        Name: completeTool.Name || completeTool.name,
-        description: completeTool.Description || `Executes the ${completeTool.Title || toolName} tool`,
-        Description: completeTool.Description,
+      // This tool exists in get_tools but not in tools/list (likely auto-generated)
+      const standaloneToolName = completeTool.name || completeTool.Name;
+      const standaloneTool = {
+        // Use both naming conventions for compatibility
+        name: standaloneToolName,
+        Name: standaloneToolName,
+        description: completeTool.Description || `Executes the ${completeTool.Title || standaloneToolName} tool`,
+        Description: completeTool.Description || `Executes the ${completeTool.Title || standaloneToolName} tool`,
         inputSchema: completeTool.InputSchema || {
           type: "object",
           properties: {
@@ -1831,12 +1851,29 @@ function mergeToolLists(basicTools, completeTools) {
           },
           additionalProperties: false
         },
-        InputSchema: completeTool.InputSchema,
+        InputSchema: completeTool.InputSchema || {
+          type: "object",
+          properties: {
+            scriptParameter: {
+              type: "string"
+            }
+          },
+          additionalProperties: false
+        },
+        // CRITICAL: Preserve all fields from get_tools
         ID: completeTool.ID,
         Enabled: completeTool.Enabled,
-        Title: completeTool.Title || toolName
-      });
-      logMessage(`Added missing tool from get_tools: ${toolName} (Enabled: ${completeTool.Enabled})`, "info");
+        Title: completeTool.Title || standaloneToolName
+      };
+      
+      // Validate the standalone tool has required fields
+      if (!standaloneTool.ID) {
+        console.error(`Standalone tool ${standaloneToolName} has no ID:`, standaloneTool);
+        logMessage(`ERROR: Standalone tool ${standaloneToolName} has no ID`, "error");
+      }
+      
+      merged.push(standaloneTool);
+      logMessage(`Added missing tool from get_tools: ${standaloneToolName} (ID: ${completeTool.ID}, Enabled: ${completeTool.Enabled})`, "info");
     }
   });
   
@@ -1851,7 +1888,11 @@ function mergeToolLists(basicTools, completeTools) {
     }
   });
   
+  // Log merged tool IDs for debugging
+  const mergedToolIds = merged.map(t => ({ name: t.name || t.Name, ID: t.ID, Enabled: t.Enabled }));
+  console.log('Merged tools with IDs:', mergedToolIds);
   logMessage(`Merged tool lists: ${basicTools.length} basic + ${completeTools.length} complete = ${merged.length} total`, "info");
+  logMessage(`Merged tool IDs: ${merged.map(t => `${t.name || t.Name}(${t.ID})`).join(', ')}`, "info");
   
   return merged;
 }
@@ -2771,7 +2812,8 @@ function toggleToolEnabled(event, toolId, toolName, currentEnabled) {
     toolName,
     currentEnabled,
     newEnabled,
-    discoveredToolsLength: discoveredTools.length
+    discoveredToolsLength: discoveredTools.length,
+    sampleToolIds: discoveredTools.slice(0, 3).map(t => ({ name: t.name || t.Name, ID: t.ID }))
   });
   
   logMessage(`${newEnabled ? 'Enabling' : 'Disabling'} tool: ${toolName} (ID: ${toolId})`, "info");

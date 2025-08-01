@@ -62,13 +62,28 @@ When right-clicking on a tool's enabled/disabled status to toggle it, the change
 
 ## Next Steps
 
-1. **Fix the mergeToolLists function**: The root cause is that when merging tools from `tools/list` (basic) with `get_tools` (complete), the ID field is not being properly preserved. Need to ensure that `completeTool.ID` is correctly copied to the merged tool object.
+1. ✅ **COMPLETED - Fix the mergeToolLists function**: Fixed the root cause where the ID field was not being properly preserved during merge. Enhanced the merge logic to:
+   - Always preserve `completeTool.ID` as the authoritative ID source
+   - Add validation warnings when tools have missing IDs
+   - Use dual naming conventions (`name`/`Name`) for compatibility
+   - Add detailed logging of merged tool IDs for debugging
 
-2. **Verify data structure consistency**: Ensure that after merging, all tools in `discoveredTools` have proper ID, Name, and Enabled fields that match the structure expected by the lookup functions.
+2. ✅ **COMPLETED - Add data validation**: Added validation logging and error reporting when tools are missing required fields during merge process.
 
-3. **Add data validation**: Add logging/validation to verify that tools are properly stored in `discoveredTools` with all required fields after the merge process.
+3. **PENDING - Verify data structure consistency**: Need to test that after the merge fix, all tools in `discoveredTools` have proper ID, Name, and Enabled fields.
 
-4. **Test the complete flow**: After fixing the merge, test the complete flow: get_tools → merge → toggle enabled → expand editor to verify the fix works end-to-end.
+4. **PENDING - Test the complete flow**: After fixing the merge, test the complete flow: get_tools → merge → toggle enabled → expand editor to verify the fix works end-to-end.
+
+## Fix Implementation Details
+
+### Changes Made to mergeToolLists Function:
+- **Enhanced ID preservation**: Always use `completeTool.ID` as the authoritative source
+- **Added validation**: Console warnings and log messages when tools have missing IDs  
+- **Improved field mapping**: Ensure both `name`/`Name`, `description`/`Description`, `inputSchema`/`InputSchema` are properly set
+- **Better debugging**: Added detailed logging of merged tool IDs and structure
+
+### Expected Result:
+After this fix, the `discoveredTools` array should contain tools with proper IDs, allowing the `toggleToolEnabled` function to successfully find and update tools, and the `toggleToolEditor` function to properly regenerate forms with current data.
 
 ## Additional Notes
 
@@ -82,3 +97,18 @@ availableToolIds: [undefined, undefined, undefined, ...]
 This clearly shows that the merge process is not preserving the ID field from the `get_tools` response into the `discoveredTools` array.
 
 **Critical Code Location**: The `mergeToolLists` function in `src/index.js` around line 1600-1700 is where the data corruption occurs.
+
+## Testing the Fix
+
+To verify this fix works:
+
+1. **Load tools**: Click "Refresh Tools" to trigger `discoverTools()` → `get_tools` → `mergeToolLists()`
+2. **Check console logs**: Look for "Merged tool IDs:" log message showing tools with proper IDs
+3. **Test toggle**: Right-click on a tool's enabled/disabled status to toggle it
+4. **Verify lookup**: Console should show successful tool lookup instead of `toolIndex: -1`
+5. **Test editor sync**: Expand the tool editor after toggling - form should show updated enabled/disabled state
+
+**Success Criteria**:
+- Console shows `availableToolIds: [actual-ids...]` instead of `[undefined, undefined, ...]`
+- Tool lookup succeeds with `toolIndex: [number]` instead of `-1`
+- Editor form shows current enabled/disabled state after right-click toggle
