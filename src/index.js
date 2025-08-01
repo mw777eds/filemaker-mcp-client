@@ -1950,7 +1950,7 @@ function generateToolEditor(tool) {
       
       <div class="editor-field">
         <label>Title</label>
-        <input type="text" name="Title" value="${tool.Title || ''}" maxlength="64">
+        <input type="text" name="Title" value="${currentTool.Title || ''}" maxlength="64">
       </div>
       
       <div class="editor-field">
@@ -1963,12 +1963,12 @@ function generateToolEditor(tool) {
       
       <div class="editor-field">
         <label>Description</label>
-        <textarea name="Description" maxlength="1024" rows="3">${tool.Description || ''}</textarea>
+        <textarea name="Description" maxlength="1024" rows="3">${currentTool.Description || ''}</textarea>
       </div>
       
       <div class="editor-field">
         <label>Input Schema (Read-only)</label>
-        <textarea disabled rows="8" class="json-input" style="background-color: #e9ecef; color: #6c757d;">${JSON.stringify(tool.InputSchema || {}, null, 2)}</textarea>
+        <textarea disabled rows="8" class="json-input" style="background-color: #e9ecef; color: #6c757d;">${JSON.stringify(currentTool.InputSchema || {}, null, 2)}</textarea>
         <small style="color: #6c757d; font-size: 11px;">Auto-generated CRUD tool schemas cannot be modified</small>
       </div>
       
