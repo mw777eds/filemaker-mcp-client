@@ -1909,10 +1909,26 @@ function generateToolEditor(tool) {
   const toolId = tool.ID;
   const toolName = tool.name || tool.Name;
   
+  console.log(`[DEBUG] generateToolEditor called:`, {
+    toolId,
+    toolName,
+    inputToolEnabled: tool.Enabled,
+    discoveredToolsCount: discoveredTools.length
+  });
+  
   // Get the current tool state from discoveredTools array (in case it was updated)
   const currentTool = discoveredTools.find(t => 
     (t.ID === toolId) || (t.name === toolName || t.Name === toolName)
   ) || tool;
+  
+  console.log(`[DEBUG] Tool lookup result:`, {
+    toolId,
+    toolName,
+    foundInDiscovered: currentTool !== tool,
+    currentToolEnabled: currentTool.Enabled,
+    originalToolEnabled: tool.Enabled,
+    usingCurrentTool: currentTool === tool ? 'original' : 'discovered'
+  });
   
   // Check if there's a matching FM tool
   const matchingFMTool = fmToolsData.find(fmTool => fmTool.Title === toolName);
@@ -2045,15 +2061,46 @@ function toggleToolEditor(toolId) {
   const editor = document.getElementById(`editor-${toolId}`);
   const toggle = document.getElementById(`toggle-${toolId}`);
   
+  console.log(`[DEBUG] toggleToolEditor called:`, {
+    toolId,
+    editorExists: !!editor,
+    toggleExists: !!toggle,
+    currentDisplay: editor ? editor.style.display : null
+  });
+  
   if (editor.style.display === 'none') {
     // When expanding, always regenerate the editor with current tool data
     const currentTool = discoveredTools.find(t => t.ID === toolId);
+    
+    console.log(`[DEBUG] Expanding editor - looking for current tool:`, {
+      toolId,
+      foundTool: !!currentTool,
+      toolData: currentTool ? {
+        ID: currentTool.ID,
+        name: currentTool.name || currentTool.Name,
+        Enabled: currentTool.Enabled
+      } : null
+    });
+    
     if (currentTool) {
+      console.log(`[DEBUG] Regenerating editor with current tool data:`, {
+        toolId,
+        toolEnabled: currentTool.Enabled,
+        toolName: currentTool.name || currentTool.Name
+      });
       editor.innerHTML = generateToolEditor(currentTool);
+    } else {
+      console.log(`[DEBUG] ERROR: Current tool not found in discoveredTools!`, {
+        toolId,
+        availableToolIds: discoveredTools.map(t => t.ID)
+      });
+      logMessage(`ERROR: Tool ${toolId} not found when expanding editor`, "error");
     }
+    
     editor.style.display = 'block';
     toggle.textContent = '▲';
   } else {
+    console.log(`[DEBUG] Collapsing editor for tool ${toolId}`);
     editor.style.display = 'none';
     toggle.textContent = '▼';
   }
@@ -2698,6 +2745,14 @@ function toggleToolEnabled(event, toolId, toolName, currentEnabled) {
     Enabled: newEnabled
   };
   
+  console.log(`[DEBUG] toggleToolEnabled called:`, {
+    toolId,
+    toolName,
+    currentEnabled,
+    newEnabled,
+    discoveredToolsLength: discoveredTools.length
+  });
+  
   logMessage(`${newEnabled ? 'Enabling' : 'Disabling'} tool: ${toolName} (ID: ${toolId})`, "info");
   
   // Call update_tool but don't display the result in the inspector
@@ -2713,15 +2768,52 @@ function toggleToolEnabled(event, toolId, toolName, currentEnabled) {
   const toolIndex = discoveredTools.findIndex(tool => 
     (tool.ID === toolId) || (tool.name === toolName || tool.Name === toolName)
   );
+  
+  console.log(`[DEBUG] Looking for tool in discoveredTools:`, {
+    toolId,
+    toolName,
+    toolIndex,
+    foundTool: toolIndex !== -1 ? discoveredTools[toolIndex] : null
+  });
+  
   if (toolIndex !== -1) {
+    const oldEnabled = discoveredTools[toolIndex].Enabled;
     discoveredTools[toolIndex].Enabled = newEnabled;
+    console.log(`[DEBUG] Updated discoveredTools[${toolIndex}]:`, {
+      toolName: discoveredTools[toolIndex].name || discoveredTools[toolIndex].Name,
+      oldEnabled,
+      newEnabled: discoveredTools[toolIndex].Enabled
+    });
     logMessage(`Updated underlying data for tool ${toolName} to Enabled: ${newEnabled}`, "info");
+  } else {
+    console.log(`[DEBUG] Tool not found in discoveredTools array!`, {
+      toolId,
+      toolName,
+      availableTools: discoveredTools.map(t => ({ 
+        ID: t.ID, 
+        name: t.name || t.Name, 
+        Enabled: t.Enabled 
+      }))
+    });
+    logMessage(`WARNING: Tool ${toolName} not found in discoveredTools array`, "error");
   }
   
   // Update the expanded editor form if it's open
   const editor = document.getElementById(`editor-${toolId}`);
+  console.log(`[DEBUG] Checking for expanded editor:`, {
+    toolId,
+    editorExists: !!editor,
+    editorVisible: editor ? editor.style.display !== 'none' : false
+  });
+  
   if (editor && editor.style.display !== 'none') {
     const enabledSelect = editor.querySelector('select[name="Enabled"]');
+    console.log(`[DEBUG] Updating expanded editor form:`, {
+      selectExists: !!enabledSelect,
+      oldValue: enabledSelect ? enabledSelect.value : null,
+      newValue: newEnabled ? 'true' : 'false'
+    });
+    
     if (enabledSelect) {
       enabledSelect.value = newEnabled ? 'true' : 'false';
       logMessage(`Updated form field for tool ${toolName} to Enabled: ${newEnabled}`, "info");
