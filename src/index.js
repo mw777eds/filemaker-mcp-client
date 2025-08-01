@@ -6,23 +6,10 @@ let CLIENT_MODE = null;
 let eventSource = null;
 let isInitialized = false;
 
-// Debug logging function
+// Debug logging function (disabled for bug testing)
 function debugLog(message, data = null) {
-  const timestamp = new Date().toISOString();
-  console.log(`[MCP DEBUG ${timestamp}] ${message}`, data || '');
-  
-  // Also try to log to FileMaker if available
-  // try {
-  //   if (window.FM || (window.webkit && window.webkit.messageHandlers)) {
-  //     fmCallScript("HandleMCP_Log", `DEBUG: ${message}${data ? ': ' + JSON.stringify(data) : ''}`);
-  //   }
-  // } catch (e) {
-  //   // Ignore errors when trying to log to FileMaker
-  // }
+  // Disabled to reduce console noise during bug testing
 }
-
-// Initialize debug logging
-debugLog('Script loaded, isInitialized:', isInitialized);
 
 // Store discovered tools globally
 let discoveredTools = [];
@@ -40,7 +27,6 @@ const SCRIPT_CALL_TIMEOUT = 30000; // 30 seconds
 
 // Called by FileMaker on page load
 window.initializeClient = function(configJson) {
-  debugLog('initializeClient called with config:', configJson);
   try {
     const config = JSON.parse(configJson);
     MCP_SERVER = config.MCP_SERVER;
@@ -57,13 +43,6 @@ window.initializeClient = function(configJson) {
     
     isInitialized = true;
     
-    debugLog('Configuration parsed successfully', {
-      MCP_SERVER,
-      CLIENT_MODE,
-      isInitialized,
-      hasServerConfig: !!(config.SERVER && config.USERNAME && config.PASSWORD && config.DATABASE)
-    });
-    
     // Initialize UI and connect
     initializeUI();
     connectSSE();
@@ -73,7 +52,6 @@ window.initializeClient = function(configJson) {
       discoverTools();
     }, 1000); // Wait 1 second for SSE connection to establish
   } catch (e) {
-    debugLog('initializeClient error:', e.message);
     console.error("Invalid config:", e.message);
     // fmCallScript("HandleMCP_Error", "Invalid config: " + e.message);
   }
@@ -81,10 +59,7 @@ window.initializeClient = function(configJson) {
 
 // Initialize UI based on current state
 function initializeUI() {
-  debugLog('initializeUI called, isInitialized:', isInitialized);
-  
   if (isInitialized) {
-    debugLog('Showing management panel');
     const contentArea = document.getElementById('content-area');
     if (!contentArea) {
       debugLog('ERROR: content-area element not found');
@@ -157,10 +132,8 @@ function initializeUI() {
       initializeDraggableGutters();
     }, 0);
   } else {
-    debugLog('Showing waiting panel');
     const contentArea = document.getElementById('content-area');
     if (!contentArea) {
-      debugLog('ERROR: content-area element not found for waiting panel');
       return;
     }
     contentArea.innerHTML = `
@@ -183,14 +156,7 @@ function initializeUI() {
 
 // SSE connection with fetch streaming to support Authorization headers
 function connectSSE() {
-  debugLog('connectSSE called', {
-    isInitialized,
-    hasMCP_SERVER: !!MCP_SERVER,
-    hasAUTH_TOKEN: !!AUTH_TOKEN
-  });
-  
   if (!isInitialized || !MCP_SERVER || !AUTH_TOKEN) {
-    debugLog('connectSSE aborted - missing requirements');
     return;
   }
   
@@ -537,13 +503,12 @@ function showManualCopyInstructions(jsonText) {
 
 // Initialize waiting state on page load
 document.addEventListener('DOMContentLoaded', () => {
-  debugLog('DOMContentLoaded event fired, calling initializeUI');
   initializeUI();
 });
 
-// Also add a window.onload handler for additional debugging
+// Also add a window.onload handler
 window.addEventListener('load', () => {
-  debugLog('Window load event fired, isInitialized:', isInitialized);
+  // Window loaded
 });
 
 function disconnect() {
@@ -2837,7 +2802,6 @@ function toggleToolEnabled(event, toolId, toolName, currentEnabled) {
 
 // Get FileMaker tools data
 function getFMTools() {
-  debugLog("getFMTools() called");
   logMessage("Requesting FileMaker tools data...", "info");
   
   // Try multiple approaches to call FileMaker script
@@ -2847,11 +2811,10 @@ function getFMTools() {
   if (window.FileMaker && typeof window.FileMaker.PerformScript === "function") {
     try {
       window.FileMaker.PerformScript("GetFMTools", "");
-      debugLog("Called GetFMTools via FileMaker.PerformScript");
       logMessage("Called GetFMTools via FileMaker.PerformScript", "info");
       scriptCalled = true;
     } catch (error) {
-      debugLog("FileMaker.PerformScript failed:", error);
+      // Silent failure, try next method
     }
   }
   
@@ -2859,11 +2822,10 @@ function getFMTools() {
   if (!scriptCalled && window.FileMaker && typeof window.FileMaker.PerformScriptWithOption === "function") {
     try {
       window.FileMaker.PerformScriptWithOption("GetFMTools", "", 0);
-      debugLog("Called GetFMTools via FileMaker.PerformScriptWithOption");
       logMessage("Called GetFMTools via FileMaker.PerformScriptWithOption", "info");
       scriptCalled = true;
     } catch (error) {
-      debugLog("FileMaker.PerformScriptWithOption failed:", error);
+      // Silent failure, try next method
     }
   }
   
@@ -2873,7 +2835,6 @@ function getFMTools() {
       // Try direct GetFMTools handler
       if (window.webkit.messageHandlers.GetFMTools) {
         window.webkit.messageHandlers.GetFMTools.postMessage("");
-        debugLog("Called GetFMTools via webkit messageHandlers.GetFMTools");
         logMessage("Called GetFMTools via webkit messageHandlers.GetFMTools", "info");
         scriptCalled = true;
       }
@@ -2883,12 +2844,11 @@ function getFMTools() {
           script: "GetFMTools",
           parameter: ""
         });
-        debugLog("Called GetFMTools via webkit messageHandlers.FileMakerScript");
         logMessage("Called GetFMTools via webkit messageHandlers.FileMakerScript", "info");
         scriptCalled = true;
       }
     } catch (error) {
-      debugLog("webkit messageHandlers failed:", error);
+      // Silent failure, try next method
     }
   }
   
@@ -2896,11 +2856,9 @@ function getFMTools() {
   if (!scriptCalled) {
     try {
       const callId = fmCallScript("GetFMTools", "");
-      debugLog("Called GetFMTools via fmCallScript, callId:", callId);
       logMessage(`Called GetFMTools via fmCallScript with ID: ${callId}`, "info");
       scriptCalled = true;
     } catch (error) {
-      debugLog("fmCallScript failed:", error);
       logMessage(`fmCallScript failed: ${error.message}`, "error");
     }
   }
