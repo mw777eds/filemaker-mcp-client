@@ -1285,6 +1285,19 @@ function displayToolResult(toolName, result) {
           } else if (toolName === 'get_tools') {
             // Process get_tools response - this has the complete list with IDs and enabled status
             if (Array.isArray(parsedContent) && parsedContent.length > 0) {
+              // LOG THE RAW RESPONSE BEFORE PROCESSING
+              console.log('[DEBUG] Raw get_tools response text:', textContent.text);
+              
+              // LOG THE PARSED TOOLS WITH THEIR ID FIELDS
+              console.log('[DEBUG] Parsed get_tools tools with ID analysis:', parsedContent.map(t => ({
+                name: t.name || t.Name,
+                ID: t.ID,
+                hasID: !!t.ID,
+                IDType: typeof t.ID,
+                allKeys: Object.keys(t),
+                fullTool: t
+              })));
+              
               // Log all tools found including their enabled status
               logMessage(`get_tools found ${parsedContent.length} tools: ${parsedContent.map(t => `${t.name}(${t.Enabled !== false ? 'enabled' : 'disabled'})`).join(', ')}`, "info");
               

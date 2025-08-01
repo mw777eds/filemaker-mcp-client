@@ -41,8 +41,8 @@ When right-clicking on a tool's enabled/disabled status to toggle it, the change
 
 6. **Hypothesis**: The `get_tools` response itself doesn't contain proper ID fields
    - **Null Hypothesis**: If `get_tools` returns tools with proper IDs, the merge process should preserve them
-   - **Status**: UNTESTED
-   - **Evidence**: Need to examine the raw `get_tools` response to verify tools have ID fields before merging
+   - **Status**: TESTING
+   - **Evidence**: Added detailed logging to capture raw `get_tools` response and analyze ID fields before any processing occurs
 
 7. **Hypothesis**: The `discoveredTools` array is being overwritten or corrupted after the merge process
    - **Null Hypothesis**: If the merge works correctly, the array should maintain proper IDs until the next refresh
