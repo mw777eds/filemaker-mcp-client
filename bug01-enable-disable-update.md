@@ -46,13 +46,18 @@ When right-clicking on a tool's enabled/disabled status to toggle it, the change
 
 9. **Hypothesis**: The `Enabled` property is `undefined` in the `discoveredTools` array, causing form sync issues
    - **Null Hypothesis**: If tools had proper `Enabled` values, the form would show correct enabled/disabled state
-   - **Status**: CONFIRMED
-   - **Evidence**: Console logs show `currentToolEnabled: undefined` even when `foundInDiscovered: true`, indicating tools exist but lack proper `Enabled` values
+   - **Status**: DISPROVEN
+   - **Evidence**: Tool lookup now works successfully (`toolIndex: 14`, `foundTool: {name: "create_agents_record"...}`), but initial `Enabled` values are still `undefined`
 
 10. **Hypothesis**: The tool lookup in `toggleToolEnabled` is failing due to a logic error, not missing data
     - **Null Hypothesis**: If the lookup logic worked correctly, tools would be found and updated
-    - **Status**: CONFIRMED  
-    - **Evidence**: Console shows `toolIndex: -1, foundTool: null` but tools clearly exist with proper IDs in the array
+    - **Status**: DISPROVEN  
+    - **Evidence**: Tool lookup now works correctly (`toolIndex: 14` instead of `-1`), tools are being found and updated properly
+
+11. **Hypothesis**: The `Enabled` property is not being properly initialized when tools are first loaded into the `discoveredTools` array
+    - **Null Hypothesis**: If tools had proper initial `Enabled` values during the merge process, there would be no `undefined` state
+    - **Status**: CONFIRMED
+    - **Evidence**: Log shows `oldEnabled: undefined` but `newEnabled: false`, indicating the initial state was undefined rather than a boolean value
 
 7. **Hypothesis**: The `discoveredTools` array is being overwritten or corrupted after the merge process
    - **Null Hypothesis**: If the merge works correctly, the array should maintain proper IDs until the next refresh
@@ -66,22 +71,30 @@ When right-clicking on a tool's enabled/disabled status to toggle it, the change
 
 ## Additional Notes
 
-**Key Insight**: The issue is not with the UI update logic or form generation, but with the fundamental data structure. The `discoveredTools` array contains tools with `undefined` IDs, making all ID-based lookups fail.
+**Key Insight**: The major data structure and lookup issues have been resolved. The remaining issue is with initial property initialization - the `Enabled` property is not being properly set to boolean values during the merge process.
 
-**Console Evidence of Root Cause**:
+**Console Evidence of Current Issue**:
 ```
-availableToolIds: [undefined, undefined, undefined, ...]
+oldEnabled: undefined
+newEnabled: false
 ```
 
-This clearly shows that the merge process is not preserving the ID field from the `get_tools` response into the `discoveredTools` array.
+This shows that while tool lookup works correctly, the initial `Enabled` state is `undefined` instead of a proper boolean value.
 
-**Critical Code Location**: The `mergeToolLists` function in `src/index.js` around line 1600-1700 is where the data corruption occurs.
+**Critical Code Location**: The `mergeToolLists` function in `src/index.js` needs to ensure proper boolean defaults for the `Enabled` property during tool initialization.
 
 ## Current Status
 
-**Latest Fix Attempt**: Enhanced `mergeToolLists` function to preserve IDs and add validation (commit 3a49260)
-**Result**: No change - console still shows `availableToolIds: [undefined, undefined, ...]`
-**Next Investigation**: Need to examine the raw `get_tools` response to determine if the issue is in the source data or the processing
+**Major Progress**: Tool lookup and data structure issues have been resolved
+**Latest Evidence**: 
+- Tool lookup now successful: `toolIndex: 14` (was `-1`)
+- Tool found in array: `foundTool: {name: "create_agents_record"...}` (was `null`)
+- Data structure intact: `discoveredToolsLength: 46` with proper tools
+- **Remaining Issue**: Initial `Enabled` values are `undefined` instead of proper boolean values (`oldEnabled: undefined`)
+
+**Root Cause Identified**: The issue is now isolated to the initial data loading/merging process not setting proper default `Enabled` values when tools are first loaded into the `discoveredTools` array.
+
+**Next Investigation**: Focus on the `mergeToolLists` function to ensure proper boolean defaults are set for the `Enabled` property during tool loading.
 
 ## Testing Protocol
 

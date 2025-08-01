@@ -1768,6 +1768,21 @@ function mergeToolLists(basicTools, completeTools) {
     basicToolsMap.set(tool.name, tool);
   });
   
+  // DEBUG: Log the Enabled values from both sources
+  console.log('[DEBUG] mergeToolLists - completeTools Enabled values:', completeTools.map(t => ({
+    name: t.name || t.Name,
+    Enabled: t.Enabled,
+    EnabledType: typeof t.Enabled,
+    hasEnabledProp: t.hasOwnProperty('Enabled')
+  })));
+  
+  console.log('[DEBUG] mergeToolLists - basicTools Enabled values:', basicTools.map(t => ({
+    name: t.name,
+    Enabled: t.Enabled,
+    EnabledType: typeof t.Enabled,
+    hasEnabledProp: t.hasOwnProperty('Enabled')
+  })));
+  
   // Start with ALL tools from get_tools (complete list) as the authoritative source
   completeTools.forEach(completeTool => {
     const toolName = completeTool.name || completeTool.Name;
@@ -1794,6 +1809,17 @@ function mergeToolLists(basicTools, completeTools) {
         InputSchema: completeTool.InputSchema || basicTool.inputSchema,
         inputSchema: completeTool.InputSchema || basicTool.inputSchema,
         Enabled: completeTool.Enabled !== undefined ? completeTool.Enabled : true // CRITICAL: Preserve boolean false, default to true if undefined
+      };
+      
+      // DEBUG: Log the Enabled value assignment for merged tools
+      console.log(`[DEBUG] mergeToolLists - Merged tool ${toolName}:`, {
+        completeToolEnabled: completeTool.Enabled,
+        completeToolEnabledType: typeof completeTool.Enabled,
+        basicToolEnabled: basicTool.Enabled,
+        basicToolEnabledType: typeof basicTool.Enabled,
+        finalEnabled: mergedTool.Enabled,
+        finalEnabledType: typeof mergedTool.Enabled
+      });
       };
       
       // Validate the merged tool has required fields
@@ -1836,6 +1862,15 @@ function mergeToolLists(basicTools, completeTools) {
         Title: completeTool.Title || standaloneToolName
       };
       
+      // DEBUG: Log the Enabled value assignment for standalone tools
+      console.log(`[DEBUG] mergeToolLists - Standalone tool ${standaloneToolName}:`, {
+        originalEnabled: completeTool.Enabled,
+        originalEnabledType: typeof completeTool.Enabled,
+        finalEnabled: standaloneTool.Enabled,
+        finalEnabledType: typeof standaloneTool.Enabled
+      });
+      };
+      
       // Validate the standalone tool has required fields
       if (!standaloneTool.ID) {
         console.error(`Standalone tool ${standaloneToolName} has no ID:`, standaloneTool);
@@ -1854,6 +1889,14 @@ function mergeToolLists(basicTools, completeTools) {
         ...basicTool,
         ID: basicTool.ID, // Preserve ID if it exists
         Enabled: basicTool.Enabled !== undefined ? basicTool.Enabled : true // Assume enabled if not specified
+      });
+      
+      // DEBUG: Log the Enabled value for basic-only tools
+      console.log(`[DEBUG] mergeToolLists - Basic-only tool ${basicTool.name}:`, {
+        originalEnabled: basicTool.Enabled,
+        originalEnabledType: typeof basicTool.Enabled,
+        finalEnabled: basicTool.Enabled !== undefined ? basicTool.Enabled : true,
+        finalEnabledType: typeof (basicTool.Enabled !== undefined ? basicTool.Enabled : true)
       });
     }
   });
