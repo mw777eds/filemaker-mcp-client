@@ -2046,6 +2046,11 @@ function toggleToolEditor(toolId) {
   const toggle = document.getElementById(`toggle-${toolId}`);
   
   if (editor.style.display === 'none') {
+    // When expanding, regenerate the editor with current tool data
+    const currentTool = discoveredTools.find(t => t.ID === toolId);
+    if (currentTool) {
+      editor.innerHTML = generateToolEditor(currentTool);
+    }
     editor.style.display = 'block';
     toggle.textContent = '▲';
   } else {
