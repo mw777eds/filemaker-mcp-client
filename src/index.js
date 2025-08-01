@@ -1820,7 +1820,6 @@ function mergeToolLists(basicTools, completeTools) {
         finalEnabled: mergedTool.Enabled,
         finalEnabledType: typeof mergedTool.Enabled
       });
-      };
       
       // Validate the merged tool has required fields
       if (!mergedTool.ID) {
@@ -1869,7 +1868,6 @@ function mergeToolLists(basicTools, completeTools) {
         finalEnabled: standaloneTool.Enabled,
         finalEnabledType: typeof standaloneTool.Enabled
       });
-      };
       
       // Validate the standalone tool has required fields
       if (!standaloneTool.ID) {
