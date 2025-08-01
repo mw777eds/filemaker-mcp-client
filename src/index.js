@@ -1886,7 +1886,7 @@ function generateToolListView(tools) {
     
     html += `
       <div class="tool-result-item">
-        <div class="tool-result-header" onclick="toggleToolEditor('${toolId}')">
+        <div class="tool-result-header" onclick="toggleToolEditor('${toolId}', '${toolName}')">
           <div class="tool-result-info">
             <span class="tool-result-name">${toolName}</span>
             <span class="tool-result-id">${toolId}</span>
@@ -1997,7 +1997,7 @@ function generateToolEditor(tool) {
       
       <div class="editor-actions">
         <button type="submit">Update Tool</button>
-        <button type="button" onclick="toggleToolEditor('${toolId}')">Cancel</button>
+        <button type="button" onclick="toggleToolEditor('${toolId}', '${toolName}')">Cancel</button>
       </div>
     `;
   } else {
@@ -2064,7 +2064,7 @@ function switchResultTab(tabName) {
 }
 
 // Toggle tool editor visibility
-function toggleToolEditor(toolId) {
+function toggleToolEditor(toolId, toolName) {
   const editor = document.getElementById(`editor-${toolId}`);
   const toggle = document.getElementById(`toggle-${toolId}`);
   
@@ -2082,9 +2082,14 @@ function toggleToolEditor(toolId) {
       if (t.ID && t.ID === toolId) {
         return true;
       }
-      // Fallback to name matching if ID is not available
-      const toolName = t.name || t.Name;
-      return toolName && toolName === toolId; // toolId might actually be a name in some cases
+      // Fallback to name matching using the passed toolName
+      if (toolName) {
+        const currentToolName = t.name || t.Name;
+        return currentToolName === toolName;
+      }
+      // Last resort: try matching toolId as name
+      const currentToolName = t.name || t.Name;
+      return currentToolName === toolId;
     });
     
     console.log(`[DEBUG] Expanding editor - looking for current tool:`, {
@@ -2158,7 +2163,8 @@ function updateToolFromEditor(event, toolId) {
   callToolSilently('update_tool', params);
   
   // Close the editor after submitting
-  toggleToolEditor(toolId);
+  const toolName = discoveredTools.find(t => t.ID === toolId)?.name || discoveredTools.find(t => t.ID === toolId)?.Name;
+  toggleToolEditor(toolId, toolName);
 }
 
 // Filter tool list based on search input
