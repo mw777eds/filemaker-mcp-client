@@ -1875,7 +1875,7 @@ function mergeToolLists(basicTools, completeTools) {
         },
         // CRITICAL: Preserve all fields from get_tools
         ID: completeTool.ID,
-        Enabled: completeTool.Enabled,
+        Enabled: completeTool.Enabled !== undefined ? completeTool.Enabled : true, // Preserve boolean false, default to true if undefined
         Title: completeTool.Title || standaloneToolName
       };
       

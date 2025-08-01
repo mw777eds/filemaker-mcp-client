@@ -41,8 +41,18 @@ When right-clicking on a tool's enabled/disabled status to toggle it, the change
 
 6. **Hypothesis**: The `get_tools` response itself doesn't contain proper ID fields
    - **Null Hypothesis**: If `get_tools` returns tools with proper IDs, the merge process should preserve them
-   - **Status**: TESTING
-   - **Evidence**: Added detailed logging to capture raw `get_tools` response and analyze ID fields before any processing occurs
+   - **Status**: DISPROVEN
+   - **Evidence**: Console logs show tools have proper IDs like "joqf1u8lvj2uf", "l11i6be6ptxve", etc. The issue is not missing IDs.
+
+9. **Hypothesis**: The `Enabled` property is `undefined` in the `discoveredTools` array, causing form sync issues
+   - **Null Hypothesis**: If tools had proper `Enabled` values, the form would show correct enabled/disabled state
+   - **Status**: CONFIRMED
+   - **Evidence**: Console logs show `currentToolEnabled: undefined` even when `foundInDiscovered: true`, indicating tools exist but lack proper `Enabled` values
+
+10. **Hypothesis**: The tool lookup in `toggleToolEnabled` is failing due to a logic error, not missing data
+    - **Null Hypothesis**: If the lookup logic worked correctly, tools would be found and updated
+    - **Status**: CONFIRMED  
+    - **Evidence**: Console shows `toolIndex: -1, foundTool: null` but tools clearly exist with proper IDs in the array
 
 7. **Hypothesis**: The `discoveredTools` array is being overwritten or corrupted after the merge process
    - **Null Hypothesis**: If the merge works correctly, the array should maintain proper IDs until the next refresh
