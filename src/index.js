@@ -1809,14 +1809,19 @@ function mergeToolLists(basicTools, completeTools) {
         ...basicTool,
         ID: completeTool.ID,
         Enabled: completeTool.Enabled,
-        Title: completeTool.Title || basicTool.name
+        Title: completeTool.Title || basicTool.name,
+        Name: completeTool.Name || completeTool.name,
+        Description: completeTool.Description || basicTool.description,
+        InputSchema: completeTool.InputSchema || basicTool.inputSchema
       });
     } else {
       // This tool exists in get_tools but not in tools/list (likely disabled)
       // Create a basic tool structure for it
       merged.push({
-        name: toolName,
+        name: completeTool.name || completeTool.Name,
+        Name: completeTool.Name || completeTool.name,
         description: completeTool.Description || `Executes the ${completeTool.Title || toolName} tool`,
+        Description: completeTool.Description,
         inputSchema: completeTool.InputSchema || {
           type: "object",
           properties: {
@@ -1826,6 +1831,7 @@ function mergeToolLists(basicTools, completeTools) {
           },
           additionalProperties: false
         },
+        InputSchema: completeTool.InputSchema,
         ID: completeTool.ID,
         Enabled: completeTool.Enabled,
         Title: completeTool.Title || toolName
@@ -1839,7 +1845,8 @@ function mergeToolLists(basicTools, completeTools) {
     if (!completeToolsMap.has(basicTool.name)) {
       merged.push({
         ...basicTool,
-        Enabled: true // Assume enabled if not in complete list
+        ID: basicTool.ID, // Preserve ID if it exists
+        Enabled: basicTool.Enabled !== undefined ? basicTool.Enabled : true // Assume enabled if not specified
       });
     }
   });
@@ -2070,7 +2077,15 @@ function toggleToolEditor(toolId) {
   
   if (editor.style.display === 'none') {
     // When expanding, always regenerate the editor with current tool data
-    const currentTool = discoveredTools.find(t => t.ID === toolId);
+    const currentTool = discoveredTools.find(t => {
+      // Try ID match first (most reliable)
+      if (t.ID && t.ID === toolId) {
+        return true;
+      }
+      // Fallback to name matching if ID is not available
+      const toolName = t.name || t.Name;
+      return toolName && toolName === toolId; // toolId might actually be a name in some cases
+    });
     
     console.log(`[DEBUG] Expanding editor - looking for current tool:`, {
       toolId,
@@ -2765,9 +2780,15 @@ function toggleToolEnabled(event, toolId, toolName, currentEnabled) {
   enabledSpan.setAttribute('oncontextmenu', `toggleToolEnabled(event, '${toolId}', '${toolName}', ${newEnabled})`);
   
   // Update the underlying tool data in discoveredTools array
-  const toolIndex = discoveredTools.findIndex(tool => 
-    (tool.ID === toolId) || (tool.name === toolName || tool.Name === toolName)
-  );
+  const toolIndex = discoveredTools.findIndex(tool => {
+    // Try ID match first (most reliable)
+    if (tool.ID && tool.ID === toolId) {
+      return true;
+    }
+    // Fallback to name matching
+    const currentToolName = tool.name || tool.Name;
+    return currentToolName === toolName;
+  });
   
   console.log(`[DEBUG] Looking for tool in discoveredTools:`, {
     toolId,
@@ -2789,11 +2810,15 @@ function toggleToolEnabled(event, toolId, toolName, currentEnabled) {
     console.log(`[DEBUG] Tool not found in discoveredTools array!`, {
       toolId,
       toolName,
-      availableTools: discoveredTools.map(t => ({ 
+      discoveredToolsLength: discoveredTools.length,
+      sampleTools: discoveredTools.slice(0, 3).map(t => ({ 
         ID: t.ID, 
-        name: t.name || t.Name, 
+        name: t.name, 
+        Name: t.Name,
         Enabled: t.Enabled 
-      }))
+      })),
+      availableToolIds: discoveredTools.map(t => t.ID),
+      availableToolNames: discoveredTools.map(t => t.name || t.Name)
     });
     logMessage(`WARNING: Tool ${toolName} not found in discoveredTools array`, "error");
   }
