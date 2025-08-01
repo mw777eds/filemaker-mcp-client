@@ -2698,6 +2698,16 @@ function toggleToolEnabled(event, toolId, toolName, currentEnabled) {
   enabledSpan.className = `tool-enabled ${newEnabled ? 'enabled' : 'disabled'}`;
   enabledSpan.textContent = newEnabled ? 'Enabled' : 'Disabled';
   enabledSpan.setAttribute('oncontextmenu', `toggleToolEnabled(event, '${toolId}', '${toolName}', ${newEnabled})`);
+  
+  // Update the expanded editor form if it's open
+  const editor = document.getElementById(`editor-${toolId}`);
+  if (editor && editor.style.display !== 'none') {
+    const enabledSelect = editor.querySelector('select[name="Enabled"]');
+    if (enabledSelect) {
+      enabledSelect.value = newEnabled ? 'true' : 'false';
+      logMessage(`Updated form field for tool ${toolName} to Enabled: ${newEnabled}`, "info");
+    }
+  }
 }
 
 // Get FileMaker tools data
