@@ -2,6 +2,7 @@
 // MCP Client Global Variables
 let MCP_SERVER = null;
 let AUTH_TOKEN = null;
+let AUTH_TYPE = 'Bearer'; // Default to Bearer
 let CLIENT_MODE = null;
 let eventSource = null;
 let isInitialized = false;
@@ -9,6 +10,14 @@ let isInitialized = false;
 // Debug logging function (disabled for bug testing)
 function debugLog(message, data = null) {
   // Disabled to reduce console noise during bug testing
+}
+
+// Helper function to get authorization header
+function getAuthHeader() {
+  if (AUTH_TYPE === 'Static') {
+    return `Static ${AUTH_TOKEN}`;
+  }
+  return `Bearer ${AUTH_TOKEN}`;
 }
 
 // Store discovered tools globally
@@ -31,6 +40,7 @@ window.initializeClient = function(configJson) {
     const config = JSON.parse(configJson);
     MCP_SERVER = config.MCP_SERVER;
     AUTH_TOKEN = config.AUTH_TOKEN || "";
+    AUTH_TYPE = config.AUTH_TYPE || 'Bearer';
     CLIENT_MODE = config.MODE || "usage";
     
     // Store FileMaker connection details for use in tools
@@ -165,7 +175,7 @@ function connectSSE() {
     headers: {
       'Accept': 'text/event-stream',
       'Cache-Control': 'no-cache',
-      'Authorization': `Bearer ${AUTH_TOKEN}`
+      'Authorization': getAuthHeader()
     }
   })
   .then(response => {
@@ -550,7 +560,7 @@ function startKeepAlive() {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'Authorization': `Bearer ${AUTH_TOKEN}`,
+          'Authorization': getAuthHeader(),
           'Accept': 'application/json'
         },
         body: JSON.stringify(pingRequest)
@@ -798,7 +808,7 @@ function discoverTools() {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
-      'Authorization': `Bearer ${AUTH_TOKEN}`,
+      'Authorization': getAuthHeader(),
       'Accept': 'application/json'
     },
     body: JSON.stringify(toolsListRequest)
@@ -855,7 +865,7 @@ function callGetToolsForComplete() {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
-      'Authorization': `Bearer ${AUTH_TOKEN}`,
+      'Authorization': getAuthHeader(),
       'Accept': 'application/json'
     },
     body: JSON.stringify(getToolsRequest)
@@ -1168,7 +1178,7 @@ function callToolInternal(toolName, params = {}, displayResult = true) {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
-      'Authorization': `Bearer ${AUTH_TOKEN}`,
+      'Authorization': getAuthHeader(),
       'Accept': 'application/json'
     },
     body: JSON.stringify(jsonRpcRequest)
