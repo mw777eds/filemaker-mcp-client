@@ -900,7 +900,7 @@ function generateToolForm(tool) {
     <div class="tool-info">
       <div class="tool-info-header">
         <h4>${tool.name}</h4>
-        <button type="button" class="edit-tool-btn" onclick="editToolById('${tool.ID || ''}', '${tool.name}')">Edit</button>
+        ${(['retrieve_profile','get_connections','add_connection','remove_connection','get_tools','update_tool','refresh_connection','preflight_connection','create_static_token','remove_static_token','update_persona'].includes(tool.name)) ? '' : `<button type="button" class="edit-tool-btn" onclick="editToolById('${tool.ID || ''}', '${tool.name}')">Edit</button>`}
       </div>
       <pre class="tool-description">${tool.description}</pre>
     </div>
