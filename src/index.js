@@ -2052,7 +2052,7 @@ function generateToolEditor(tool) {
     formHTML += `
       <div class="editor-field">
         <label>Name (Read-only)</label>
-        <input type="text" value="${toolName}" disabled style="background-color: #e9ecef; color: #6c757d;">
+        <input type="text" name="Name" value="${toolName}" readonly style="background-color: #e9ecef; color: #6c757d;">
         <small style="color: #6c757d; font-size: 11px;">Auto-generated CRUD tools cannot be renamed</small>
       </div>
       
@@ -2075,9 +2075,8 @@ function generateToolEditor(tool) {
       </div>
       
       <div class="editor-field">
-        <label>Input Schema (Read-only)</label>
-        <textarea disabled rows="8" class="json-input" style="background-color: #e9ecef; color: #6c757d;">${JSON.stringify(currentTool.InputSchema || {}, null, 2)}</textarea>
-        <small style="color: #6c757d; font-size: 11px;">Auto-generated CRUD tool schemas cannot be modified</small>
+        <label>Input Schema (JSON)</label>
+        <textarea name="InputSchema" rows="8" class="json-input">${JSON.stringify(currentTool.InputSchema || {}, null, 2)}</textarea>
       </div>
       
       <div class="editor-actions">
@@ -2089,8 +2088,8 @@ function generateToolEditor(tool) {
     // For script tools, allow full editing
     formHTML += `
       <div class="editor-field">
-        <label>Name</label>
-        <input type="text" name="Name" value="${toolName}" maxlength="64" required>
+        <label>Name (Read-only)</label>
+        <input type="text" name="Name" value="${toolName}" maxlength="64" required readonly>
       </div>
       
       <div class="editor-field">
@@ -3140,7 +3139,7 @@ function populateUpdateToolForm() {
       fieldsHTML += `
         <div class="form-field">
           <label>Name (Read-only)</label>
-          <input type="text" value="${toolName}" disabled style="background-color: #e9ecef; color: #6c757d;">
+          <input type="text" name="Name" value="${toolName}" readonly style="background-color: #e9ecef; color: #6c757d;">
           <small style="color: #6c757d; font-size: 11px;">Auto-generated CRUD tools cannot be renamed</small>
         </div>
         
@@ -3163,17 +3162,16 @@ function populateUpdateToolForm() {
         </div>
         
         <div class="form-field">
-          <label>Input Schema (Read-only)</label>
-          <textarea disabled rows="8" class="json-input" style="background-color: #e9ecef; color: #6c757d;">${JSON.stringify(toolData.InputSchema || {}, null, 2)}</textarea>
-          <small style="color: #6c757d; font-size: 11px;">Auto-generated CRUD tool schemas cannot be modified</small>
+          <label>Input Schema (JSON)</label>
+          <textarea name="InputSchema" rows="8" class="json-input">${JSON.stringify(toolData.InputSchema || {}, null, 2)}</textarea>
         </div>
       `;
     } else {
       // For script tools, allow full editing
       fieldsHTML += `
         <div class="form-field">
-          <label>Name</label>
-          <input type="text" name="Name" value="${toolName}" maxlength="64" required>
+          <label>Name (Read-only)</label>
+          <input type="text" name="Name" value="${toolName}" maxlength="64" required readonly>
         </div>
         
         <div class="form-field">
