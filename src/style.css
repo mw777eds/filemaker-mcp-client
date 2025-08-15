@@ -1196,6 +1196,7 @@ button.secondary:hover {
   word-wrap: break-word;
   overflow-wrap: break-word;
   white-space: pre-wrap;
+  min-height: 300px;
 }
 
 .editor-actions {
