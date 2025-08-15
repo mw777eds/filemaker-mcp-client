@@ -1007,18 +1007,33 @@ function generateToolForm(tool) {
                  ${defaultValue ? `value="${defaultValue}"` : ''} autocorrect="off">
         `;
         break;
-      case 'array':
+      case 'array': {
         // Set default empty array for scripts and tables in add_connection
         let arrayDefaultValue = defaultValue;
         if (tool.name === 'add_connection' && (fieldName.toLowerCase() === 'scripts' || fieldName.toLowerCase() === 'tables')) {
           arrayDefaultValue = arrayDefaultValue || '[]';
         }
+
+        // Build a context-aware placeholder example
+        const itemsType = fieldSchema.items && fieldSchema.items.type;
+        const example = (() => {
+          const lower = fieldName.toLowerCase();
+          if (tool.name === 'add_connection' && (lower === 'scripts' || lower === 'tables')) {
+            return '[{"Name":"ItemName"}]';
+          }
+          if (itemsType === 'object') return '[{"key":"value"}]';
+          if (itemsType === 'number' || itemsType === 'integer') return '[1, 2, 3]';
+          return '["arg1", "arg2"]';
+        })();
+        const placeholder = `Enter JSON array, e.g., ${example}`.replace(/"/g, '&quot;');
+
         formHTML += `
-          <textarea name="${fieldName}" placeholder="Enter JSON array, e.g., [{&quot;Name&quot;: &quot;ScriptName&quot;}]" 
+          <textarea name="${fieldName}" placeholder="${placeholder}" 
                     ${isRequired ? 'required' : ''} autocorrect="off" spellcheck="false">${arrayDefaultValue}</textarea>
           <small style="color: #6c757d; font-size: 11px;">Enter valid JSON array format</small>
         `;
         break;
+      }
       case 'object':
         formHTML += `
           <textarea name="${fieldName}" placeholder="Enter JSON object, e.g., {&quot;key&quot;: &quot;value&quot;}" 
