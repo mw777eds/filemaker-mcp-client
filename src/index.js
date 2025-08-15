@@ -898,7 +898,10 @@ function generateToolForm(tool) {
   
   let formHTML = `
     <div class="tool-info">
-      <h4>${tool.name}</h4>
+      <div class="tool-info-header">
+        <h4>${tool.name}</h4>
+        ${tool.ID ? `<button type="button" class="edit-tool-btn" onclick="editToolById('${tool.ID}', '${tool.name}')">Edit</button>` : ''}
+      </div>
       <pre class="tool-description">${tool.description}</pre>
     </div>
     <form id="tool-form" onsubmit="executeTool(event, '${tool.name}')">
@@ -1417,13 +1420,28 @@ function displayToolResult(toolName, result) {
   resultDiv.innerHTML = resultHTML;
 }
 
-// Show tool in inspector
+/* Show tool in inspector */
 function showTool(toolName) {
   const tool = discoveredTools.find(t => t.name === toolName);
   if (!tool) return;
   
   const inspector = document.getElementById('tool-inspector');
   inspector.innerHTML = generateToolForm(tool);
+}
+
+/* Open the Update Tool UI pre-selected to this tool (by ID or name) */
+function editToolById(toolId, toolName) {
+  // Render the update_tool interface
+  showTool('update_tool');
+
+  // Stash the target so the loader can auto-select it
+  window.editTargetToolId = toolId || null;
+  window.editTargetToolName = toolName || null;
+
+  // Load the connection tools list and then auto-select
+  setTimeout(() => {
+    loadConnectionToolsForUpdate();
+  }, 50);
 }
 
 // Show tool schema
@@ -2794,6 +2812,7 @@ window.filterAvailableTools = filterAvailableTools;
 window.clearAvailableToolsSearch = clearAvailableToolsSearch;
 window.clearToolListSearch = clearToolListSearch;
 window.copyToolId = copyToolId;
+window.editToolById = editToolById;
 // Toggle tool enabled status via right-click
 function toggleToolEnabled(event, toolId, toolName, currentEnabled) {
   event.preventDefault(); // Prevent context menu
@@ -3260,6 +3279,40 @@ function processGetToolsForUpdate(tools) {
   
   // Show the selector container
   selectorContainer.style.display = 'block';
+
+  // If invoked from the inspector "Edit" button, auto-select the target tool
+  if (window.editTargetToolId || window.editTargetToolName) {
+    const targetId = window.editTargetToolId;
+    const targetName = window.editTargetToolName;
+    let selected = false;
+
+    if (targetId) {
+      toolSelector.value = targetId;
+      selected = toolSelector.value === targetId;
+    }
+
+    if (!selected && targetName) {
+      const option = Array.from(toolSelector.options).find(opt => {
+        try {
+          const t = JSON.parse(opt.getAttribute('data-tool') || '{}');
+          return (t.Name || t.name) === targetName;
+        } catch {
+          return false;
+        }
+      });
+      if (option) {
+        toolSelector.value = option.value;
+        selected = true;
+      }
+    }
+
+    if (selected) {
+      populateUpdateToolForm();
+      window.editTargetToolId = null;
+      window.editTargetToolName = null;
+      showToast('Loaded editor for selected tool', 'success', 2000);
+    }
+  }
   
   logMessage(`Loaded ${connectionTools.length} connection tools for updating`, "success");
   showToast(`Loaded ${connectionTools.length} connection tools`, "success");

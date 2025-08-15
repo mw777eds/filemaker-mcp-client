@@ -673,6 +673,29 @@ button:disabled {
   color: #495057;
 }
 
+.tool-info-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.tool-info-header h4 {
+  flex: 1;
+}
+
+.edit-tool-btn {
+  width: auto;
+  padding: 4px 8px;
+  font-size: 11px;
+  background-color: #6c757d;
+  border-color: #6c757d;
+}
+
+.edit-tool-btn:hover {
+  background-color: #5a6268;
+  border-color: #5a6268;
+}
+
 .tool-title {
   font-weight: 500;
   color: #6c757d;
