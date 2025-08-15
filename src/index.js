@@ -900,7 +900,7 @@ function generateToolForm(tool) {
     <div class="tool-info">
       <div class="tool-info-header">
         <h4>${tool.name}</h4>
-        ${tool.ID ? `<button type="button" class="edit-tool-btn" onclick="editToolById('${tool.ID}', '${tool.name}')">Edit</button>` : ''}
+        <button type="button" class="edit-tool-btn" onclick="editToolById('${tool.ID || ''}', '${tool.name}')">Edit</button>
       </div>
       <pre class="tool-description">${tool.description}</pre>
     </div>
