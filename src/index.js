@@ -2609,6 +2609,12 @@ function updateDatabaseSelection() {
               <button type="button" onclick="selectAllTables(false)" class="select-btn">Clear All</button>
             </div>
           </div>
+          <div class="preflight-search-container">
+            <div class="search-container">
+              <input type="text" id="preflight-tables-search" placeholder="Search tables..." onkeyup="filterPreflightTables()" class="search-input" autocorrect="off" spellcheck="false">
+              <button class="search-clear hidden" id="preflight-tables-clear" onclick="clearPreflightTablesSearch()" title="Clear search">×</button>
+            </div>
+          </div>
           <div class="preflight-items" id="preflight-tables">
       `;
       
@@ -2640,6 +2646,12 @@ function updateDatabaseSelection() {
             <div class="selection-controls">
               <button type="button" onclick="selectAllScripts(true)" class="select-btn">Select All</button>
               <button type="button" onclick="selectAllScripts(false)" class="select-btn">Clear All</button>
+            </div>
+          </div>
+          <div class="preflight-search-container">
+            <div class="search-container">
+              <input type="text" id="preflight-scripts-search" placeholder="Search scripts..." onkeyup="filterPreflightScripts()" class="search-input" autocorrect="off" spellcheck="false">
+              <button class="search-clear hidden" id="preflight-scripts-clear" onclick="clearPreflightScriptsSearch()" title="Clear search">×</button>
             </div>
           </div>
           <div class="preflight-items" id="preflight-scripts">
@@ -2726,6 +2738,76 @@ function updateConnectionPreview() {
   if (scriptsPreview) {
     scriptsPreview.textContent = selectedScripts.length > 0 ? selectedScripts.join(', ') : 'None selected';
   }
+}
+
+// Filter tables in preflight selector
+function filterPreflightTables() {
+  const input = document.getElementById('preflight-tables-search');
+  const clearButton = document.getElementById('preflight-tables-clear');
+  const list = document.getElementById('preflight-tables');
+  if (!input || !list) return;
+
+  const term = (input.value || '').toLowerCase();
+  if (clearButton) {
+    if (term) clearButton.classList.remove('hidden');
+    else clearButton.classList.add('hidden');
+  }
+
+  const items = list.querySelectorAll('.preflight-item');
+  items.forEach(item => {
+    const nameEl = item.querySelector('.item-name');
+    const name = (nameEl ? nameEl.textContent : '').toLowerCase();
+    item.style.display = name.includes(term) ? 'flex' : 'none';
+  });
+}
+
+// Clear tables search
+function clearPreflightTablesSearch() {
+  const input = document.getElementById('preflight-tables-search');
+  const clearButton = document.getElementById('preflight-tables-clear');
+  if (input) {
+    input.value = '';
+    input.focus();
+  }
+  if (clearButton) {
+    clearButton.classList.add('hidden');
+  }
+  filterPreflightTables();
+}
+
+// Filter scripts in preflight selector
+function filterPreflightScripts() {
+  const input = document.getElementById('preflight-scripts-search');
+  const clearButton = document.getElementById('preflight-scripts-clear');
+  const list = document.getElementById('preflight-scripts');
+  if (!input || !list) return;
+
+  const term = (input.value || '').toLowerCase();
+  if (clearButton) {
+    if (term) clearButton.classList.remove('hidden');
+    else clearButton.classList.add('hidden');
+  }
+
+  const items = list.querySelectorAll('.preflight-item');
+  items.forEach(item => {
+    const nameEl = item.querySelector('.item-name');
+    const name = (nameEl ? nameEl.textContent : '').toLowerCase();
+    item.style.display = name.includes(term) ? 'flex' : 'none';
+  });
+}
+
+// Clear scripts search
+function clearPreflightScriptsSearch() {
+  const input = document.getElementById('preflight-scripts-search');
+  const clearButton = document.getElementById('preflight-scripts-clear');
+  if (input) {
+    input.value = '';
+    input.focus();
+  }
+  if (clearButton) {
+    clearButton.classList.add('hidden');
+  }
+  filterPreflightScripts();
 }
 
 // Create connection from preflight selections
@@ -3324,6 +3406,10 @@ window.updateDatabaseSelection = updateDatabaseSelection;
 window.selectAllTables = selectAllTables;
 window.selectAllScripts = selectAllScripts;
 window.updateConnectionPreview = updateConnectionPreview;
+window.filterPreflightTables = filterPreflightTables;
+window.filterPreflightScripts = filterPreflightScripts;
+window.clearPreflightTablesSearch = clearPreflightTablesSearch;
+window.clearPreflightScriptsSearch = clearPreflightScriptsSearch;
 window.createConnectionFromPreflight = createConnectionFromPreflight;
 window.toggleToolEnabled = toggleToolEnabled;
 window.showToast = showToast;
