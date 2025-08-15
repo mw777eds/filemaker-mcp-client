@@ -613,7 +613,7 @@ function processToolExecutionResponse(result) {
   // List of developer tools that should show toast notifications
   const developerToolNames = ['retrieve_profile', 'get_connections', 'add_connection', 'remove_connection', 
      'get_tools', 'update_tool', 'refresh_connection', 'preflight_connection',
-     'create_static_token', 'remove_static_token', 'update_persona'];
+     'create_static_token', 'remove_static_token', 'update_persona', 'deploy_context', 'list_hubs'];
   
   const isDeveloperTool = developerToolNames.includes(toolName);
   
@@ -679,7 +679,7 @@ function processToolsResponse(result) {
     // Separate developer tools from connection tools
     const developerToolNames = ['retrieve_profile', 'get_connections', 'add_connection', 'remove_connection', 
        'get_tools', 'update_tool', 'refresh_connection', 'preflight_connection',
-       'create_static_token', 'remove_static_token', 'update_persona'];
+       'create_static_token', 'remove_static_token', 'update_persona', 'deploy_context', 'list_hubs'];
     
     const developerTools = tools.filter(tool => developerToolNames.includes(tool.name))
       .sort((a, b) => a.name.localeCompare(b.name));
@@ -904,7 +904,7 @@ function generateToolForm(tool) {
     <div class="tool-info">
       <div class="tool-info-header">
         <h4>${tool.name}</h4>
-        ${(['retrieve_profile','get_connections','add_connection','remove_connection','get_tools','update_tool','refresh_connection','preflight_connection','create_static_token','remove_static_token','update_persona'].includes(tool.name)) ? '' : `<button type="button" class="edit-tool-btn" onclick="editToolById('${tool.ID || ''}', '${tool.name}')">Edit</button>`}
+        ${(['retrieve_profile','get_connections','add_connection','remove_connection','get_tools','update_tool','refresh_connection','preflight_connection','create_static_token','remove_static_token','update_persona','deploy_context','list_hubs'].includes(tool.name)) ? '' : `<button type="button" class="edit-tool-btn" onclick="editToolById('${tool.ID || ''}', '${tool.name}')">Edit</button>`}
       </div>
       <pre class="tool-description">${tool.description}</pre>
     </div>
@@ -1314,7 +1314,7 @@ function displayToolResult(toolName, result) {
               const orphanedTools = parsedContent.filter(tool => 
                 !['retrieve_profile', 'get_connections', 'add_connection', 'remove_connection', 
                   'get_tools', 'update_tool', 'refresh_connection', 'preflight_connection',
-                  'create_static_token', 'remove_static_token', 'update_persona'].includes(tool.name || tool.Name)
+                  'create_static_token', 'remove_static_token', 'update_persona', 'deploy_context', 'list_hubs'].includes(tool.name || tool.Name)
               );
               
               if (orphanedTools.length > 0) {
@@ -3340,7 +3340,7 @@ function processGetToolsForUpdate(tools) {
   // Filter to only connection tools (tools with IDs that aren't developer tools)
   const developerToolNames = ['retrieve_profile', 'get_connections', 'add_connection', 'remove_connection', 
      'get_tools', 'update_tool', 'refresh_connection', 'preflight_connection',
-     'create_static_token', 'remove_static_token', 'update_persona'];
+     'create_static_token', 'remove_static_token', 'update_persona', 'deploy_context', 'list_hubs'];
   
   const connectionTools = tools.filter(tool => 
     tool.ID && !developerToolNames.includes(tool.Name || tool.name)
