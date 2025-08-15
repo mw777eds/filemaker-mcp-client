@@ -764,6 +764,10 @@ function processToolsResponse(result) {
     }
     
     toolsList.innerHTML = toolsHTML;
+    // Reapply current tools filter (if any) so the user stays on the same found set
+    if (typeof filterAvailableTools === 'function') {
+      filterAvailableTools();
+    }
     logMessage(`Discovered ${tools.length} tools (${developerTools.length} developer, ${connectionTools.length} connection)`, "success");
     
     // Log all connection tool names for debugging missing scripts
