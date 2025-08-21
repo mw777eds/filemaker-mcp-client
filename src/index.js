@@ -29,6 +29,24 @@ let keepAliveInterval = null;
 let reconnectAttempts = 0;
 let maxReconnectAttempts = 5;
 
+// Centralized developer tool names (includes legacy and new names)
+const DEVELOPER_TOOL_NAMES = [
+  'get_user_profile', 'retrieve_profile',
+  'get_connections',
+  'add_connection',
+  'remove_connection',
+  'get_connection_based_tools', 'get_tools',
+  'update_connection_based_tool', 'update_tool',
+  'refresh_connection',
+  'preflight_connection',
+  'create_static_token',
+  'remove_static_token',
+  'update_persona',
+  'transition_context', 'deploy_context',
+  'list_hubs',
+  'get_context_details'
+];
+
 // Track pending script calls for timeout handling
 let pendingScriptCalls = new Map();
 const SCRIPT_CALL_TIMEOUT = 30000; // 30 seconds
@@ -611,11 +629,7 @@ function processToolExecutionResponse(result) {
   pendingToolRequests.delete(result.id); // Clean up
   
   // List of developer tools that should show toast notifications
-  const developerToolNames = ['retrieve_profile', 'get_connections', 'add_connection', 'remove_connection', 
-     'get_tools', 'update_tool', 'refresh_connection', 'preflight_connection',
-     'create_static_token', 'remove_static_token', 'update_persona', 'deploy_context', 'list_hubs'];
-  
-  const isDeveloperTool = developerToolNames.includes(toolName);
+  const isDeveloperTool = DEVELOPER_TOOL_NAMES.includes(toolName);
   
   // Only display result if requested (not for silent calls like toggle)
   if (displayResult) {
@@ -639,7 +653,7 @@ function processToolExecutionResponse(result) {
       showToast(`${toolName} updated successfully`, "success");
       
       // Special handling for get_tools when loading for update_tool
-      if (toolName === 'get_tools' && window.loadingForUpdateTool) {
+      if ((toolName === 'get_connection_based_tools' || toolName === 'get_tools') && window.loadingForUpdateTool) {
         window.loadingForUpdateTool = false;
         
         // Parse the tools data and populate the update_tool selector
@@ -677,13 +691,9 @@ function processToolsResponse(result) {
     discoveredTools = tools; // Store tools globally
     
     // Separate developer tools from connection tools
-    const developerToolNames = ['retrieve_profile', 'get_connections', 'add_connection', 'remove_connection', 
-       'get_tools', 'update_tool', 'refresh_connection', 'preflight_connection',
-       'create_static_token', 'remove_static_token', 'update_persona', 'deploy_context', 'list_hubs'];
-    
-    const developerTools = tools.filter(tool => developerToolNames.includes(tool.name))
+    const developerTools = tools.filter(tool => DEVELOPER_TOOL_NAMES.includes(tool.name))
       .sort((a, b) => a.name.localeCompare(b.name));
-    const connectionTools = tools.filter(tool => !developerToolNames.includes(tool.name))
+    const connectionTools = tools.filter(tool => !DEVELOPER_TOOL_NAMES.includes(tool.name))
       .sort((a, b) => a.name.localeCompare(b.name));
     
     // Log all tools to ensure none are being filtered out
@@ -857,13 +867,13 @@ function callGetToolsForComplete() {
     id: Date.now(),
     method: "tools/call",
     params: {
-      name: "get_tools",
+      name: "get_connection_based_tools",
       arguments: {}
     }
   };
   
   // Track this request
-  pendingToolRequests.set(getToolsRequest.id, { toolName: 'get_tools', params: {} });
+  pendingToolRequests.set(getToolsRequest.id, { toolName: 'get_connection_based_tools', params: {} });
   
   fetch(messagesUrl, {
     method: 'POST',
@@ -884,13 +894,13 @@ function callGetToolsForComplete() {
   })
   .then(text => {
     if (text === "Accepted") {
-      logMessage("get_tools request sent, waiting for complete tool list...", "info");
+      logMessage("get_connection_based_tools request sent, waiting for complete tool list...", "info");
     } else {
-      logMessage(`Unexpected get_tools response: ${text}`, "error");
+      logMessage(`Unexpected get_connection_based_tools response: ${text}`, "error");
     }
   })
   .catch(error => {
-    logMessage(`get_tools error: ${error.message}`, "error");
+    logMessage(`get_connection_based_tools error: ${error.message}`, "error");
   });
 }
 
@@ -912,7 +922,7 @@ function generateToolForm(tool) {
   `;
   
   // Special handling for update_tool - replace entire form with selector
-  if (tool.name === 'update_tool') {
+  if (tool.name === 'update_connection_based_tool' || tool.name === 'update_tool') {
     return `
       <div class="tool-info">
         <h4>${tool.name}</h4>
@@ -1258,7 +1268,7 @@ function displayToolResult(toolName, result) {
           displayResult = parsedContent;
           
           // Log specific messages based on tool type
-          if (toolName === 'get_tools') {
+          if (toolName === 'get_connection_based_tools' || toolName === 'get_tools') {
             logMessage(`Found ${parsedContent.length} tools in get_tools response`, "info");
             
             // Log tool names for debugging
@@ -1279,7 +1289,7 @@ function displayToolResult(toolName, result) {
                 logMessage(`${connName}: ${scriptCount} scripts, ${tableCount} tables`, "info");
               });
             }
-          } else if (toolName === 'get_tools') {
+          } else if (toolName === 'get_connection_based_tools' || toolName === 'get_tools') {
             // Process get_tools response - this has the complete list with IDs and enabled status
             if (Array.isArray(parsedContent) && parsedContent.length > 0) {
               // LOG THE RAW RESPONSE BEFORE PROCESSING
@@ -1312,9 +1322,7 @@ function displayToolResult(toolName, result) {
               
               // Check for orphaned tools (tools that exist but have no parent connection)
               const orphanedTools = parsedContent.filter(tool => 
-                !['retrieve_profile', 'get_connections', 'add_connection', 'remove_connection', 
-                  'get_tools', 'update_tool', 'refresh_connection', 'preflight_connection',
-                  'create_static_token', 'remove_static_token', 'update_persona', 'deploy_context', 'list_hubs'].includes(tool.name || tool.Name)
+                !DEVELOPER_TOOL_NAMES.includes(tool.name || tool.Name)
               );
               
               if (orphanedTools.length > 0) {
@@ -1324,7 +1332,7 @@ function displayToolResult(toolName, result) {
                 logMessage(`Use update_tool to disable these tools or check for missing connections`, "info");
               }
             }
-          } else if (toolName === 'retrieve_profile') {
+          } else if (toolName === 'get_user_profile' || toolName === 'retrieve_profile') {
             logMessage(`Retrieved profile data successfully`, "info");
           } else {
             logMessage(`Parsed nested response for ${toolName}`, "info");
@@ -1336,7 +1344,7 @@ function displayToolResult(toolName, result) {
     }
     
     // Special tabbed interface for get_tools
-    if (toolName === 'get_tools' && Array.isArray(parsedContent)) {
+    if ((toolName === 'get_connection_based_tools' || toolName === 'get_tools') && Array.isArray(parsedContent)) {
       // Check if there's already a tab selection to preserve
       const existingActiveTab = document.querySelector('.tab-btn.active');
       const isToolListActive = existingActiveTab && existingActiveTab.textContent.includes('Tool List');
@@ -1451,7 +1459,7 @@ function showTool(toolName) {
 /* Open the Update Tool UI pre-selected to this tool (by ID or name) */
 function editToolById(toolId, toolName) {
   // Render the update_tool interface
-  showTool('update_tool');
+  showTool('update_connection_based_tool');
 
   // Stash the target so the loader can auto-select it
   window.editTargetToolId = toolId || null;
@@ -1735,7 +1743,7 @@ function disableTool(toolId, toolName) {
     };
     
     logMessage(`Disabling tool: ${toolName} (ID: ${toolId})`, "info");
-    callTool('update_tool', params);
+    callTool('update_connection_based_tool', params);
   }
 }
 
@@ -1755,7 +1763,7 @@ function deleteTool(toolId, toolName) {
       Title: "DELETED"
     };
     
-    callTool('update_tool', params);
+    callTool('update_connection_based_tool', params);
   }
 }
 
@@ -2238,7 +2246,7 @@ function updateToolFromEditor(event, toolId) {
   logMessage(`Updating tool ${toolId} with new properties`, "info");
   
   // Use silent tool call to avoid showing result in inspector
-  callToolSilently('update_tool', params);
+  callToolSilently('update_connection_based_tool', params);
   
   // Close the editor after submitting
   const toolName = discoveredTools.find(t => t.ID === toolId)?.name || discoveredTools.find(t => t.ID === toolId)?.Name;
@@ -2935,7 +2943,7 @@ function toggleToolEnabled(event, toolId, toolName, currentEnabled) {
   logMessage(`${newEnabled ? 'Enabling' : 'Disabling'} tool: ${toolName} (ID: ${toolId})`, "info");
   
   // Call update_tool but don't display the result in the inspector
-  callToolSilently('update_tool', params);
+  callToolSilently('update_connection_based_tool', params);
   
   // Update the UI immediately for better UX
   const enabledSpan = event.target;
@@ -3324,7 +3332,7 @@ function loadConnectionToolsForUpdate() {
   logMessage("Loading connection tools for update...", "info");
   
   // Call get_tools to get complete list with IDs
-  callToolSilently('get_tools', {});
+  callToolSilently('get_connection_based_tools', {});
   
   // Store a flag to know we're loading for update_tool
   window.loadingForUpdateTool = true;
@@ -3338,12 +3346,8 @@ function processGetToolsForUpdate(tools) {
   if (!selectorContainer || !toolSelector) return;
   
   // Filter to only connection tools (tools with IDs that aren't developer tools)
-  const developerToolNames = ['retrieve_profile', 'get_connections', 'add_connection', 'remove_connection', 
-     'get_tools', 'update_tool', 'refresh_connection', 'preflight_connection',
-     'create_static_token', 'remove_static_token', 'update_persona', 'deploy_context', 'list_hubs'];
-  
   const connectionTools = tools.filter(tool => 
-    tool.ID && !developerToolNames.includes(tool.Name || tool.name)
+    tool.ID && !DEVELOPER_TOOL_NAMES.includes(tool.Name || tool.name)
   );
   
   if (connectionTools.length === 0) {
@@ -3478,7 +3482,7 @@ function executeUpdateTool(event, toolId) {
   logMessage(`Updating tool ${toolId} with parameters: ${JSON.stringify(params)}`, "info");
   
   // Execute the update_tool
-  callTool('update_tool', params);
+  callTool('update_connection_based_tool', params);
   
   // Clear the form after successful submission
   setTimeout(() => {
