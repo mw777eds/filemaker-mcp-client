@@ -62,6 +62,64 @@ async function apiFetch(path, opts = {}) {
 window.apiFetch = apiFetch;
 window.MCP_BASE = MCP_BASE;
 
+// Minimal Phase 2 — Context helpers
+
+function updateStatusBar() {
+  const modeEl = document.getElementById('mode-info');
+  if (modeEl) {
+    modeEl.textContent = `Mode: ${CLIENT_MODE}${ORG_ID ? ' | Org: ' + ORG_ID : ''}${CTX_ID ? ' | Context: ' + CTX_ID : ''}`;
+  }
+}
+
+async function listContexts() {
+  try {
+    const data = await apiFetch('/ctx');
+    logMessage('List Contexts response:\n' + JSON.stringify(data, null, 2), 'info');
+
+    // Try to normalize possible shapes
+    let arr = Array.isArray(data) ? data : (data && (data.Data || data.items || data.contexts)) || [];
+    if (!Array.isArray(arr)) arr = [];
+
+    showToast(`Found ${arr.length} contexts`, 'success');
+    return arr;
+  } catch (e) {
+    logMessage(`List contexts failed: ${e.message}`, 'error');
+    showToast('Failed to load contexts', 'error');
+    return [];
+  }
+}
+
+async function selectContext() {
+  const contexts = await listContexts();
+
+  const options = contexts.map(item => {
+    const id = item?.ID ?? item?.Id ?? item?.id ?? item;
+    const name = item?.Name ?? item?.name ?? '';
+    const idStr = id != null ? String(id) : '';
+    return idStr ? { id: idStr, label: name ? `${idStr} — ${name}` : idStr } : null;
+  }).filter(Boolean);
+
+  const defaultId = options[0]?.id || (CTX_ID || '');
+  const promptMsg = options.length
+    ? `Enter Context ID (or pick one below):\n${options.map(o => '- ' + o.label).join('\n')}`
+    : 'Enter Context ID';
+
+  const entered = prompt(promptMsg, defaultId);
+  if (entered && entered.trim()) {
+    CTX_ID = entered.trim();
+    updateStatusBar();
+    logMessage(`Selected Context ID: ${CTX_ID}`, 'success');
+    showToast(`Context set: ${CTX_ID}`, 'success');
+  } else {
+    logMessage('Context selection canceled or empty', 'info');
+  }
+}
+
+// Expose helpers
+window.updateStatusBar = updateStatusBar;
+window.listContexts = listContexts;
+window.selectContext = selectContext;
+
 // Store discovered tools globally
 let discoveredTools = [];
 let fmToolsData = []; // Store FileMaker tools data
@@ -144,6 +202,7 @@ function initializeUI() {
           <div class="section-header">
             <h3>Available Tools</h3>
             <div class="header-controls">
+              <button onclick="selectContext()" id="select-context-btn">Select Context</button>
               <button onclick="getFMTools()" id="get-fm-tools-btn">Get FM Tools</button>
               <button onclick="discoverTools()">Refresh Tools</button>
             </div>
@@ -195,7 +254,7 @@ function initializeUI() {
       
       <div class="status-bar">
         <span>Server: ${MCP_SERVER}</span>
-        <span>Mode: ${CLIENT_MODE}${ORG_ID ? ' | Org: ' + ORG_ID : ''}${CTX_ID ? ' | Context: ' + CTX_ID : ''}</span>
+        <span id="mode-info">Mode: ${CLIENT_MODE}${ORG_ID ? ' | Org: ' + ORG_ID : ''}${CTX_ID ? ' | Context: ' + CTX_ID : ''}</span>
         <span id="connection-status">Connecting...</span>
       </div>
     `;
