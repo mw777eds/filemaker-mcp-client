@@ -584,6 +584,18 @@ function initializeUI() {
               <button onclick="discoverTools()">Refresh Tools</button>
             </div>
           </div>
+          <div class="branches-section">
+            <div class="section-header">
+              <h3>Branches</h3>
+              <div class="header-controls">
+                <button onclick="refreshBranches()" id="refresh-branches-btn" ${CTX_ID ? '' : 'disabled'}>Refresh Branches</button>
+              </div>
+            </div>
+            <div id="branches-list" class="branches-list">
+              ${CTX_ID ? '<div class="loading">Click "Refresh Branches" to load branches</div>' : '<div class="no-tools">Select a Context to view branches</div>'}
+            </div>
+          </div>
+
           <div style="margin-bottom: 12px;">
             <div class="search-container">
               <input type="text" id="available-tools-search" placeholder="Search tools..." 
