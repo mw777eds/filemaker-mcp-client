@@ -1,39 +1,111 @@
 📄 SPECIFICATION — FileMaker MCP Web Viewer Client
 
-(with SSE, Dynamic Tool Discovery, Generic Tool Invocation, and Dual-Mode Operation)
+(SSE, Dynamic Tool Discovery, Generic Tool Invocation, Dual-Mode Operation, and Context/Branch Management)
+
+⸻
+
+Project Status — Completed (Phase 1)
+The current Web Viewer client implements:
+- Initialization and configuration
+  - initializeClient(json) accepts MCP_SERVER, AUTH_TOKEN, AUTH_TYPE ('Bearer' | 'Static', defaults to Bearer), and MODE ('management' | 'usage').
+  - Stores FileMaker connection hints (SERVER, USERNAME, PASSWORD, DATABASE) in window.FM_CONFIG for UX auto-fill.
+- SSE connection with Authorization
+  - Uses fetch streaming with Accept: text/event-stream to connect to MCP_SERVER (which should point to the SSE endpoint).
+  - Parses data: lines, extracts sessionId from .../messages?sessionId=..., and handles JSON-RPC tool responses.
+  - Keep-alive pings via POST /messages with method "ping"; exponential backoff reconnection on errors.
+- Tool discovery and merge
+  - Sends JSON-RPC tools/list to get enabled tools.
+  - Calls get_connection_based_tools to fetch the complete list (including disabled) with IDs, then merges both.
+  - Separates developer tools from connection tools and renders categories in the left pane.
+- Tool inspector and execution
+  - Generates dynamic forms from inputSchema; executes tools via JSON-RPC tools/call.
+  - Renders results with collapsible JSON, provides a tabbed view for get_tools, and a preflight connection builder.
+  - Supports update_connection_based_tool via inline editors, right-click enable/disable, and FM-driven updates.
+- FileMaker integration
+  - fmCallScript bridges to FileMaker via PerformScript/PerformScriptWithOption and webkit messageHandlers.
+  - receiveFMToolsData() updates and displays FileMaker tool metadata to assist editing.
+- UX and resilience
+  - Activity log with collapsible entries, toast notifications, copy-to-clipboard, draggable gutters, search/filter across lists.
+  - Robust error handling, timeouts for FM script callbacks, and reconnection logic.
+
+⸻
+
+New — Phase 2: Context & Branches Management (Planned)
+Goal
+Add first-class UI and REST integration for Context and Branch management per claris-mcp-0.5.0.yaml, alongside the existing Tools workflow.
+
+Endpoints to use
+- Context
+  - GET /ctx — List contexts
+  - GET /ctx/{ctxId} — Get context details
+  - (Optional) GET /org/{orgId}/ctx/{ctxId}/sse — Context SSE
+- Branches
+  - GET /ctx/{ctxId}/branch — List branches
+  - POST /ctx/{ctxId}/branch — Create branch
+  - PATCH /ctx/{ctxId}/branch/{branchId} — Update branch (Phase: development | testing | deployment)
+  - DELETE /ctx/{ctxId}/branch/{branchId} — Remove branch
+  - GET /org/{orgId}/ctx/{ctxId}/branch/{branchId}/sse — Branch SSE stream
+
+How it fits the current UI
+- Left panel: new "Context & Branches" category above "Available Tools"
+  - Header controls: Select Context, Refresh Branches, Create Branch
+  - Branch List: rows show Name/ID, Phase, and timestamps; actions:
+    - Watch Events (opens SSE viewer in the inspector)
+    - Change Phase (dropdown -> PATCH)
+    - Delete (confirm -> DELETE)
+- Middle panel (Inspector): when a branch is selected
+  - Summary: ID, Name, Phase, created/updated
+  - Controls: Phase dropdown (PATCH), Watch Events toggle (SSE stream)
+  - Events sub-log: renders SSE lines using existing JSON viewer/log styles
+- Right panel (Activity Log): continues to capture all REST/SSE actions
+- Status bar: optionally shows Context: {ctxId} and Org: {orgId}
+
+Configuration and state
+- initializeClient accepts optional ORG_ID and CTX_ID; if absent, the UI offers "Select Context" (powered by GET /ctx).
+- Compute REST base as MCP_BASE = MCP_SERVER.replace('/sse', '') for non-SSE requests, reusing the existing auth header logic.
+
+Error handling
+- Surface HTTP status and response bodies in the Activity Log and toasts.
+- Cancel branch SSE streams on navigation/disconnect; auto-retry is user-initiated to avoid runaway streams.
+
+Out of scope for this phase
+- REST-based Tool CRUD endpoints (GET/PATCH/DELETE /ctx/{ctxId}/tool[/...]) remain unused because the app uses JSON-RPC tools/call.
+- DELETE /ctx/{ctxId} (Context deletion).
+- Context SSE (org/ctx/{ctxId}/sse) is optional and can follow the same mechanism as Branch SSE.
 
 ⸻
 
 Purpose
 
 Create a robust Web Viewer-based MCP client for FileMaker that:
-	•	Operates in two distinct modes: Server Management Mode and Tool Usage Mode
-	•	Listens for tool calls from the MCP server via SSE
-	•	Allows FileMaker to call any tool on the MCP server (including server admin and data tools)
-	•	Discovers all tools dynamically
-	•	Loads configuration dynamically from FileMaker on startup
-	•	Supports robust error handling and reconnect logic
+- Operates in two distinct modes: Server Management Mode and Tool Usage Mode
+- Listens for tool calls from the MCP server via SSE
+- Allows FileMaker to call any tool on the MCP server (including server admin and data tools)
+- Discovers all tools dynamically
+- Loads configuration dynamically from FileMaker on startup
+- Supports robust error handling and reconnect logic
+- Manages Contexts and Branches via MCP REST endpoints (Phase 2)
 
 ⸻
 
 Operating Modes
 
 Server Management Mode
-	•	Activated when server has management tools like retrieve_profile, update_profile, etc.
-	•	Full UI for interacting with and testing MCP server tools
-	•	Tool discovery and testing interface
-	•	Real-time tool call monitoring and debugging
-	•	Manual tool invocation capabilities
-	•	Status displays and error reporting
+- Activated when server exposes management tools (e.g., retrieve_profile, update_persona, etc.)
+- Full UI for interacting with and testing MCP server tools
+- Tool discovery and testing interface
+- Real-time tool call monitoring and debugging
+- Manual tool invocation capabilities
+- Status displays and error reporting
 
 Tool Usage Mode
-	•	Activated when server has application-specific tools (non-management)
-	•	Minimal UI focused on debugging and status
-	•	Primarily handles SSE tool calls from server
-	•	Limited interactive capabilities
-	•	Streamlined for production use
+- Activated when server has application-specific tools (non-management)
+- Minimal UI focused on debugging and status
+- Primarily handles SSE tool calls from server
+- Limited interactive capabilities
+- Streamlined for production use
 
-Mode detection is currently manual but can be automated by checking for presence of management tools like retrieve_profile.
+Mode detection can be automated by checking for presence of management tools like retrieve_profile.
 
 ⸻
 
@@ -44,153 +116,82 @@ Inbound	MCP → Web Viewer (SSE) → FileMaker Script	Receives tool calls in rea
 Outbound	FileMaker Script → Web Viewer → MCP	Calls tools generically with arbitrary params and returns results.
 Discovery	FileMaker Script → Web Viewer → MCP	Loads tool definitions dynamically for UI and agentic purposes.
 Config	Web Viewer → FileMaker Script → Web Viewer	Client requests config from FileMaker; FileMaker returns as JSON.
+Context/Branches	Web Viewer → MCP (REST)	UI-managed Context and Branch operations (list/create/update/delete, SSE).
 
 ⸻
 
 Dynamic Configuration via FileMaker
 
 On Web Viewer load:
-	•	FileMaker calls initializeClient(json) in the Web Viewer, passing:
+- FileMaker calls initializeClient(json) in the Web Viewer, passing a JSON like:
 
 {
-  "MCP_SERVER": "https://mcp.connect.claris.com",
-  "AUTH_TOKEN": "Bearer xxxxx",
-  "MODE": "management"
+  "MCP_SERVER": "https://mcp.connect.claris.com/sse",
+  "AUTH_TOKEN": "xxxxx",
+  "AUTH_TYPE": "Bearer",
+  "MODE": "management",
+  "ORG_ID": "01",
+  "CTX_ID": "",
+  "SERVER": "https://filemaker.example.com",
+  "USERNAME": "fm-user",
+  "PASSWORD": "••••••••",
+  "DATABASE": "MyApp"
 }
 
-	•	The config shape is { "MCP_SERVER": string, "AUTH_TOKEN": string, "MODE": "management" | "usage" }
-	•	MCP_SERVER should be the base URL without /sse suffix
-	•	MODE determines UI complexity and available features
+- Config shape:
+  - MCP_SERVER: string (SSE endpoint URL; e.g., .../sse)
+  - AUTH_TOKEN: string (raw token, without "Bearer " prefix)
+  - AUTH_TYPE: "Bearer" | "Static" (default "Bearer")
+  - MODE: "management" | "usage"
+  - ORG_ID, CTX_ID: optional; used by Context/Branches UI
+  - SERVER, USERNAME, PASSWORD, DATABASE: optional; used to prefill FileMaker-specific tool forms
+- The client:
+  - Connects to MCP_SERVER via SSE with Authorization header.
+  - Derives REST base as MCP_SERVER.replace('/sse','') for POST /messages and REST endpoints.
 
 ⸻
 
-JS Module — Main Structure
+JS Module — Main Structure (Overview)
 
-(All JS will be embedded in the Web Viewer using jsinFM.)
-
-let MCP_SERVER = null;
-let AUTH_TOKEN = null;
-let CLIENT_MODE = null;
-let sse = null;
-
-function initializeClient(configJson) {
-  try {
-    const config = JSON.parse(configJson);
-    MCP_SERVER = config.MCP_SERVER;
-    AUTH_TOKEN = config.AUTH_TOKEN || "";
-    CLIENT_MODE = config.MODE || "usage";
-    
-    initializeUI(CLIENT_MODE);
-    connectSSE();
-    refreshToolList();
-  } catch (e) {
-    fmCallScript("HandleMCP_Error", "Invalid config: " + e.message);
-  }
-}
-
-function initializeUI(mode) {
-  const container = document.getElementById('mcp-container');
-  if (mode === 'management') {
-    container.innerHTML = getManagementModeUI();
-  } else {
-    container.innerHTML = getUsageModeUI();
-  }
-}
-
-function connectSSE(retryMs = 5000) {
-  if (!MCP_SERVER) {
-    fmCallScript("HandleMCP_Error", "Missing MCP_SERVER in config.");
-    return;
-  }
-  fetch(`${MCP_SERVER}`, {
-    method: 'GET',
-    headers: {
-      'Authorization': AUTH_TOKEN,
-      'Accept': 'text/event-stream',
-      'Cache-Control': 'no-cache'
-    }
-  }).then(response => {
-    const reader = response.body.getReader();
-    const decoder = new TextDecoder();
-    function read() {
-      reader.read().then(({ done, value }) => {
-        if (done) return;
-        const event = decoder.decode(value);
-        fmCallScript("HandleMCP_ToolCall", event);
-        read();
-      });
-    }
-    read();
-    logToFileMaker("SSE connected");
-  }).catch(err => {
-    logToFileMaker("SSE error, reconnecting...");
-    setTimeout(() => connectSSE(Math.min(retryMs * 2, 30000)), retryMs);
-  });
-}
-
-function refreshToolList() {
-  fetch(`${MCP_SERVER}`, {
-    headers: { Authorization: AUTH_TOKEN }
-  }).then(res => res.json())
-    .then(tools => fmCallScript("HandleMCP_ToolList", JSON.stringify(tools)))
-    .catch(err => fmCallScript("HandleMCP_Error", err.message));
-}
-
-function callToolFromFileMaker(jsonString) {
-  fetch(`${MCP_SERVER}`, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      "Authorization": AUTH_TOKEN
-    },
-    body: jsonString
-  }).then(res => res.json())
-    .then(result => fmCallScript("HandleMCP_ToolResponse", JSON.stringify(result)))
-    .catch(err => fmCallScript("HandleMCP_Error", err.message));
-}
-
-function fmCallScript(scriptName, param) {
-  if (window.FM && typeof window.FM.PerformScript === "function") {
-    FM.PerformScript(scriptName, param);
-  } else if (window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers[scriptName]) {
-    window.webkit.messageHandlers[scriptName].postMessage(param);
-  } else {
-    console.error("FileMaker script callback failed: " + scriptName);
-  }
-}
-
-function logToFileMaker(msg) {
-  fmCallScript("HandleMCP_Log", msg);
-}
-
-window.onload = () => fmCallScript("RequestMCPClientConfig", "");
+- initializeClient: sets globals, renders UI, connects SSE, and triggers tool discovery.
+- connectSSE: fetch streaming with Authorization, session tracking, keep-alives, backoff reconnection.
+- discoverTools: JSON-RPC tools/list, then get_connection_based_tools, merged for full fidelity including IDs/Enabled flags.
+- callTool/tools/call: generic tool invocation (visible and silent modes), response routing, and inspector rendering.
+- UI: three-panel layout (Tools/Inspector/Activity Log), search/filter, JSON viewer with copy, draggable gutters, toasts.
+- FileMaker bridge: fmCallScript and receiveFMToolsData for bidirectional coordination.
 
 ⸻
 
 FileMaker Script Contract
 
-Explicit details maintained as originally specified, including script names, triggers, and purpose.
+- The Web Viewer can request configuration and report logs/errors back to FileMaker.
+- Script names used by the bridge are stable (e.g., RequestMCPClientConfig, HandleMCP_ToolList, HandleMCP_ToolResponse, HandleMCP_Error, HandleMCP_Log, GetFMTools).
+- The JS layer supports both PerformScript/PerformScriptWithOption and webkit messageHandlers.
 
 ⸻
 
 Error and Edge-Case Handling
-	•	Missing Config: JS reports error to FileMaker; Web Viewer remains idle.
-	•	SSE Error: Will auto-retry with exponential backoff.
-	•	HTTP Error on Tool Call/Discovery: JS passes HTTP status/error body to FileMaker for display/logging.
-	•	Bad JSON (from FM or server): JS traps and reports as error.
-	•	Web Viewer environment: fmCallScript supports both modern (FM.PerformScript) and legacy (window.webkit.messageHandlers) bridge methods for maximum compatibility.
+- Missing Config: JS reports error to FileMaker; Web Viewer remains idle.
+- SSE Error: Will auto-retry with exponential backoff and bounded attempts; keep-alives reduce idle disconnects.
+- HTTP Error on Tool Call/Discovery: JS logs HTTP status and body; toasts inform the user.
+- Bad JSON (from FM or server): JS traps and reports as error with helpful messages for JSON fields.
+- Web Viewer environment: fmCallScript supports modern and legacy bridges for maximum compatibility.
 
 ⸻
 
 Developer Handoff & UX
-	•	Inject HTML/JS via jsinFM.
-	•	Dynamically request configuration from FileMaker.
-	•	Avoid hardcoding tool names, schemas, or server addresses.
-	•	Calls are dynamic based on runtime discovery.
+- Inject HTML/JS via jsinFM.
+- Dynamically request configuration from FileMaker.
+- Avoid hardcoding tool names, schemas, or server addresses.
+- Calls are dynamic based on runtime discovery.
+- Context & Branches UI reuses existing components (log, JSON viewer, inspector patterns) for consistency.
 
 ⸻
 
 Optional Improvements
-	•	Enhance error payload details.
-	•	Add UI-based logging.
-	•	Document JSON payloads and responses explicitly.
+- Enhance error payload details (include correlation IDs, timings).
+- Expand UI-based logging (filters, export).
+- Document JSON payloads and responses explicitly with sample schemas.
+- Persist selected Context/Branch across sessions (e.g., via FileMaker or localStorage).
+- Add Context deletion and optional Context SSE viewer.
+- Provide REST-based Tool CRUD as an advanced alternative to JSON-RPC when appropriate.
