@@ -484,9 +484,14 @@ function showCopySuccess(btn) {
   }, 1500);
 }
 
-function showManualCopyInstructions(jsonText) {
-  // Create a modal-like overlay for manual copy
+function showManualCopyInstructions(text, title = 'Copy Content', message = 'Use the Copy button or select and copy the text below.') {
+  // Remove any existing copy modal
+  const existing = document.getElementById('copy-modal-overlay');
+  if (existing) existing.remove();
+
+  // Create a modal-like overlay for copy-friendly UX
   const overlay = document.createElement('div');
+  overlay.id = 'copy-modal-overlay';
   overlay.style.cssText = `
     position: fixed;
     top: 0;
@@ -505,28 +510,91 @@ function showManualCopyInstructions(jsonText) {
     background: white;
     padding: 20px;
     border-radius: 8px;
-    max-width: 80%;
-    max-height: 80%;
+    width: min(700px, 90vw);
+    max-height: 80vh;
     overflow: auto;
     box-shadow: 0 4px 20px rgba(0, 0, 0, 0.3);
   `;
+  modal.setAttribute('data-copy-modal', '1');
   
   modal.innerHTML = `
-    <h3 style="margin-top: 0;">Manual Copy Required</h3>
-    <p>Automatic copying failed. Please manually copy the JSON below:</p>
-    <textarea readonly style="width: 100%; height: 200px; font-family: monospace; font-size: 12px; margin: 10px 0;">${jsonText}</textarea>
-    <div style="text-align: right;">
-      <button onclick="this.closest('[style*=fixed]').remove()" style="padding: 8px 16px; background: #495057; color: white; border: none; border-radius: 4px; cursor: pointer;">Close</button>
+    <h3 style="margin: 0 0 12px 0; color: #495057;">${title}</h3>
+    <p style="margin: 0 0 12px 0; color: #6c757d; font-size: 13px;">${message}</p>
+    <textarea id="copy-modal-textarea" readonly style="width: 100%; height: 220px; box-sizing: border-box; font-family: monospace; font-size: 12px; margin: 8px 0 12px 0; padding: 8px; background: #f8f9fa; border: 1px solid #e9ecef; border-radius: 4px;"></textarea>
+    <div style="display: flex; gap: 8px; justify-content: flex-end;">
+      <button onclick="copyFromOpenCopyModal()" style="padding: 8px 16px; background: #495057; color: white; border: none; border-radius: 4px; cursor: pointer;">Copy</button>
+      <button onclick="document.getElementById('copy-modal-overlay').remove()" style="padding: 8px 16px; background: #6c757d; color: white; border: none; border-radius: 4px; cursor: pointer;">Cancel</button>
     </div>
   `;
   
   overlay.appendChild(modal);
   document.body.appendChild(overlay);
-  
-  // Select the text in the textarea
-  const textareaInModal = modal.querySelector('textarea');
-  textareaInModal.focus();
-  textareaInModal.select();
+
+  // Fill and pre-select content for convenience
+  const textareaInModal = modal.querySelector('#copy-modal-textarea');
+  if (textareaInModal) {
+    textareaInModal.value = text || '';
+    textareaInModal.focus();
+    textareaInModal.select();
+  }
+}
+
+// Copy handler for the modal (uses a click event = trusted user activation)
+function copyFromOpenCopyModal() {
+  const textarea = document.querySelector('#copy-modal-textarea');
+  if (!textarea) return;
+  const content = textarea.value || '';
+
+  if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+    navigator.clipboard.writeText(content).then(() => {
+      const overlay = document.getElementById('copy-modal-overlay');
+      if (overlay) overlay.remove();
+      showToast('Copied to clipboard', 'success', 1500);
+    }).catch(() => {
+      // Fallback: use a temporary textarea
+      const temp = document.createElement('textarea');
+      temp.value = content;
+      temp.style.position = 'fixed';
+      temp.style.left = '0';
+      temp.style.top = '0';
+      temp.style.opacity = '0';
+      document.body.appendChild(temp);
+      temp.focus();
+      temp.select();
+      temp.setSelectionRange(0, temp.value.length);
+      const ok = document.execCommand('copy');
+      document.body.removeChild(temp);
+      if (ok) {
+        const overlay = document.getElementById('copy-modal-overlay');
+        if (overlay) overlay.remove();
+        showToast('Copied to clipboard', 'success', 1500);
+      } else {
+        // As a last resort, keep the text selected for manual copy
+        showToast('Select and copy the text manually', 'info', 2000);
+      }
+    });
+  } else {
+    // Fallback path for environments without navigator.clipboard
+    const temp = document.createElement('textarea');
+    temp.value = content;
+    temp.style.position = 'fixed';
+    temp.style.left = '0';
+    temp.style.top = '0';
+    temp.style.opacity = '0';
+    document.body.appendChild(temp);
+    temp.focus();
+    temp.select();
+    temp.setSelectionRange(0, temp.value.length);
+    const ok = document.execCommand('copy');
+    document.body.removeChild(temp);
+    if (ok) {
+      const overlay = document.getElementById('copy-modal-overlay');
+      if (overlay) overlay.remove();
+      showToast('Copied to clipboard', 'success', 1500);
+    } else {
+      showToast('Select and copy the text manually', 'info', 2000);
+    }
+  }
 }
 
 // Initialize waiting state on page load
@@ -1682,21 +1750,14 @@ function copyLogEntry(logId, event) {
   const fullMessageDiv = document.querySelector(`#${logId}-details .full-message`);
   if (!fullMessageDiv) return;
   
-  const content = fullMessageDiv.textContent;
+  const content = fullMessageDiv.textContent || '';
   
-  // Try modern Clipboard API first
-  if (navigator.clipboard && window.isSecureContext) {
-    navigator.clipboard.writeText(content).then(() => {
-      showToast('Log entry copied to clipboard', 'success', 1500);
-      logMessage('Log entry copied to clipboard using Clipboard API', 'info');
-    }).catch(err => {
-      logMessage(`Clipboard API failed: ${err.message}`, 'error');
-      fallbackCopyText(content);
-    });
-  } else {
-    // Fallback to older method
-    fallbackCopyText(content);
-  }
+  // Open a centered copy modal. Copy must be triggered by a user click to satisfy browser security.
+  showManualCopyInstructions(
+    content,
+    'Copy Log Entry',
+    'Use the Copy button or select and copy the text below.'
+  );
 }
 
 // Fallback copy method
@@ -3432,6 +3493,7 @@ window.clearPreflightScriptsSearch = clearPreflightScriptsSearch;
 window.createConnectionFromPreflight = createConnectionFromPreflight;
 window.toggleToolEnabled = toggleToolEnabled;
 window.showToast = showToast;
+window.copyFromOpenCopyModal = copyFromOpenCopyModal;
 // Execute update tool from the update_tool form
 function executeUpdateTool(event, toolId) {
   event.preventDefault();
