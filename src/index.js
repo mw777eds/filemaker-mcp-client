@@ -6,6 +6,9 @@ let AUTH_TYPE = 'Bearer'; // Default to Bearer
 let CLIENT_MODE = null;
 let eventSource = null;
 let isInitialized = false;
+// Context/Org identifiers (used by upcoming REST features)
+let ORG_ID = null;
+let CTX_ID = null;
 
 // Debug logging function (disabled for bug testing)
 function debugLog(message, data = null) {
@@ -19,6 +22,45 @@ function getAuthHeader() {
   }
   return `Bearer ${AUTH_TOKEN}`;
 }
+
+// REST base and helper for MCP REST API
+const MCP_BASE = () => (MCP_SERVER || '').replace('/sse', '');
+async function apiFetch(path, opts = {}) {
+  if (!MCP_SERVER || !AUTH_TOKEN) {
+    throw new Error('Client not initialized or missing auth');
+  }
+  const url = `${MCP_BASE()}${path}`;
+  const method = (opts.method || 'GET').toUpperCase();
+  const headers = {
+    'Authorization': getAuthHeader(),
+    ...(opts.body ? { 'Content-Type': 'application/json' } : {}),
+    ...(opts.headers || {})
+  };
+
+  const response = await fetch(url, { ...opts, method, headers });
+
+  const text = await response.text();
+  if (!response.ok) {
+    const msg = text || response.statusText;
+    logMessage(`API ${method} ${path} failed: HTTP ${response.status} ${msg}`, 'error');
+    throw new Error(`HTTP ${response.status}: ${msg}`);
+  }
+
+  // Try JSON first, fall back to raw text, allow 204 with null
+  let data = null;
+  if (text) {
+    try {
+      data = JSON.parse(text);
+    } catch {
+      data = text;
+    }
+  }
+  logMessage(`API ${method} ${path} succeeded`, 'success');
+  return data;
+}
+// Expose for quick manual testing
+window.apiFetch = apiFetch;
+window.MCP_BASE = MCP_BASE;
 
 // Store discovered tools globally
 let discoveredTools = [];
@@ -60,6 +102,9 @@ window.initializeClient = function(configJson) {
     AUTH_TOKEN = config.AUTH_TOKEN || "";
     AUTH_TYPE = config.AUTH_TYPE || 'Bearer';
     CLIENT_MODE = config.MODE || "usage";
+    // Optional org/context for REST endpoints
+    ORG_ID = config.ORG_ID || null;
+    CTX_ID = config.CTX_ID || null;
     
     // Store FileMaker connection details for use in tools
     window.FM_CONFIG = {
@@ -150,7 +195,7 @@ function initializeUI() {
       
       <div class="status-bar">
         <span>Server: ${MCP_SERVER}</span>
-        <span>Mode: ${CLIENT_MODE}</span>
+        <span>Mode: ${CLIENT_MODE}${ORG_ID ? ' | Org: ' + ORG_ID : ''}${CTX_ID ? ' | Context: ' + CTX_ID : ''}</span>
         <span id="connection-status">Connecting...</span>
       </div>
     `;
