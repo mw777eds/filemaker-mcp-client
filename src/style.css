@@ -1563,3 +1563,76 @@ button.secondary:hover {
   justify-content: flex-end;
   margin-top: 8px;
 }
+
+/* Branches UI */
+.branches-section {
+  margin-bottom: 12px;
+}
+
+.branches-list {
+  max-height: 220px;
+  overflow-y: auto;
+}
+
+.branch-item {
+  padding: 12px;
+  border: 1px solid #e9ecef;
+  border-radius: 4px;
+  margin-bottom: 8px;
+  background-color: #fafafa;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.branch-item:hover {
+  background-color: #f1f3f4;
+  border-color: #adb5bd;
+}
+
+.branch-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 4px;
+}
+
+.branch-id {
+  color: #495057;
+  font-size: 13px;
+  font-weight: 600;
+  font-family: monospace;
+}
+
+.branch-meta {
+  margin-top: 8px;
+  color: #6c757d;
+  font-size: 11px;
+}
+
+/* Phase pill styles */
+.phase-pill {
+  font-size: 11px;
+  padding: 2px 6px;
+  border-radius: 2px;
+  font-weight: 500;
+}
+
+.phase-implementation {
+  background-color: #e2e3ff;
+  color: #383d7c;
+}
+
+.phase-evaluation {
+  background-color: #cce5ff;
+  color: #004085;
+}
+
+.phase-deployment {
+  background-color: #d4edda;
+  color: #155724;
+}
+
+.phase-maintenance {
+  background-color: #fff3cd;
+  color: #856404;
+}

@@ -86,6 +86,16 @@ function updateContextUIIndicators() {
       btn.title = 'Select Context';
     }
   }
+  // Enable/disable Branches refresh based on Context selection
+  const refreshBtn = document.getElementById('refresh-branches-btn');
+  if (refreshBtn) {
+    refreshBtn.disabled = !CTX_ID;
+  }
+  // Update branches list placeholder when no context is set
+  const branchesList = document.getElementById('branches-list');
+  if (branchesList && !CTX_ID) {
+    branchesList.innerHTML = '<div class="no-tools">Select a Context to view branches</div>';
+  }
 }
 
 // Phase helpers — keep UI phase mirrored with the selected Context
@@ -181,6 +191,8 @@ async function autoSelectImplementationContext() {
         logMessage(`Auto-selected implementation context from list: ${CTX_ID}`, 'success');
         // Sync details (ensures Phase indicator is correct)
         loadContextDetails(CTX_ID);
+        // Load branches for this context
+        refreshBranches();
         return CTX_ID;
       }
     }
@@ -198,6 +210,8 @@ async function autoSelectImplementationContext() {
           showToast(`Auto-selected implementation context: ${CTX_ID}`, 'success', 2000);
           logMessage(`Auto-selected implementation context from details: ${CTX_ID}`, 'success');
           loadContextDetails(CTX_ID);
+          // Load branches for this context
+          refreshBranches();
           return CTX_ID;
         }
       } catch (e) {
@@ -301,6 +315,8 @@ function openContextSelectModal(contexts) {
       updateContextUIIndicators();
       // Load context details to sync phase indicator with server
       loadContextDetails(CTX_ID);
+      // Load branches for this context
+      refreshBranches();
       logMessage(`Selected Context ID: ${CTX_ID}`, 'success');
       showToast(`Context set: ${CTX_ID}`, 'success');
     }
@@ -353,6 +369,127 @@ function renderContextSelectOptions(selectEl, contexts, selectedId) {
 window.updateStatusBar = updateStatusBar;
 window.listContexts = listContexts;
 window.selectContext = selectContext;
+
+// Branches data structures and functions
+let branchesById = new Map();
+let currentBranches = [];
+
+function shortId(id) {
+  const s = String(id || '');
+  if (s.length <= 12) return s;
+  return `${s.slice(0, 6)}…${s.slice(-4)}`;
+}
+
+function fmtTime(ts) {
+  if (!ts) return '';
+  const d = new Date(ts);
+  return isNaN(d) ? String(ts) : d.toLocaleString();
+}
+
+async function refreshBranches() {
+  if (!CTX_ID) {
+    showToast('Select a Context to view branches', 'info', 2000);
+    logMessage('refreshBranches: CTX_ID is not set', 'error');
+    return;
+  }
+  const listEl = document.getElementById('branches-list');
+  if (listEl) {
+    listEl.innerHTML = '<div class="loading">Loading branches…</div>';
+  }
+  try {
+    const data = await apiFetch(`/ctx/${CTX_ID}/branch`);
+    let raw = Array.isArray(data) ? data : (data && (data.Data || data.items || data.branches)) || [];
+    if (!Array.isArray(raw)) raw = [];
+
+    const branches = raw.map(b => {
+      const id = b?.ID ?? b?.Id ?? b?.id;
+      if (!id) return null;
+      const phase = normalizePhase(b?.Phase ?? b?.phase ?? b?.Stage ?? b?.stage) || 'unknown';
+      return { ...b, _id: String(id), _phase: phase };
+    }).filter(Boolean);
+
+    currentBranches = branches;
+    branchesById = new Map(branches.map(b => [b._id, b]));
+
+    renderBranchesList(branches);
+    logMessage(`Loaded ${branches.length} branches for context ${CTX_ID}`, 'success');
+    showToast(`Branches: ${branches.length}`, 'success', 1500);
+  } catch (e) {
+    if (listEl) {
+      listEl.innerHTML = '<div class="no-tools">Failed to load branches</div>';
+    }
+    logMessage(`Failed to load branches: ${e.message}`, 'error');
+    showToast('Failed to load branches', 'error');
+  }
+}
+
+function renderBranchesList(branches) {
+  const listEl = document.getElementById('branches-list');
+  if (!listEl) {
+    logMessage('branches-list element not found', 'error');
+    return;
+  }
+  if (!branches || branches.length === 0) {
+    listEl.innerHTML = '<div class="no-tools">No branches found for this context</div>';
+    return;
+  }
+  let html = '';
+  branches.forEach(b => {
+    const created = fmtTime(b.CreatedAt ?? b.createdAt ?? b.Created ?? b.created);
+    const updated = fmtTime(b.UpdatedAt ?? b.updatedAt ?? b.Updated ?? b.updated);
+    const metaBits = [];
+    if (created) metaBits.push(`Created: ${created}`);
+    if (updated) metaBits.push(`Updated: ${updated}`);
+    const meta = metaBits.join(' | ');
+
+    html += `
+      <div class="branch-item" onclick="showBranchDetailsById('${b._id}')">
+        <div class="branch-header">
+          <span class="branch-id">${shortId(b._id)}</span>
+          <span class="phase-pill phase-${b._phase}">${b._phase}</span>
+        </div>
+        ${meta ? `<div class="branch-meta">${meta}</div>` : ''}
+      </div>
+    `;
+  });
+  listEl.innerHTML = html;
+}
+
+function showBranchDetailsById(branchId) {
+  const branch = branchesById.get(branchId);
+  if (!branch) {
+    logMessage(`Branch not found: ${branchId}`, 'error');
+    return;
+  }
+  const inspector = document.getElementById('tool-inspector');
+  if (!inspector) return;
+
+  const phase = branch._phase || normalizePhase(branch.Phase || branch.phase) || 'unknown';
+  const created = fmtTime(branch.CreatedAt ?? branch.createdAt ?? branch.Created ?? branch.created);
+  const updated = fmtTime(branch.UpdatedAt ?? branch.updatedAt ?? branch.Updated ?? branch.updated);
+
+  inspector.innerHTML = `
+    <div class="tool-info">
+      <div class="tool-info-header">
+        <h4>Branch ${shortId(branchId)}</h4>
+        <span class="phase-pill phase-${phase}" title="Phase">${phase}</span>
+      </div>
+      <div class="tool-status">
+        <div><strong>ID:</strong> <code>${branchId}</code></div>
+        ${created ? `<div><strong>Created:</strong> ${created}</div>` : ''}
+        ${updated ? `<div><strong>Updated:</strong> ${updated}</div>` : ''}
+      </div>
+    </div>
+    <div class="schema-viewer">
+      <h5>Branch JSON</h5>
+      <div class="json-viewer">${createCollapsibleJSON(branch)}</div>
+    </div>
+  `;
+}
+
+// Expose new functions
+window.refreshBranches = refreshBranches;
+window.showBranchDetailsById = showBranchDetailsById;
 
 // Store discovered tools globally
 let discoveredTools = [];
