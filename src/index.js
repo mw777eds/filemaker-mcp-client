@@ -762,10 +762,6 @@ function processToolsResponse(result) {
               <span class="tool-enabled ${(tool.Enabled !== false) ? 'enabled' : 'disabled'}">
                 ${(tool.Enabled !== false) ? 'Enabled' : 'Disabled'}
               </span>
-              ${tool.ID ? `
-                <button onclick="disableTool('${tool.ID}', '${tool.name}')" style="margin-left: 8px; padding: 2px 6px; font-size: 10px; background-color: #ffc107; border-color: #ffc107;">Disable</button>
-                <button onclick="deleteTool('${tool.ID}', '${tool.name}')" style="margin-left: 4px; padding: 2px 6px; font-size: 10px; background-color: #dc3545; border-color: #dc3545;">Delete</button>
-              ` : ''}
             </div>
           </div>
         `;
