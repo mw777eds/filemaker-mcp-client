@@ -65,9 +65,25 @@ window.MCP_BASE = MCP_BASE;
 // Minimal Phase 2 — Context helpers
 
 function updateStatusBar() {
-  const modeEl = document.getElementById('mode-info');
-  if (modeEl) {
-    modeEl.textContent = `Mode: ${CLIENT_MODE}${ORG_ID ? ' | Org: ' + ORG_ID : ''}${CTX_ID ? ' | Context: ' + CTX_ID : ''}`;
+  const text = `Mode: ${CLIENT_MODE}${ORG_ID ? ' | Org: ' + ORG_ID : ''}${CTX_ID ? ' | Context: ' + CTX_ID : ''}`;
+  const bottom = document.getElementById('mode-info');
+  if (bottom) bottom.textContent = text;
+  const top = document.getElementById('mode-indicator');
+  if (top) top.textContent = text;
+}
+
+// Also reflect selection in quick-access controls
+function updateContextUIIndicators() {
+  updateStatusBar();
+  const btn = document.getElementById('select-context-btn');
+  if (btn) {
+    if (CTX_ID) {
+      btn.textContent = `Context: ${CTX_ID}`;
+      btn.title = `Current Context ID: ${CTX_ID}`;
+    } else {
+      btn.textContent = 'Select Context';
+      btn.title = 'Select Context';
+    }
   }
 }
 
@@ -153,7 +169,7 @@ function openContextSelectModal(contexts) {
     const val = selectEl.value;
     if (val) {
       CTX_ID = val;
-      updateStatusBar();
+      updateContextUIIndicators();
       logMessage(`Selected Context ID: ${CTX_ID}`, 'success');
       showToast(`Context set: ${CTX_ID}`, 'success');
     }
@@ -345,6 +361,9 @@ function initializeUI() {
         <span id="connection-status">Connecting...</span>
       </div>
     `;
+    
+    // Update indicators (top status bar and button) now that DOM exists
+    updateContextUIIndicators();
     
     // Initialize draggable gutters after DOM is created
     setTimeout(() => {
