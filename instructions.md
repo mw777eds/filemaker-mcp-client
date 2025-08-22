@@ -195,3 +195,4 @@ Optional Improvements
 - Persist selected Context/Branch across sessions (e.g., via FileMaker or localStorage).
 - Add Context deletion and optional Context SSE viewer.
 - Provide REST-based Tool CRUD as an advanced alternative to JSON-RPC when appropriate.
+
