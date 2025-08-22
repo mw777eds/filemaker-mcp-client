@@ -1,0 +1,497 @@
+type: collection.insomnia.rest/5.0
+name: Scratch Pad
+meta:
+  id: wrk_scratchpad
+  created: 1754061515411
+  modified: 1754061515411
+  description: ""
+collection:
+  - name: Claris MCP
+    meta:
+      id: fld_7de3985df9024642b7b22271e7291ab2
+      created: 1754061968403
+      modified: 1755494271202
+      sortKey: -1754061966052
+      description: The Claris MCP Context REST API allows team managers to
+        programmatically create, refine, and manage their MCP contexts. Through
+        this API, managers can define context structure, configure connections,
+        and enrich tools with descriptions, custom input schema, and other
+        metadata.
+    children:
+      - name: Context
+        meta:
+          id: fld_89c302fbc0be4cd69a174c75a7db0027
+          created: 1754061968404
+          modified: 1755494213640
+          sortKey: -1754061966051
+          description: "Model context is the Context that will be provided to the client
+            on connection to Claris MCP. The model context consists of the
+            resources, prompts, and tools enabled in the context. "
+        children:
+          - name: Tools
+            meta:
+              id: fld_ed1ecd878ea945c1afb848b644f32b62
+              created: 1754061968404
+              modified: 1754668508229
+              sortKey: -1754061966050
+              description: Model context tools are software components that allow a Large
+                Language Model (LLM) to connect with external systems, data
+                sources, and functionality in a structured way.
+            children:
+              - url: "{{domain}}/ctx/{{ctxId}}/tool/{{toolId}}"
+                name: Get Tool
+                meta:
+                  id: req_ea1ac907a58042cba8e115f8ce0180a5
+                  created: 1754061968405
+                  modified: 1754667920579
+                  isPrivate: false
+                  description: ""
+                  sortKey: -1754061966049
+                method: GET
+                headers:
+                  - id: pair_68327f65eae34cc7924cd4cdd1efc624
+                    name: ""
+                    value: ""
+                    description: ""
+                    disabled: false
+                  - id: pair_0df4764fc6e643fcb0d1d3de5d7d50c7
+                    name: ""
+                    value: ""
+                    description: ""
+                    disabled: false
+                scripts:
+                  preRequest: ""
+                  afterResponse: ""
+                settings:
+                  renderRequestBody: true
+                  encodeUrl: true
+                  followRedirects: global
+                  cookies:
+                    send: true
+                    store: true
+                  rebuildPath: true
+              - url: "{{domain}}/ctx/{{ctxId}}/tool/{{toolId}}"
+                name: Update Tool
+                meta:
+                  id: req_7537b2c39acc490ab61dc7d969d0e76c
+                  created: 1754061968406
+                  modified: 1754061968406
+                  isPrivate: false
+                  description: ""
+                  sortKey: -1754061966048
+                method: PATCH
+                body:
+                  mimeType: application/json
+                  text: |-
+                    {
+                        "Name": "some_snake_case",
+                        "Enabled": true,
+                        "InputSchema": {
+                            "type": "object",
+                            "properties": {}
+                        }
+                    }
+                headers:
+                  - name: Content-Type
+                    value: application/json
+                scripts:
+                  preRequest: ""
+                  afterResponse: ""
+                settings:
+                  renderRequestBody: true
+                  encodeUrl: true
+                  followRedirects: global
+                  cookies:
+                    send: true
+                    store: true
+                  rebuildPath: true
+              - url: "{{domain}}/ctx/{{ctxId}}/tool"
+                name: List Tools
+                meta:
+                  id: req_986e19aadd0d4a2fb2fd92519b581659
+                  created: 1754061968406
+                  modified: 1754667964211
+                  isPrivate: false
+                  description: ""
+                  sortKey: -1754061966046
+                method: GET
+                scripts:
+                  preRequest: ""
+                  afterResponse: ""
+                settings:
+                  renderRequestBody: true
+                  encodeUrl: true
+                  followRedirects: global
+                  cookies:
+                    send: true
+                    store: true
+                  rebuildPath: true
+              - url: "{{domain}}/ctx/{{ctxId}}/tool/{{toolId}}"
+                name: Remove Tool
+                meta:
+                  id: req_fc59e648879b4a82a2493aa823a729bc
+                  created: 1754061968406
+                  modified: 1754061968406
+                  isPrivate: false
+                  description: ""
+                  sortKey: -1754061966047
+                method: DELETE
+                body:
+                  mimeType: application/json
+                  text: |-
+                    {
+                        "Name": "",
+                        "Enabled": true
+                    }
+                headers:
+                  - name: Content-Type
+                    value: application/json
+                scripts:
+                  preRequest: ""
+                  afterResponse: ""
+                settings:
+                  renderRequestBody: true
+                  encodeUrl: true
+                  followRedirects: global
+                  cookies:
+                    send: true
+                    store: true
+                  rebuildPath: true
+            scripts:
+              afterResponse: ""
+              preRequest: ""
+          - name: Branches
+            meta:
+              id: fld_8a4a93a5627543418854de7d4e8dfbfc
+              created: 1755453232643
+              modified: 1755453232643
+              sortKey: -1755453232643
+              description: ""
+            children:
+              - url: "{{domain}}/ctx/{{ctxId}}/branch"
+                name: Get Branches
+                meta:
+                  id: req_03cfc6ea3d004601bacc5f72f4eb1b49
+                  created: 1755453236752
+                  modified: 1755498414596
+                  isPrivate: false
+                  description: ""
+                  sortKey: -1755453236752
+                method: GET
+                headers:
+                  - name: User-Agent
+                    value: insomnia/11.4.0
+                settings:
+                  renderRequestBody: true
+                  encodeUrl: true
+                  followRedirects: global
+                  cookies:
+                    send: true
+                    store: true
+                  rebuildPath: true
+              - url: "{{domain}}/ctx/{{ctxId}}/branch"
+                name: Create Branch
+                meta:
+                  id: req_7da39ac446e14c7bb67197a4fe94d012
+                  created: 1755459171529
+                  modified: 1755498430158
+                  isPrivate: false
+                  description: ""
+                  sortKey: -1755156307211.5
+                method: POST
+                body:
+                  mimeType: application/json
+                  text: "{}"
+                headers:
+                  - name: Content-Type
+                    value: application/json
+                  - name: User-Agent
+                    value: insomnia/11.4.0
+                settings:
+                  renderRequestBody: true
+                  encodeUrl: true
+                  followRedirects: global
+                  cookies:
+                    send: true
+                    store: true
+                  rebuildPath: true
+              - url: "{{domain}}/ctx/{{ctxId}}/branch/{{branchId}}"
+                name: Remove Branch
+                meta:
+                  id: req_ecb2cc3bc17a441697fd19f71b8485ab
+                  created: 1755460627207
+                  modified: 1755498448901
+                  isPrivate: false
+                  description: ""
+                  sortKey: -1755304771981.75
+                method: DELETE
+                headers:
+                  - name: User-Agent
+                    value: insomnia/11.4.0
+                settings:
+                  renderRequestBody: true
+                  encodeUrl: true
+                  followRedirects: global
+                  cookies:
+                    send: true
+                    store: true
+                  rebuildPath: true
+              - url: "{{domain}}/ctx/{{ctxId}}/branch/{{branchId}}"
+                name: Update Branch
+                meta:
+                  id: req_018a3d64844e483eae0990eb699e23b5
+                  created: 1755461219283
+                  modified: 1755498458188
+                  isPrivate: false
+                  description: ""
+                  sortKey: -1755007842441.25
+                method: PATCH
+                body:
+                  mimeType: application/json
+                  text: |-
+                    {
+                    	"Phase": "deployment"
+                    }
+                headers:
+                  - name: Content-Type
+                    value: application/json
+                  - name: User-Agent
+                    value: insomnia/11.4.0
+                settings:
+                  renderRequestBody: true
+                  encodeUrl: true
+                  followRedirects: global
+                  cookies:
+                    send: true
+                    store: true
+                  rebuildPath: true
+              - url: "{{domain}}/org/{{orgId}}/ctx/{{ctxId}}/branch/{{branchId}}/sse"
+                name: Branch SSE Connection
+                meta:
+                  id: req_23c982f5b6384e26b58d20c76e39386c
+                  created: 1755461525616
+                  modified: 1755461543155
+                  isPrivate: false
+                  description: ""
+                  sortKey: -1755230539596.625
+                method: GET
+                scripts:
+                  preRequest: ""
+                  afterResponse: >-
+                    
+                    insomnia.test("has a context list", function () {
+                        var json = insomnia.response.json();
+                        insomnia.expect(json.Data[0].ID).to.be.a('string');
+                        insomnia.environment.set("variable_key", json.Data[0].ID);
+                    });
+                settings:
+                  renderRequestBody: true
+                  encodeUrl: true
+                  followRedirects: global
+                  cookies:
+                    send: true
+                    store: true
+                  rebuildPath: true
+          - url: "{{domain}}/org/{{orgId}}/ctx/{{ctxId}}/sse"
+            name: Context SSE Connection
+            meta:
+              id: req_195f0dc8c6c54096951bdee0ca2e1bdd
+              created: 1754061968407
+              modified: 1754668284942
+              isPrivate: false
+              description: ""
+              sortKey: -1754061966044
+            method: GET
+            scripts:
+              preRequest: ""
+              afterResponse: |-
+                
+                insomnia.test("has a context list", function () {
+                    var json = insomnia.response.json();
+                    insomnia.expect(json.Data[0].ID).to.be.a('string');
+                    insomnia.environment.set("variable_key", json.Data[0].ID);
+                });
+            settings:
+              renderRequestBody: true
+              encodeUrl: true
+              followRedirects: global
+              cookies:
+                send: true
+                store: true
+              rebuildPath: true
+          - url: "{{domain}}/ctx/0c2lfh4cmatlb"
+            name: Get Context Details
+            meta:
+              id: req_72087a62d81c49ada8d560cdc76b5b97
+              created: 1754061968407
+              modified: 1755493304791
+              isPrivate: false
+              description: ""
+              sortKey: -1754061966045
+            method: GET
+            scripts:
+              preRequest: ""
+              afterResponse: ""
+            settings:
+              renderRequestBody: true
+              encodeUrl: true
+              followRedirects: global
+              cookies:
+                send: true
+                store: true
+              rebuildPath: true
+          - url: "{{domain}}/ctx"
+            name: List Context
+            meta:
+              id: req_6797db57fa444816aef48f059921460e
+              created: 1754061968408
+              modified: 1755460300446
+              isPrivate: false
+              description: ""
+              sortKey: -1754061966043
+            method: GET
+            scripts:
+              preRequest: ""
+              afterResponse: |-
+                
+                insomnia.test("has a context list", function () {
+                    var json = insomnia.response.json();
+                    insomnia.expect(json.Data[1].ID).to.be.a('string');
+                    insomnia.environment.set("ctxId", json.Data[1].ID);
+                });
+            settings:
+              renderRequestBody: true
+              encodeUrl: true
+              followRedirects: global
+              cookies:
+                send: true
+                store: true
+              rebuildPath: true
+          - url: "{{domain}}/ctx/{{ctxId}}"
+            name: Remove Context
+            meta:
+              id: req_cd4e6dd3e8674677bcb25cf25d261c79
+              created: 1754061968408
+              modified: 1754061968408
+              isPrivate: false
+              description: ""
+              sortKey: -1754061966042
+            method: DELETE
+            body:
+              mimeType: application/json
+              text: |-
+                {
+                    "Stage": "implementation"
+                }
+            headers:
+              - name: Content-Type
+                value: application/json
+            scripts:
+              preRequest: ""
+              afterResponse: ""
+            settings:
+              renderRequestBody: true
+              encodeUrl: true
+              followRedirects: global
+              cookies:
+                send: true
+                store: true
+              rebuildPath: true
+        scripts:
+          afterResponse: ""
+          preRequest: ""
+      - url: "{{domain}}/sse"
+        name: Create SSE Session
+        meta:
+          id: req_0d34c644b66f41ae8f66eba8a8bc4b82
+          created: 1754061968409
+          modified: 1754061968409
+          isPrivate: false
+          description: ""
+          sortKey: -1754061966039
+        method: GET
+        scripts:
+          preRequest: ""
+          afterResponse: ""
+        settings:
+          renderRequestBody: true
+          encodeUrl: true
+          followRedirects: global
+          cookies:
+            send: true
+            store: true
+          rebuildPath: true
+      - url: "{{domain}}/messages"
+        name: Send SSE Message
+        meta:
+          id: req_c2d144e26b0e416087c8d1b8fdf2cdc4
+          created: 1754061968409
+          modified: 1754061968409
+          isPrivate: false
+          description: ""
+          sortKey: -1754061966040
+        method: POST
+        parameters:
+          - name: sessionId
+            value: "{{sessionId}}"
+            disabled: false
+        scripts:
+          preRequest: ""
+          afterResponse: |-
+            
+            insomnia.test("has a context list", function () {
+                var json = insomnia.response.json();
+                insomnia.expect(json.Data[0].ID).to.be.a('string');
+                insomnia.environment.set("variable_key", json.Data[0].ID);
+            });
+        settings:
+          renderRequestBody: true
+          encodeUrl: true
+          followRedirects: global
+          cookies:
+            send: true
+            store: true
+          rebuildPath: true
+    scripts:
+      afterResponse: ""
+      preRequest: ""
+    authentication:
+      type: bearer
+      token: ""
+      prefix: Bearer
+    environment:
+      ctxId: ""
+      toolId: ""
+      orgId: "01"
+      staticToken: ""
+      idToken: ""
+      token: ""
+      branchId: ""
+cookieJar:
+  name: Default Jar
+  meta:
+    id: jar_99d30891da4bdcebc63947a8fc17f076de878684
+    created: 1754061524389
+    modified: 1755494213637
+environments:
+  name: Base Environment
+  meta:
+    id: env_99d30891da4bdcebc63947a8fc17f076de878684
+    created: 1754061524348
+    modified: 1755494213638
+    isPrivate: false
+  data:
+    idtoken: ""
+    - name: MCP Production
+      meta:
+        id: env_10180e44cfe94e769c66113a571bd4d4
+        created: 1754512193028
+        modified: 1754672297822
+        isPrivate: false
+        sortKey: 1754061968510
+      data:
+        domain: https://mcp.connect.claris.com
+        token: ""
+        sessionId: ""
+        toolId: ""
+        ctxId: ""
