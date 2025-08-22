@@ -1760,35 +1760,16 @@ function copyLogEntry(logId, event) {
   );
 }
 
-// Fallback copy method
+ // Fallback copy method
 function fallbackCopyText(text) {
-  try {
-    // Create temporary textarea
-    const textarea = document.createElement('textarea');
-    textarea.value = text;
-    textarea.style.position = 'absolute';
-    textarea.style.left = '-9999px';
-    textarea.style.top = '0';
-    textarea.style.opacity = '0';
-    
-    document.body.appendChild(textarea);
-    textarea.focus();
-    textarea.select();
-    textarea.setSelectionRange(0, textarea.value.length);
-    
-    const successful = document.execCommand('copy');
-    document.body.removeChild(textarea);
-    
-    if (successful) {
-      showToast('Log entry copied to clipboard', 'success', 1500);
-      logMessage('Log entry copied to clipboard using fallback method', 'info');
-    } else {
-      throw new Error('execCommand returned false');
-    }
-  } catch (err) {
-    logMessage(`Failed to copy log entry: ${err.message}`, "error");
-    showToast('Failed to copy log entry', 'error');
-  }
+  // Do not attempt programmatic copy from right-click paths.
+  // Simply open the friendly copy dialog so the user can click Copy (trusted activation).
+  logMessage('Opening copy dialog (clipboard not available for this event)', 'info');
+  showManualCopyInstructions(
+    text || '',
+    'Copy Content',
+    'Use the Copy button or select and copy the text below.'
+  );
 }
 
 // Disable a tool by ID
