@@ -7,7 +7,7 @@
 Project Status — Completed (Phase 1)
 The current Web Viewer client implements:
 - Initialization and configuration
-  - initializeClient(json) accepts MCP_SERVER, AUTH_TOKEN, AUTH_TYPE ('Bearer' | 'Static', defaults to Bearer), and MODE ('management' | 'usage').
+  - initializeClient(json) accepts MCP_SERVER, AUTH_TOKEN, AUTH_TYPE ('Bearer' | 'Static', defaults to Bearer), and PHASE ('implementation' | 'evaluation' | 'deployment' | 'maintenance', defaults to 'evaluation').
   - Stores FileMaker connection hints (SERVER, USERNAME, PASSWORD, DATABASE) in window.FM_CONFIG for UX auto-fill.
 - SSE connection with Authorization
   - Uses fetch streaming with Accept: text/event-stream to connect to MCP_SERVER (which should point to the SSE endpoint).
@@ -129,7 +129,7 @@ On Web Viewer load:
   "MCP_SERVER": "https://mcp.connect.claris.com/sse",
   "AUTH_TOKEN": "xxxxx",
   "AUTH_TYPE": "Bearer",
-  "MODE": "management",
+  "PHASE": "evaluation",
   "ORG_ID": "01",
   "CTX_ID": "",
   "SERVER": "https://filemaker.example.com",
@@ -142,7 +142,7 @@ On Web Viewer load:
   - MCP_SERVER: string (SSE endpoint URL; e.g., .../sse)
   - AUTH_TOKEN: string (raw token, without "Bearer " prefix)
   - AUTH_TYPE: "Bearer" | "Static" (default "Bearer")
-  - MODE: "management" | "usage"
+  - PHASE: "implementation" | "evaluation" | "deployment" | "maintenance"
   - ORG_ID, CTX_ID: optional; used by Context/Branches UI
   - SERVER, USERNAME, PASSWORD, DATABASE: optional; used to prefill FileMaker-specific tool forms
 - The client:

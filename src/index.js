@@ -3,7 +3,7 @@
 let MCP_SERVER = null;
 let AUTH_TOKEN = null;
 let AUTH_TYPE = 'Bearer'; // Default to Bearer
-let CLIENT_MODE = null;
+let CLIENT_PHASE = 'evaluation';
 let eventSource = null;
 let isInitialized = false;
 // Context/Org identifiers (used by upcoming REST features)
@@ -65,10 +65,10 @@ window.MCP_BASE = MCP_BASE;
 // Minimal Phase 2 — Context helpers
 
 function updateStatusBar() {
-  const text = `Mode: ${CLIENT_MODE}${ORG_ID ? ' | Org: ' + ORG_ID : ''}${CTX_ID ? ' | Context: ' + CTX_ID : ''}`;
-  const bottom = document.getElementById('mode-info');
+  const text = `Phase: ${CLIENT_PHASE}${ORG_ID ? ' | Org: ' + ORG_ID : ''}${CTX_ID ? ' | Context: ' + CTX_ID : ''}`;
+  const bottom = document.getElementById('phase-info');
   if (bottom) bottom.textContent = text;
-  const top = document.getElementById('mode-indicator');
+  const top = document.getElementById('phase-indicator');
   if (top) top.textContent = text;
 }
 
@@ -262,7 +262,7 @@ window.initializeClient = function(configJson) {
     MCP_SERVER = config.MCP_SERVER;
     AUTH_TOKEN = config.AUTH_TOKEN || "";
     AUTH_TYPE = config.AUTH_TYPE || 'Bearer';
-    CLIENT_MODE = config.MODE || "usage";
+    CLIENT_PHASE = (config.PHASE || config.Mode || config.MODE || 'evaluation');
     // Optional org/context for REST endpoints
     ORG_ID = config.ORG_ID || null;
     CTX_ID = config.CTX_ID || null;
@@ -357,7 +357,7 @@ function initializeUI() {
       
       <div class="status-bar">
         <span>Server: ${MCP_SERVER}</span>
-        <span id="mode-info">Mode: ${CLIENT_MODE}${ORG_ID ? ' | Org: ' + ORG_ID : ''}${CTX_ID ? ' | Context: ' + CTX_ID : ''}</span>
+        <span id="phase-info">Phase: ${CLIENT_PHASE}${ORG_ID ? ' | Org: ' + ORG_ID : ''}${CTX_ID ? ' | Context: ' + CTX_ID : ''}</span>
         <span id="connection-status">Connecting...</span>
       </div>
     `;
