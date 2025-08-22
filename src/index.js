@@ -76,12 +76,27 @@ async function listContexts() {
     const data = await apiFetch('/ctx');
     logMessage('List Contexts response:\n' + JSON.stringify(data, null, 2), 'info');
 
-    // Try to normalize possible shapes
-    let arr = Array.isArray(data) ? data : (data && (data.Data || data.items || data.contexts)) || [];
-    if (!Array.isArray(arr)) arr = [];
+    // Normalize shape to [{ id, name }]
+    let raw = Array.isArray(data) ? data : (data && (data.Data || data.items || data.contexts)) || [];
+    if (!Array.isArray(raw)) raw = [];
 
-    showToast(`Found ${arr.length} contexts`, 'success');
-    return arr;
+    const normalized = raw.map(item => {
+      if (!item || typeof item !== 'object') return null;
+      const id = item.ID ?? item.Id ?? item.id ?? '';
+      const name = item.Name ?? item.Title ?? item.name ?? item.title ?? '';
+      return id ? { id: String(id), name: String(name || '') } : null;
+    }).filter(Boolean);
+
+    // De-duplicate by id and ignore any blanks
+    const seen = new Set();
+    const unique = normalized.filter(x => {
+      if (seen.has(x.id)) return false;
+      seen.add(x.id);
+      return true;
+    });
+
+    showToast(`Found ${unique.length} contexts`, 'success');
+    return unique;
   } catch (e) {
     logMessage(`List contexts failed: ${e.message}`, 'error');
     showToast('Failed to load contexts', 'error');
@@ -91,27 +106,99 @@ async function listContexts() {
 
 async function selectContext() {
   const contexts = await listContexts();
+  if (!contexts.length) {
+    showToast('No contexts available to select', 'error');
+    return;
+  }
+  openContextSelectModal(contexts);
+}
 
-  const options = contexts.map(item => {
-    const id = item?.ID ?? item?.Id ?? item?.id ?? item;
-    const name = item?.Name ?? item?.name ?? '';
-    const idStr = id != null ? String(id) : '';
-    return idStr ? { id: idStr, label: name ? `${idStr} — ${name}` : idStr } : null;
-  }).filter(Boolean);
+// Modal UI for selecting a Context ID
+function openContextSelectModal(contexts) {
+  // Remove any existing modal
+  closeContextSelectModal();
 
-  const defaultId = options[0]?.id || (CTX_ID || '');
-  const promptMsg = options.length
-    ? `Enter Context ID (or pick one below):\n${options.map(o => '- ' + o.label).join('\n')}`
-    : 'Enter Context ID';
+  // Build overlay
+  const overlay = document.createElement('div');
+  overlay.id = 'context-select-overlay';
+  overlay.className = 'modal-overlay';
 
-  const entered = prompt(promptMsg, defaultId);
-  if (entered && entered.trim()) {
-    CTX_ID = entered.trim();
-    updateStatusBar();
-    logMessage(`Selected Context ID: ${CTX_ID}`, 'success');
-    showToast(`Context set: ${CTX_ID}`, 'success');
-  } else {
-    logMessage('Context selection canceled or empty', 'info');
+  const card = document.createElement('div');
+  card.className = 'modal-card';
+  card.innerHTML = `
+    <h3 style="margin: 0 0 8px 0; color: #495057;">Select Context</h3>
+    <p style="margin: 0 0 12px 0; color: #6c757d; font-size: 12px;">
+      Choose a context to manage branches and tools. Contexts without an ID are hidden.
+    </p>
+    <label for="context-select" style="display:block; font-size:12px; font-weight:600; margin:0 0 4px;">
+      Context
+    </label>
+    <select id="context-select" style="width:100%; margin-bottom: 12px;"></select>
+    <div class="modal-actions">
+      <button id="context-refresh-btn" class="secondary" type="button">Refresh</button>
+      <div style="flex:1"></div>
+      <button id="context-cancel-btn" class="secondary" type="button">Cancel</button>
+      <button id="context-apply-btn" type="button">Set Context</button>
+    </div>
+  `;
+
+  overlay.appendChild(card);
+  document.body.appendChild(overlay);
+
+  const selectEl = card.querySelector('#context-select');
+  renderContextSelectOptions(selectEl, contexts, CTX_ID);
+
+  // Wire actions
+  card.querySelector('#context-apply-btn').addEventListener('click', () => {
+    const val = selectEl.value;
+    if (val) {
+      CTX_ID = val;
+      updateStatusBar();
+      logMessage(`Selected Context ID: ${CTX_ID}`, 'success');
+      showToast(`Context set: ${CTX_ID}`, 'success');
+    }
+    closeContextSelectModal();
+  });
+
+  card.querySelector('#context-cancel-btn').addEventListener('click', () => {
+    closeContextSelectModal();
+    logMessage('Context selection canceled', 'info');
+  });
+
+  card.querySelector('#context-refresh-btn').addEventListener('click', async () => {
+    const latest = await listContexts();
+    renderContextSelectOptions(selectEl, latest, selectEl.value || CTX_ID);
+    showToast('Context list refreshed', 'info', 1500);
+  });
+
+  // Click-outside to close
+  overlay.addEventListener('click', (e) => {
+    if (e.target === overlay) closeContextSelectModal();
+  });
+}
+
+function closeContextSelectModal() {
+  const existing = document.getElementById('context-select-overlay');
+  if (existing) existing.remove();
+}
+
+function renderContextSelectOptions(selectEl, contexts, selectedId) {
+  if (!selectEl) return;
+  selectEl.innerHTML = '';
+
+  contexts.forEach(({ id, name }) => {
+    const opt = document.createElement('option');
+    opt.value = id;
+    opt.textContent = name && name !== id ? `${id} — ${name}` : id;
+    selectEl.appendChild(opt);
+  });
+
+  // Pre-select previously chosen context or first item
+  if (selectedId) {
+    selectEl.value = selectedId;
+  }
+  if (!selectEl.value && selectEl.options.length > 0) {
+    selectEl.value = selectEl.options[0].value;
   }
 }
 
