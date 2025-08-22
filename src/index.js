@@ -161,6 +161,61 @@ async function loadContextDetails(ctxId) {
 // Expose for manual testing
 window.loadContextDetails = loadContextDetails;
 
+// Auto-select the single implementation-phase context (if any) on first load
+async function autoSelectImplementationContext() {
+  if (CTX_ID) return CTX_ID; // Already selected
+  try {
+    const data = await apiFetch('/ctx');
+    let raw = Array.isArray(data) ? data : (data && (data.Data || data.items || data.contexts)) || [];
+    if (!Array.isArray(raw)) raw = [];
+
+    // First pass: see if phase is present in list response
+    for (const item of raw) {
+      const id = item?.ID ?? item?.Id ?? item?.id;
+      if (!id) continue;
+      const phase = extractPhaseFromObject(item);
+      if (phase === 'implementation') {
+        CTX_ID = String(id);
+        updateContextUIIndicators();
+        showToast(`Auto-selected implementation context: ${CTX_ID}`, 'success', 2000);
+        logMessage(`Auto-selected implementation context from list: ${CTX_ID}`, 'success');
+        // Sync details (ensures Phase indicator is correct)
+        loadContextDetails(CTX_ID);
+        return CTX_ID;
+      }
+    }
+
+    // Second pass: fetch details for each to determine phase
+    for (const item of raw) {
+      const id = item?.ID ?? item?.Id ?? item?.id;
+      if (!id) continue;
+      try {
+        const details = await apiFetch(`/ctx/${id}`);
+        const phase = extractPhaseFromObject(details);
+        if (phase === 'implementation') {
+          CTX_ID = String(id);
+          updateContextUIIndicators();
+          showToast(`Auto-selected implementation context: ${CTX_ID}`, 'success', 2000);
+          logMessage(`Auto-selected implementation context from details: ${CTX_ID}`, 'success');
+          loadContextDetails(CTX_ID);
+          return CTX_ID;
+        }
+      } catch (e) {
+        logMessage(`Context details fetch failed for ${id}: ${e.message}`, 'error');
+      }
+    }
+
+    logMessage('No implementation-phase context found to auto-select', 'info');
+    return null;
+  } catch (e) {
+    logMessage(`Auto-select implementation context failed: ${e.message}`, 'error');
+    return null;
+  }
+}
+
+// Expose for manual testing
+window.autoSelectImplementationContext = autoSelectImplementationContext;
+
 async function listContexts() {
   try {
     const data = await apiFetch('/ctx');
@@ -355,9 +410,11 @@ window.initializeClient = function(configJson) {
     
     // Initialize UI and connect
     initializeUI();
-    // If a Context is already provided, fetch its details to sync Phase
+    // If a Context is already provided, fetch its details to sync Phase; otherwise auto-select the implementation-phase context
     if (CTX_ID) {
       loadContextDetails(CTX_ID);
+    } else {
+      autoSelectImplementationContext();
     }
     connectSSE();
     
