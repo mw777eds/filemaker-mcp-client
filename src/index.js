@@ -4,6 +4,7 @@ let MCP_SERVER = null;
 let AUTH_TOKEN = null;
 let AUTH_TYPE = 'Bearer'; // Default to Bearer
 let CLIENT_PHASE = 'evaluation';
+const VALID_PHASES = ['implementation','evaluation','deployment','maintenance'];
 let eventSource = null;
 let isInitialized = false;
 // Context/Org identifiers (used by upcoming REST features)
@@ -86,6 +87,79 @@ function updateContextUIIndicators() {
     }
   }
 }
+
+// Phase helpers — keep UI phase mirrored with the selected Context
+function normalizePhase(phase) {
+  if (!phase || typeof phase !== 'string') return null;
+  const p = phase.toLowerCase();
+  return VALID_PHASES.includes(p) ? p : null;
+}
+
+function extractPhaseFromObject(obj) {
+  try {
+    const stack = [obj];
+    const seen = new Set();
+    while (stack.length) {
+      const cur = stack.pop();
+      if (!cur || typeof cur !== 'object') continue;
+      if (seen.has(cur)) continue;
+      seen.add(cur);
+
+      // Direct keys first
+      if (Object.prototype.hasOwnProperty.call(cur, 'Phase')) {
+        const v = normalizePhase(cur.Phase);
+        if (v) return v;
+      }
+      if (Object.prototype.hasOwnProperty.call(cur, 'phase')) {
+        const v = normalizePhase(cur.phase);
+        if (v) return v;
+      }
+      // Some payloads might use "Stage" but still carry the same values
+      if (Object.prototype.hasOwnProperty.call(cur, 'Stage')) {
+        const v = normalizePhase(cur.Stage);
+        if (v) return v;
+      }
+      if (Object.prototype.hasOwnProperty.call(cur, 'stage')) {
+        const v = normalizePhase(cur.stage);
+        if (v) return v;
+      }
+
+      // Traverse nested objects/arrays
+      for (const v of Object.values(cur)) {
+        if (v && typeof v === 'object') stack.push(v);
+      }
+    }
+  } catch {
+    // ignore
+  }
+  return null;
+}
+
+async function loadContextDetails(ctxId) {
+  if (!ctxId) return;
+  try {
+    const data = await apiFetch(`/ctx/${ctxId}`);
+    const phase = extractPhaseFromObject(data);
+    if (phase) {
+      const prev = CLIENT_PHASE;
+      CLIENT_PHASE = phase;
+      updateStatusBar();
+      if (phase !== prev) {
+        logMessage(`Context ${ctxId} phase updated: ${prev} -> ${phase}`, 'success');
+        showToast(`Context phase: ${phase}`, 'success', 2000);
+      } else {
+        logMessage(`Context ${ctxId} phase confirmed: ${phase}`, 'info');
+      }
+    } else {
+      logMessage(`Phase not found in context details for ${ctxId}`, 'error');
+    }
+  } catch (e) {
+    logMessage(`Failed to load context details: ${e.message}`, 'error');
+  }
+}
+
+// Expose for manual testing
+window.loadContextDetails = loadContextDetails;
 
 async function listContexts() {
   try {
@@ -170,6 +244,8 @@ function openContextSelectModal(contexts) {
     if (val) {
       CTX_ID = val;
       updateContextUIIndicators();
+      // Load context details to sync phase indicator with server
+      loadContextDetails(CTX_ID);
       logMessage(`Selected Context ID: ${CTX_ID}`, 'success');
       showToast(`Context set: ${CTX_ID}`, 'success');
     }
@@ -279,6 +355,10 @@ window.initializeClient = function(configJson) {
     
     // Initialize UI and connect
     initializeUI();
+    // If a Context is already provided, fetch its details to sync Phase
+    if (CTX_ID) {
+      loadContextDetails(CTX_ID);
+    }
     connectSSE();
     
     // Refresh tools immediately after initialization

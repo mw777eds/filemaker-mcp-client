@@ -7,7 +7,7 @@
 Project Status — Completed (Phase 1)
 The current Web Viewer client implements:
 - Initialization and configuration
-  - initializeClient(json) accepts MCP_SERVER, AUTH_TOKEN, AUTH_TYPE ('Bearer' | 'Static', defaults to Bearer), and PHASE ('implementation' | 'evaluation' | 'deployment' | 'maintenance', defaults to 'evaluation').
+  - initializeClient(json) accepts MCP_SERVER, AUTH_TOKEN, AUTH_TYPE ('Bearer' | 'Static', defaults to Bearer), and PHASE ('implementation' | 'evaluation' | 'deployment' | 'maintenance', defaults to 'evaluation'). If CTX_ID is provided or selected later, the client fetches Context details and updates the Phase indicator to match the context.
   - Stores FileMaker connection hints (SERVER, USERNAME, PASSWORD, DATABASE) in window.FM_CONFIG for UX auto-fill.
 - SSE connection with Authorization
   - Uses fetch streaming with Accept: text/event-stream to connect to MCP_SERVER (which should point to the SSE endpoint).
@@ -62,6 +62,7 @@ How it fits the current UI
 
 Configuration and state
 - initializeClient accepts optional ORG_ID and CTX_ID; if absent, the UI offers "Select Context" (powered by GET /ctx).
+- Phase is constrained to one of: implementation, evaluation, deployment, maintenance. When a CTX_ID is set, the client reads the Context details (GET /ctx/{ctxId}) and updates the Phase indicator accordingly. The config PHASE acts only as an initial placeholder.
 - Compute REST base as MCP_BASE = MCP_SERVER.replace('/sse', '') for non-SSE requests, reusing the existing auth header logic.
 
 Error handling
