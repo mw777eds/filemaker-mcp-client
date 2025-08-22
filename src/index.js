@@ -914,7 +914,7 @@ function generateToolForm(tool) {
     <div class="tool-info">
       <div class="tool-info-header">
         <h4>${tool.name}</h4>
-        ${(['retrieve_profile','get_connections','add_connection','remove_connection','get_tools','update_tool','refresh_connection','preflight_connection','create_static_token','remove_static_token','update_persona','deploy_context','list_hubs'].includes(tool.name)) ? '' : `<button type="button" class="edit-tool-btn" onclick="editToolById('${tool.ID || ''}', '${tool.name}')">Edit</button>`}
+        ${(DEVELOPER_TOOL_NAMES.includes(tool.name)) ? '' : `<button type="button" class="edit-tool-btn" onclick="editToolById('${tool.ID || ''}', '${tool.name}')">Edit</button>`}
       </div>
       <pre class="tool-description">${tool.description}</pre>
     </div>
@@ -1276,20 +1276,7 @@ function displayToolResult(toolName, result) {
             if (toolNames.length > 0) {
               logMessage(`Tool names: ${toolNames.join(', ')}`, "info");
             }
-          } else if (toolName === 'get_connections') {
-            const connections = parsedContent.connections || parsedContent || [];
-            logMessage(`Found ${connections.length} connections in get_connections response`, "info");
             
-            // Log connection details for debugging
-            if (Array.isArray(connections) && connections.length > 0) {
-              connections.forEach((conn, index) => {
-                const connName = conn.name || conn.Name || `Connection ${index + 1}`;
-                const scriptCount = (conn.scripts || []).length;
-                const tableCount = (conn.tables || []).length;
-                logMessage(`${connName}: ${scriptCount} scripts, ${tableCount} tables`, "info");
-              });
-            }
-          } else if (toolName === 'get_connection_based_tools' || toolName === 'get_tools') {
             // Process get_tools response - this has the complete list with IDs and enabled status
             if (Array.isArray(parsedContent) && parsedContent.length > 0) {
               // LOG THE RAW RESPONSE BEFORE PROCESSING
@@ -1329,8 +1316,21 @@ function displayToolResult(toolName, result) {
                 logMessage(`WARNING: Found ${orphanedTools.length} potentially orphaned tools`, "error");
                 const orphanedNames = orphanedTools.map(tool => tool.name || tool.Name).join(', ');
                 logMessage(`Orphaned tools: ${orphanedNames}`, "error");
-                logMessage(`Use update_tool to disable these tools or check for missing connections`, "info");
+                logMessage(`Use update_connection_based_tool to disable these tools or check for missing connections`, "info");
               }
+            }
+          } else if (toolName === 'get_connections') {
+            const connections = parsedContent.connections || parsedContent || [];
+            logMessage(`Found ${connections.length} connections in get_connections response`, "info");
+            
+            // Log connection details for debugging
+            if (Array.isArray(connections) && connections.length > 0) {
+              connections.forEach((conn, index) => {
+                const connName = conn.name || conn.Name || `Connection ${index + 1}`;
+                const scriptCount = (conn.scripts || []).length;
+                const tableCount = (conn.tables || []).length;
+                logMessage(`${connName}: ${scriptCount} scripts, ${tableCount} tables`, "info");
+              });
             }
           } else if (toolName === 'get_user_profile' || toolName === 'retrieve_profile') {
             logMessage(`Retrieved profile data successfully`, "info");
@@ -3153,7 +3153,7 @@ function updateToolFromFM(toolId, toolName) {
     logMessage(`Updating tool ${toolName} from FileMaker data (no form found)`, "info");
     
     // Use silent tool call to avoid showing result in inspector
-    callToolSilently('update_tool', params);
+    callToolSilently('update_connection_based_tool', params);
     
     // Close the editor after submitting if we're in the tool list view
     if (typeof toggleToolEditor === 'function') {
