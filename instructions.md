@@ -213,7 +213,7 @@ Testing Harness (Stand-alone)
     - Select the new context, transition to deployment, create a branch, promote to evaluation
     - Read Transports.SSE and StaticToken; connect branch SSE (Static) and send tools/list
     - Demote the branch to an editable state (maintenance), update one tool (e.g., Title) via update_connection_based_tool, re-promote through phases
-- Why: This gathers concrete evidence about multiple deployments per context, transport/token timing, lifecycle constraints, and end-to-end tool editability to inform a clean, minimal UI/UX.
+- Why: This gathers concrete evidence about multiple deployments per context, transport/token timing, lifecycle constraints, and end-to-end tool editability to inform a clean, minimal UI/UX. The harness includes resilient branch SSE connection with backoff retries and error-body logging to handle temporary 500s immediately after promotion.
 
 ⸻
 

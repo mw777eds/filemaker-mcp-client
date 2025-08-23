@@ -26,3 +26,10 @@
   - Validate that all automation guards (workflowRunning, workflowGroundUpRunning) reset in error paths.
   - Confirm that DOMContentLoaded wiring occurs (ensure script is loaded once and not cached/stale).
   - Verify CORS/auth issues don’t block initial steps (log shows HTTP status codes for each request).
+
+## Resolution
+- Status: CLOSED
+- Fixes merged:
+  - Removed duplicate const decoder/buffer declarations in connectBranchSSE.
+  - Added global window error and unhandledrejection logging into the harness log.
+  - Improved harness robustness elsewhere by adding backoff retries and response-body logging for branch SSE connection attempts.

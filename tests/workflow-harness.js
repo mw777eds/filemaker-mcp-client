@@ -453,24 +453,35 @@ async function connectBranchSSE() {
   let lastStatus = 0;
   let res, reader;
 
-  for (const p of candidates) {
-    try {
-      const url = `${MCP_BASE()}${p}`;
-      log(`Attempting Branch SSE at ${p}`, 'info');
-      res = await fetch(url, { headers: { Accept: 'text/event-stream', ...staticHeader(token), 'Cache-Control': 'no-cache' } });
-      lastStatus = res.status;
-      if (!res.ok) {
-        log(`Branch SSE attempt failed at ${p}: HTTP ${res.status}`, 'err');
+  // Retry across candidates with simple backoff to allow server-side readiness
+  const maxAttempts = 6;
+  for (let attempt = 1; attempt <= maxAttempts && !connected; attempt++) {
+    for (const p of candidates) {
+      try {
+        const url = `${MCP_BASE()}${p}`;
+        log(`Attempting Branch SSE at ${p}`, 'info');
+        res = await fetch(url, { headers: { Accept: 'text/event-stream', ...staticHeader(token), 'Cache-Control': 'no-cache' } });
+        lastStatus = res.status;
+        if (!res.ok) {
+          let body = '';
+          try { body = await res.text(); } catch {}
+          log(`Branch SSE attempt failed at ${p}: HTTP ${res.status} ${body}`, 'err');
+          continue;
+        }
+        // Success
+        connected = true;
+        setText('kv-branch-sse', p);
+        reader = res.body.getReader();
+        break;
+      } catch (e) {
+        log(`Branch SSE attempt error for candidate: ${p} :: ${e.message}`, 'err');
         continue;
       }
-      // Success
-      connected = true;
-      setText('kv-branch-sse', p);
-      reader = res.body.getReader();
-      break;
-    } catch (e) {
-      log(`Branch SSE attempt error for candidate: ${p} :: ${e.message}`, 'err');
-      continue;
+    }
+    if (!connected && attempt < maxAttempts) {
+      const delay = attempt * 1000;
+      log(`Retrying branch SSE in ${delay}ms (attempt ${attempt}/${maxAttempts})`, 'info');
+      await sleep(delay);
     }
   }
 
@@ -636,6 +647,8 @@ async function runFullWorkflow() {
 
     // 6) Connect branch SSE and send tools/list with Static
     if (ssePath && staticToken) {
+      // Allow a brief readiness delay before first connection attempt
+      await sleep(2000);
       await connectBranchSSE();
       const gotBranch = await waitFor(() => !!state.branch.sessionId, { timeout: 15000, interval: 300 });
       if (!gotBranch) throw new Error('Branch sessionId not received');
@@ -837,6 +850,8 @@ async function runGroundUpWorkflow() {
     record('branch_eval_transport', (ssePath && staticToken) ? 'ok' : 'warn', { ssePath: ssePath || null });
 
     if (ssePath && staticToken) {
+      // Allow a brief readiness delay before first connection attempt
+      await sleep(2000);
       await connectBranchSSE();
       const gotBranch = await waitFor(() => !!state.branch.sessionId, { timeout: 15000, interval: 300 });
       if (!gotBranch) throw new Error('Branch sessionId not received');
