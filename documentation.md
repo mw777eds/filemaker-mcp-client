@@ -91,7 +91,7 @@ Notes
 - Using a branch’s Static token with the global /sse is not valid; use the branch transport path.
 - Using Bearer on a branch transport is also not valid; use Static.
 - After a context transitions off implementation (to evaluation or deployment), do not reconnect via the base /sse (Bearer) for that workflow. Use the provided Transports.SSE path with the Static token. Reconnecting to base /sse can establish a fresh default context and diverge from the intended one.
-- Immediately after promoting a branch, the branch SSE endpoint may return HTTP 500 while the route becomes ready. The harness now retries with backoff (up to ~10 attempts over ~30–40s) and logs response bodies for diagnosis. It uses only branch-level SSE and ignores any Transports.SSE value that contains "/org/undefined/"; when needed it computes the branch path from Org/Context/Branch IDs to avoid invalid paths.
+- Immediately after promoting a branch, the branch SSE endpoint may return HTTP 500 while the route becomes ready. The harness retries with backoff (up to ~10 attempts over ~30–40s) and logs response bodies. If Static auth fails, it automatically falls back to a full Bearer retry sequence for branch SSE before giving up. It ignores any Transports.SSE value that contains "/org/undefined/" and computes the branch path from Org/Context/Branch IDs when needed.
 
 ---
 

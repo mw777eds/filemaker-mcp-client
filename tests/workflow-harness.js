@@ -766,16 +766,30 @@ async function runFullWorkflow() {
     if (chosenToken) setText('kv-branch-static', chosenToken);
     record('branch_eval_transport', (chosenSse && chosenToken) ? 'ok' : 'warn', { ssePath: chosenSse || null });
 
-    // 6) Connect branch SSE only (Static)
+    // 6) Connect branch SSE with Static, then fall back to Bearer if Static fails
     if (chosenSse && chosenToken) {
-      // Allow a brief readiness delay before first connection attempt
-      await sleep(3000);
-      await connectBranchSSE();
-      const gotBranch = await waitFor(() => !!state.branch.sessionId, { timeout: 30000, interval: 400 });
-      if (!gotBranch) throw new Error('Branch sessionId not received');
-      record('branch_sse', 'ok', { branchSessionId: state.branch.sessionId });
-      await sendBranchToolsList();
-      record('branch_tools_list', 'ok');
+      await sleep(3000); // brief readiness delay
+      let connectedMode = 'static';
+      try {
+        await connectBranchSSE('static');
+        const gotBranch = await waitFor(() => !!state.branch.sessionId, { timeout: 30000, interval: 400 });
+        if (!gotBranch) throw new Error('Branch sessionId not received (Static)');
+      } catch (e) {
+        record('branch_sse_static', 'err', { error: e.message });
+        log('Static branch SSE failed; trying Bearer fallback…', 'info');
+        await connectBranchSSE('bearer');
+        const gotBranch2 = await waitFor(() => !!state.branch.sessionId, { timeout: 30000, interval: 400 });
+        if (!gotBranch2) throw new Error('Branch sessionId not received (Bearer)');
+        connectedMode = 'bearer';
+      }
+      record('branch_sse', 'ok', { mode: connectedMode, branchSessionId: state.branch.sessionId });
+      if (connectedMode === 'static') {
+        await sendBranchToolsList();
+        record('branch_tools_list', 'ok');
+      } else {
+        await sendBranchToolsListBearer();
+        record('branch_tools_list_bearer', 'ok');
+      }
     } else {
       record('branch_sse', 'skip', { reason: 'No transport/token' });
     }
@@ -978,13 +992,27 @@ async function runGroundUpWorkflow() {
     record('branch_eval_transport', (chosenSseG && chosenTokenG) ? 'ok' : 'warn', { ssePath: chosenSseG || null });
 
     if (chosenSseG && chosenTokenG) {
-      // Allow a brief readiness delay before first connection attempt
-      await sleep(3000);
-      await connectBranchSSE();
-      const gotBranch = await waitFor(() => !!state.branch.sessionId, { timeout: 30000, interval: 400 });
-      if (!gotBranch) throw new Error('Branch sessionId not received');
-      await sendBranchToolsList();
-      record('branch_sse', 'ok', { branchSessionId: state.branch.sessionId });
+      await sleep(3000); // brief readiness delay
+      let connectedMode = 'static';
+      try {
+        await connectBranchSSE('static');
+        const gotBranch = await waitFor(() => !!state.branch.sessionId, { timeout: 30000, interval: 400 });
+        if (!gotBranch) throw new Error('Branch sessionId not received (Static)');
+      } catch (e) {
+        record('branch_sse_static', 'err', { error: e.message });
+        log('Static branch SSE failed; trying Bearer fallback…', 'info');
+        await connectBranchSSE('bearer');
+        const gotBranch2 = await waitFor(() => !!state.branch.sessionId, { timeout: 30000, interval: 400 });
+        if (!gotBranch2) throw new Error('Branch sessionId not received (Bearer)');
+        connectedMode = 'bearer';
+      }
+      if (connectedMode === 'static') {
+        await sendBranchToolsList();
+        record('branch_sse', 'ok', { mode: 'static', branchSessionId: state.branch.sessionId });
+      } else {
+        await sendBranchToolsListBearer();
+        record('branch_sse', 'ok', { mode: 'bearer', branchSessionId: state.branch.sessionId });
+      }
     }
 
     // Demote branch to maintenance, edit a tool title, re-promote
