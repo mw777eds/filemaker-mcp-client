@@ -697,7 +697,8 @@ async function connectBranchSSEForId(branchId, { maxAttempts = 5 } = {}) {
     ssePath: '',
     sessionId: '',
     reader: null,
-    seen: { toolsList: 0, jsonCount: 0 }
+    seen: { toolsList: 0, jsonCount: 0 },
+    events: []
   };
 
   const s = state.branchSessions[branchId];
@@ -759,6 +760,7 @@ async function connectBranchSSEForId(branchId, { maxAttempts = 5 } = {}) {
           try {
             const obj = JSON.parse(data);
             s.seen.jsonCount++;
+            s.events.push(obj);
             // Count tools/list results by simple signature
             if (obj?.result?.tools || (obj?.result?.content && Array.isArray(obj.result.content))) {
               s.seen.toolsList++;
@@ -1935,6 +1937,415 @@ async function runConcurrentDeployRaceTest() {
   }
 }
 
+/* Await the next parsed JSON SSE event for a branch that matches a predicate */
+async function awaitBranchEvent(branchId, predicate, { timeout = 10000, interval = 200 } = {}) {
+  const s = state.branchSessions?.[branchId];
+  if (!s) throw new Error(`No branch session bucket for ${branchId}`);
+  const start = Date.now();
+  while (Date.now() - start < timeout) {
+    try {
+      // scan existing queued events
+      for (let i = 0; i < s.events.length; i++) {
+        const ev = s.events[i];
+        if (predicate(ev)) {
+          s.events.splice(i, 1);
+          return ev;
+        }
+      }
+    } catch {}
+    await sleep(interval);
+  }
+  return null;
+}
+
+/* Parse tools array from a JSON-RPC SSE event produced by get_connection_based_tools */
+function parseToolsFromEvent(ev) {
+  try {
+    const content = ev?.result?.content;
+    if (!Array.isArray(content)) return null;
+    const textItem = content.find(x => x && x.type === 'text' && typeof x.text === 'string');
+    if (!textItem) return null;
+    const parsed = JSON.parse(textItem.text);
+    return Array.isArray(parsed) ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+/* Get full connection-based tools list for a branch via JSON-RPC */
+async function getBranchToolsList(branchId) {
+  await sendBranchToolCallForBranch(branchId, 'get_connection_based_tools', {});
+  const ev = await awaitBranchEvent(branchId, (obj) => !!parseToolsFromEvent(obj), { timeout: 15000, interval: 250 });
+  if (!ev) throw new Error(`Timed out waiting for tools list on branch ${branchId}`);
+  return parseToolsFromEvent(ev) || [];
+}
+
+/* Update a tool Title via branch session */
+async function updateToolTitleViaBranch(branchId, toolId, newTitle) {
+  const ok = await sendBranchToolCallForBranch(branchId, 'update_connection_based_tool', { ID: toolId, Title: newTitle });
+  // Wait briefly for SSE delivery (best-effort)
+  await sleep(800);
+  return ok;
+}
+
+/* Heuristic: developer tool names to exclude from mutation tests */
+const DEV_TOOL_NAMES = new Set([
+  'get_user_profile','retrieve_profile',
+  'get_connections','add_connection','remove_connection',
+  'get_connection_based_tools','get_tools',
+  'update_connection_based_tool','update_tool',
+  'refresh_connection','preflight_connection',
+  'create_static_token','remove_static_token',
+  'update_persona','transition_context','deploy_context',
+  'list_hubs','get_context_details'
+]);
+
+function pickCandidateTool(tools) {
+  // Prefer a non-developer tool with ID and Title
+  return (tools || []).find(t => {
+    const name = t?.Name || t?.name || '';
+    return name && !DEV_TOOL_NAMES.has(name) && t?.ID;
+  }) || null;
+}
+
+/* Test: Mutation visibility across evaluation branches (expect branch-scoped) */
+async function runMutationVisibilityTest() {
+  record('mutation_visibility_start', 'ok');
+  try {
+    if (!state.MCP_SERVER || !state.AUTH_TOKEN) throw new Error('Missing MCP_SERVER or AUTH_TOKEN');
+    if (!state.ORG_ID) throw new Error('Missing ORG_ID in config');
+
+    // Global SSE for management
+    await connectGlobalSSE();
+    const gotGlobal = await waitFor(() => !!state.globalSessionId, { timeout: 15000 });
+    if (!gotGlobal) throw new Error('Global sessionId not received');
+
+    // Ensure CTX_ID
+    if (!state.CTX_ID) {
+      const data = await apiFetch('/ctx', { headers: bearerHeader() });
+      const arr = Array.isArray(data) ? data : (data?.Data || []);
+      const ids = (arr || []).map(x => x?.ID || x?.Id || x?.id).filter(Boolean);
+      if (!ids.length) throw new Error('No contexts found');
+      state.CTX_ID = String(ids[0]);
+      setText('kv-ctx', state.CTX_ID);
+      saveConfig();
+    }
+
+    // Ensure context deployed
+    let ctx = await getContext();
+    let phase = String((ctx?.Phase || ctx?.phase || '')).toLowerCase();
+    if (phase !== 'deployment') {
+      await transitionContext('evaluation'); await sleep(300);
+      await transitionContext('deployment');
+      const ok = await waitFor(async () => String((await getContext())?.Phase || '').toLowerCase() === 'deployment', { timeout: 30000, interval: 800 });
+      if (!ok) throw new Error('Context did not reach deployment');
+    }
+
+    // Create A -> eval, B -> eval
+    async function ensureBranchIdFromCreate(resp) {
+      let id = resp?.ID || resp?.Id || resp?.id || resp?.Branch?.ID || resp?.branch?.id || '';
+      if (id) return String(id);
+      const list = await apiFetch(`/ctx/${state.CTX_ID}/branch`, { headers: bearerHeader() });
+      const arr = Array.isArray(list) ? list : (list?.Data || []);
+      const items = Array.isArray(arr) ? arr : [];
+      if (!items.length) return '';
+      const scored = items.map(b => {
+        const u = Date.parse(b.UpdatedAt || b.updatedAt || b.Updated || b.updated || '') || 0;
+        const c = Date.parse(b.CreatedAt || b.createdAt || b.Created || b.created || '') || 0;
+        return { id: String(b.ID || b.Id || b.id || ''), score: Math.max(u, c) };
+      }).filter(x => x.id);
+      scored.sort((a, b) => b.score - a.score);
+      return scored[0]?.id || '';
+    }
+
+    const createA = await apiFetch(`/ctx/${state.CTX_ID}/branch`, { method: 'POST', headers: bearerHeader(), body: JSON.stringify({}) });
+    const aId = await ensureBranchIdFromCreate(createA);
+    if (!aId) throw new Error('No Branch A ID');
+    await apiFetch(`/ctx/${state.CTX_ID}/branch/${aId}`, { method: 'PATCH', headers: bearerHeader(), body: JSON.stringify({ Phase: 'evaluation' }) });
+
+    const createB = await apiFetch(`/ctx/${state.CTX_ID}/branch`, { method: 'POST', headers: bearerHeader(), body: JSON.stringify({}) });
+    const bId = await ensureBranchIdFromCreate(createB);
+    if (!bId) throw new Error('No Branch B ID');
+    await apiFetch(`/ctx/${state.CTX_ID}/branch/${bId}`, { method: 'PATCH', headers: bearerHeader(), body: JSON.stringify({ Phase: 'evaluation' }) });
+
+    // Connect branch SSE for both
+    await disconnectGlobal();
+    await Promise.all([ connectBranchSSEForId(aId), connectBranchSSEForId(bId) ]);
+    const gotA = await waitFor(() => !!(state.branchSessions?.[aId]?.sessionId), { timeout: 15000 });
+    const gotB = await waitFor(() => !!(state.branchSessions?.[bId]?.sessionId), { timeout: 15000 });
+    if (!gotA || !gotB) throw new Error('No branch sessionId(s)');
+
+    // Get initial tool lists
+    const toolsA0 = await getBranchToolsList(aId);
+    const toolsB0 = await getBranchToolsList(bId);
+
+    const candA = pickCandidateTool(toolsA0);
+    if (!candA) throw new Error('No candidate tool found to mutate');
+    const name = candA.Name || candA.name;
+    const idA = candA.ID;
+    const aTitle0 = candA.Title || '';
+    const bMatch0 = (toolsB0 || []).find(t => (t.Name || t.name) === name);
+    const bTitle0 = bMatch0 ? (bMatch0.Title || '') : null;
+
+    record('mutation_candidate', 'ok', { branchA: aId, branchB: bId, toolName: name, toolIdA: idA, aTitle0, bTitle0 });
+
+    // Update Title on A
+    const newTitle = `Harness Title ${Date.now()}`;
+    await updateToolTitleViaBranch(aId, idA, newTitle);
+
+    // Re-fetch lists
+    const toolsA1 = await getBranchToolsList(aId);
+    const toolsB1 = await getBranchToolsList(bId);
+    const aAfter = (toolsA1 || []).find(t => (t.Name || t.name) === name);
+    const bAfter = (toolsB1 || []).find(t => (t.Name || t.name) === name);
+    const aTitle1 = aAfter ? (aAfter.Title || '') : null;
+    const bTitle1 = bAfter ? (bAfter.Title || '') : null;
+
+    const aChanged = aTitle1 === newTitle;
+    const bUnchanged = bTitle1 === bTitle0;
+
+    record('mutation_visibility_observed', 'ok', { aChanged, bUnchanged, aTitle0, aTitle1, bTitle0, bTitle1 });
+
+    const pass = aChanged && bUnchanged;
+    record('mutation_visibility_verdict', pass ? 'ok' : 'err', { pass });
+
+    // Attempt to revert A's title to original for cleanliness
+    try { await updateToolTitleViaBranch(aId, idA, aTitle0 || (name || '')); } catch {}
+
+    // Cleanup
+    await disconnectBranchSession(aId);
+    await disconnectBranchSession(bId);
+  } catch (e) {
+    record('mutation_visibility_error', 'err', { message: e.message });
+    log(`Mutation visibility test error: ${e.message}`, 'err');
+  } finally {
+    try { await disconnectGlobal(); } catch {}
+  }
+}
+
+/* Test: Stale session invalidation on phase change */
+async function runStaleSessionInvalidationTest() {
+  record('stale_session_start', 'ok');
+  try {
+    if (!state.MCP_SERVER || !state.AUTH_TOKEN) throw new Error('Missing MCP_SERVER or AUTH_TOKEN');
+    if (!state.ORG_ID) throw new Error('Missing ORG_ID in config');
+
+    // Global SSE
+    await connectGlobalSSE();
+    const gotGlobal = await waitFor(() => !!state.globalSessionId, { timeout: 15000 });
+    if (!gotGlobal) throw new Error('Global sessionId not received');
+
+    // Ensure CTX_ID and deployment
+    if (!state.CTX_ID) {
+      const data = await apiFetch('/ctx', { headers: bearerHeader() });
+      const arr = Array.isArray(data) ? data : (data?.Data || []);
+      const ids = (arr || []).map(x => x?.ID || x?.Id || x?.id).filter(Boolean);
+      if (!ids.length) throw new Error('No contexts found');
+      state.CTX_ID = String(ids[0]);
+      setText('kv-ctx', state.CTX_ID);
+      saveConfig();
+    }
+    let ctx = await getContext();
+    let phase = String((ctx?.Phase || ctx?.phase || '')).toLowerCase();
+    if (phase !== 'deployment') {
+      await transitionContext('evaluation'); await sleep(300);
+      await transitionContext('deployment');
+      const ok = await waitFor(async () => String((await getContext())?.Phase || '').toLowerCase() === 'deployment', { timeout: 30000, interval: 800 });
+      if (!ok) throw new Error('Context did not reach deployment');
+    }
+
+    // Create A -> evaluation
+    const createA = await apiFetch(`/ctx/${state.CTX_ID}/branch`, { method: 'POST', headers: bearerHeader(), body: JSON.stringify({}) });
+    const aId = String(createA?.ID || createA?.Id || createA?.id || createA?.Branch?.ID || createA?.branch?.id || '');
+    if (!aId) throw new Error('No Branch A ID');
+    await apiFetch(`/ctx/${state.CTX_ID}/branch/${aId}`, { method: 'PATCH', headers: bearerHeader(), body: JSON.stringify({ Phase: 'evaluation' }) });
+
+    // Connect A SSE
+    await disconnectGlobal();
+    await connectBranchSSEForId(aId);
+    const gotA = await waitFor(() => !!(state.branchSessions?.[aId]?.sessionId), { timeout: 15000 });
+    if (!gotA) throw new Error('Branch A sessionId not received');
+    const sess = state.branchSessions[aId].sessionId;
+    const seen0 = state.branchSessions[aId].seen.jsonCount;
+
+    // Promote A -> deployment (invalidate session)
+    await apiFetch(`/ctx/${state.CTX_ID}/branch/${aId}`, { method: 'PATCH', headers: bearerHeader(), body: JSON.stringify({ Phase: 'deployment' }) });
+    const okDep = await waitFor(async () => {
+      const list = await apiFetch(`/ctx/${state.CTX_ID}/branch`, { headers: bearerHeader() });
+      const arr = Array.isArray(list) ? list : (list?.Data || []);
+      const found = (arr || []).find(b => String(b?.ID || b?.Id || b?.id || '') === aId);
+      const ph = String((found?.Phase || found?.phase || '')).toLowerCase();
+      return ph === 'deployment';
+    }, { timeout: 30000, interval: 500 });
+    if (!okDep) throw new Error('Branch A did not reach deployment');
+
+    // Try to post using old sessionId
+    const url = `${MCP_BASE()}/messages?sessionId=${sess}`;
+    const body = JSON.stringify({ jsonrpc: '2.0', id: Date.now(), method: 'tools/list', params: {} });
+    const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', ...bearerHeader() }, body });
+    const txt = await res.text();
+    log(`StaleSession: tools/list with old session -> ${res.status} ${txt}`, res.ok ? 'err' : 'ok');
+
+    await sleep(1200);
+    const seen1 = state.branchSessions[aId]?.seen?.jsonCount || 0;
+
+    const rejected = !res.ok;
+    const noNewEvents = seen1 === seen0;
+
+    record('stale_session_results', 'ok', { rejected, noNewEvents, status: res.status, body: txt, seen0, seen1 });
+    const pass = rejected && noNewEvents;
+    record('stale_session_verdict', pass ? 'ok' : 'err', { pass });
+
+    // Cleanup
+    await disconnectBranchSession(aId);
+  } catch (e) {
+    record('stale_session_error', 'err', { message: e.message });
+    log(`Stale session test error: ${e.message}`, 'err');
+  } finally {
+    try { await disconnectGlobal(); } catch {}
+  }
+}
+
+/* Test: Branch delete and SSE teardown */
+async function runBranchDeleteTeardownTest() {
+  record('branch_delete_start', 'ok');
+  try {
+    if (!state.MCP_SERVER || !state.AUTH_TOKEN) throw new Error('Missing MCP_SERVER or AUTH_TOKEN');
+    if (!state.ORG_ID) throw new Error('Missing ORG_ID in config');
+
+    // Global SSE
+    await connectGlobalSSE();
+    const gotGlobal = await waitFor(() => !!state.globalSessionId, { timeout: 15000 });
+    if (!gotGlobal) throw new Error('Global sessionId not received');
+
+    // Ensure CTX_ID and deployment
+    if (!state.CTX_ID) {
+      const data = await apiFetch('/ctx', { headers: bearerHeader() });
+      const arr = Array.isArray(data) ? data : (data?.Data || []);
+      const ids = (arr || []).map(x => x?.ID || x?.Id || x?.id).filter(Boolean);
+      if (!ids.length) throw new Error('No contexts found');
+      state.CTX_ID = String(ids[0]);
+      setText('kv-ctx', state.CTX_ID);
+      saveConfig();
+    }
+    let ctx = await getContext();
+    let phase = String((ctx?.Phase || ctx?.phase || '')).toLowerCase();
+    if (phase !== 'deployment') {
+      await transitionContext('evaluation'); await sleep(300);
+      await transitionContext('deployment');
+      const ok = await waitFor(async () => String((await getContext())?.Phase || '').toLowerCase() === 'deployment', { timeout: 30000, interval: 800 });
+      if (!ok) throw new Error('Context did not reach deployment');
+    }
+
+    // Create B -> evaluation
+    const createB = await apiFetch(`/ctx/${state.CTX_ID}/branch`, { method: 'POST', headers: bearerHeader(), body: JSON.stringify({}) });
+    const bId = String(createB?.ID || createB?.Id || createB?.id || createB?.Branch?.ID || createB?.branch?.id || '');
+    if (!bId) throw new Error('No Branch B ID');
+    await apiFetch(`/ctx/${state.CTX_ID}/branch/${bId}`, { method: 'PATCH', headers: bearerHeader(), body: JSON.stringify({ Phase: 'evaluation' }) });
+
+    // Connect B SSE
+    await disconnectGlobal();
+    await connectBranchSSEForId(bId);
+    const gotB = await waitFor(() => !!(state.branchSessions?.[bId]?.sessionId), { timeout: 15000 });
+    if (!gotB) throw new Error('Branch B sessionId not received');
+    const sess = state.branchSessions[bId].sessionId;
+    const seen0 = state.branchSessions[bId].seen.jsonCount;
+
+    // Delete the branch
+    await apiFetch(`/ctx/${state.CTX_ID}/branch/${bId}`, { method: 'DELETE', headers: bearerHeader() });
+    record('branch_delete_request', 'ok', { bId });
+
+    // Verify not listed
+    const list = await apiFetch(`/ctx/${state.CTX_ID}/branch`, { headers: bearerHeader() });
+    const arr = Array.isArray(list) ? list : (list?.Data || []);
+    const stillThere = (arr || []).some(b => String(b?.ID || b?.Id || b?.id || '') === bId);
+
+    // Try to post using old sessionId
+    const url = `${MCP_BASE()}/messages?sessionId=${sess}`;
+    const body = JSON.stringify({ jsonrpc: '2.0', id: Date.now(), method: 'tools/list', params: {} });
+    const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', ...bearerHeader() }, body });
+    const txt = await res.text();
+    log(`BranchDelete: tools/list with deleted session -> ${res.status} ${txt}`, res.ok ? 'err' : 'ok');
+
+    await sleep(1200);
+    const seen1 = state.branchSessions[bId]?.seen?.jsonCount || 0;
+
+    const removedFromList = !stillThere;
+    const rejected = !res.ok;
+    const noNewEvents = seen1 === seen0;
+
+    record('branch_delete_results', 'ok', { removedFromList, rejected, noNewEvents, status: res.status, body: txt });
+    const pass = removedFromList && rejected && noNewEvents;
+    record('branch_delete_verdict', pass ? 'ok' : 'err', { pass });
+
+    // Cleanup (reader likely closed by server; ensure we don't hold it)
+    await disconnectBranchSession(bId);
+  } catch (e) {
+    record('branch_delete_error', 'err', { message: e.message });
+    log(`Branch delete teardown test error: ${e.message}`, 'err');
+  } finally {
+    try { await disconnectGlobal(); } catch {}
+  }
+}
+
+/* Test: Implementation-slot enforcement (B starts in implementation while A is in evaluation) */
+async function runImplementationSlotTest() {
+  record('impl_slot_start', 'ok');
+  try {
+    if (!state.MCP_SERVER || !state.AUTH_TOKEN) throw new Error('Missing MCP_SERVER or AUTH_TOKEN');
+
+    // Global SSE
+    await connectGlobalSSE();
+    const gotGlobal = await waitFor(() => !!state.globalSessionId, { timeout: 15000 });
+    if (!gotGlobal) throw new Error('Global sessionId not received');
+
+    // Ensure CTX_ID and deployment
+    if (!state.CTX_ID) {
+      const data = await apiFetch('/ctx', { headers: bearerHeader() });
+      const arr = Array.isArray(data) ? data : (data?.Data || []);
+      const ids = (arr || []).map(x => x?.ID || x?.Id || x?.id).filter(Boolean);
+      if (!ids.length) throw new Error('No contexts found');
+      state.CTX_ID = String(ids[0]);
+      setText('kv-ctx', state.CTX_ID);
+      saveConfig();
+    }
+    let ctx = await getContext();
+    let phase = String((ctx?.Phase || ctx?.phase || '')).toLowerCase();
+    if (phase !== 'deployment') {
+      await transitionContext('evaluation'); await sleep(300);
+      await transitionContext('deployment');
+      const ok = await waitFor(async () => String((await getContext())?.Phase || '').toLowerCase() === 'deployment', { timeout: 30000, interval: 800 });
+      if (!ok) throw new Error('Context did not reach deployment');
+    }
+
+    // Create A -> evaluation
+    const createA = await apiFetch(`/ctx/${state.CTX_ID}/branch`, { method: 'POST', headers: bearerHeader(), body: JSON.stringify({}) });
+    const aId = String(createA?.ID || createA?.Id || createA?.id || '');
+    if (!aId) throw new Error('No Branch A ID');
+    await apiFetch(`/ctx/${state.CTX_ID}/branch/${aId}`, { method: 'PATCH', headers: bearerHeader(), body: JSON.stringify({ Phase: 'evaluation' }) });
+
+    // Create B (do NOT patch)
+    const createB = await apiFetch(`/ctx/${state.CTX_ID}/branch`, { method: 'POST', headers: bearerHeader(), body: JSON.stringify({}) });
+    const bId = String(createB?.ID || createB?.Id || createB?.id || '');
+    if (!bId) throw new Error('No Branch B ID');
+
+    // Check B's initial phase
+    const list = await apiFetch(`/ctx/${state.CTX_ID}/branch`, { headers: bearerHeader() });
+    const arr = Array.isArray(list) ? list : (list?.Data || []);
+    const b = (arr || []).find(x => String(x?.ID || x?.Id || x?.id || '') === bId);
+    const bPhase = String((b?.Phase || b?.phase || '')).toLowerCase();
+
+    record('impl_slot_result', 'ok', { aId, bId, bPhase });
+    const pass = bPhase === 'implementation';
+    record('impl_slot_verdict', pass ? 'ok' : 'err', { pass });
+  } catch (e) {
+    record('impl_slot_error', 'err', { message: e.message });
+    log(`Implementation slot test error: ${e.message}`, 'err');
+  } finally {
+    try { await disconnectGlobal(); } catch {}
+  }
+}
+
 function downloadHarnessLog() {
   const payload = {
     at: new Date().toISOString(),
@@ -2123,5 +2534,9 @@ window.addEventListener('DOMContentLoaded', () => {
   document.getElementById('btn-run-deploy-exclusivity').onclick = () => runDeploymentExclusivityTest().catch(e => log(e.message, 'err'));
   document.getElementById('btn-run-auth-negatives').onclick = () => runAuthRoutingNegativesTest().catch(e => log(e.message, 'err'));
   document.getElementById('btn-run-concurrent-deploy-race').onclick = () => runConcurrentDeployRaceTest().catch(e => log(e.message, 'err'));
+  document.getElementById('btn-run-mutation-visibility').onclick = () => runMutationVisibilityTest().catch(e => log(e.message, 'err'));
+  document.getElementById('btn-run-stale-session').onclick = () => runStaleSessionInvalidationTest().catch(e => log(e.message, 'err'));
+  document.getElementById('btn-run-branch-delete').onclick = () => runBranchDeleteTeardownTest().catch(e => log(e.message, 'err'));
+  document.getElementById('btn-run-impl-slot').onclick = () => runImplementationSlotTest().catch(e => log(e.message, 'err'));
   document.getElementById('btn-download-log').onclick = () => downloadHarnessLog();
 });
