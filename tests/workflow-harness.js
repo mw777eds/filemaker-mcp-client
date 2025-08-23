@@ -515,6 +515,17 @@ async function connectBranchSSE(authMode = 'static', opts = {}) {
   const staticToken = (document.getElementById('kv-branch-static').textContent || '').trim();
   const useBearer = authMode === 'bearer';
 
+  // Reset any previous branch session/reader before attempting a new connection
+  try {
+    if (state.branch.reader) {
+      await state.branch.reader.cancel();
+    }
+  } catch {}
+  state.branch.reader = null;
+  state.branch.sessionId = '';
+  setText('kv-branch-session', '');
+  log(`Reset branch session state before connect (${useBearer ? 'Bearer' : 'Static'})`, 'info');
+
   if (!useBearer && !staticToken) {
     log('Missing Static token. Promote a branch to obtain StaticToken.', 'err');
     return;
