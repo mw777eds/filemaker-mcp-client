@@ -515,6 +515,19 @@ async function runFullWorkflow() {
     }
 
     log('Full workflow completed', 'ok'); record('done', 'ok');
+
+    // Auto-save the workflow log to localStorage for later download/sharing
+    const payload = {
+      at: new Date().toISOString(),
+      config: { MCP_SERVER: state.MCP_SERVER, ORG_ID: state.ORG_ID, CTX_ID: state.CTX_ID },
+      events: harnessEvents
+    };
+    try {
+      localStorage.setItem('mcp-harness-last-run', JSON.stringify(payload));
+      log('Saved workflow log to localStorage (mcp-harness-last-run)', 'ok');
+    } catch (e) {
+      log(`Failed to save workflow log to localStorage: ${e.message}`, 'err');
+    }
   } catch (e) {
     log(`Workflow error: ${e.message}`, 'err'); record('error', 'err', { message: e.message });
   }
