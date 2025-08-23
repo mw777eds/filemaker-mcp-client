@@ -612,6 +612,7 @@ async function connectBranchSSE(authMode = 'static', opts = {}) {
   }
 
   state.branch.reader = reader;
+  state.branch.authMode = useBearer ? 'bearer' : 'static';
   setPill('branch-status', 'Branch: Connected', true);
   log(`Branch SSE connected with ${useBearer ? 'Bearer' : 'Static'}`, 'ok');
 
@@ -673,9 +674,31 @@ async function sendBranchToolsListBearer() {
   if (!state.branch.sessionId) { log('No branch sessionId', 'err'); return; }
   const url = `${MCP_BASE()}/messages?sessionId=${state.branch.sessionId}`;
   const body = JSON.stringify({ jsonrpc: '2.0', id: Date.now(), method: 'tools/list', params: {} });
-  const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', ...bearerHeader() }, body });
-  const txt = await res.text();
-  log(`Branch tools/list (Bearer) -> ${res.status} ${txt}`, res.ok ? 'ok' : 'err');
+
+  // First try Bearer (to match a Bearer-connected branch SSE)
+  let res, txt;
+  try {
+    res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', ...bearerHeader() }, body });
+    txt = await res.text();
+    log(`Branch tools/list (Bearer) -> ${res.status} ${txt}`, res.ok ? 'ok' : 'err');
+    if (res.ok) return;
+  } catch (e) {
+    log(`Branch tools/list (Bearer) fetch error: ${e.message}`, 'err');
+  }
+
+  // Fallback: try Static token on same sessionId (diagnostic)
+  const staticToken = (document.getElementById('kv-branch-static').textContent || '').trim();
+  if (!staticToken) {
+    log('No Static token available; skipping Static fallback for branch tools/list', 'info');
+    return;
+  }
+  try {
+    const res2 = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', ...staticHeader(staticToken) }, body });
+    const txt2 = await res2.text();
+    log(`Branch tools/list (Fallback Static) -> ${res2.status} ${txt2}`, res2.ok ? 'ok' : 'err');
+  } catch (e2) {
+    log(`Branch tools/list (Fallback Static) fetch error: ${e2.message}`, 'err');
+  }
 }
 
 /* Automation: Run full workflow end-to-end and download log */
