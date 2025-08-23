@@ -63,6 +63,30 @@ async function apiFetch(path, opts = {}) {
 window.apiFetch = apiFetch;
 window.MCP_BASE = MCP_BASE;
 
+// Global fetch logger — surface 4xx/5xx with URL and body to the Activity Log
+if (!window.__mcpClientFetchWrapped) {
+  const __origFetch = window.fetch.bind(window);
+  window.fetch = async (input, init = {}) => {
+    const method = (init?.method || 'GET').toUpperCase();
+    const url = typeof input === 'string' ? input : (input && input.url) || '';
+    try {
+      const res = await __origFetch(input, init);
+      if (!res.ok) {
+        let body = '';
+        try { body = await res.clone().text(); } catch {}
+        logMessage(`[NET] ${method} ${url} -> HTTP ${res.status} ${body}`, 'error');
+      } else if (/\/(sse|branch\/[^/]+\/sse)$/.test(url)) {
+        logMessage(`[NET] SSE open OK: ${url}`, 'success');
+      }
+      return res;
+    } catch (e) {
+      logMessage(`[NET] ${method} ${url} fetch error: ${e.message}`, 'error');
+      throw e;
+    }
+  };
+  window.__mcpClientFetchWrapped = true;
+}
+
 // Minimal Phase 2 — Context helpers
 
 function updateStatusBar() {

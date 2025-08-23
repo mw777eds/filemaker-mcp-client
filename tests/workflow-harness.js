@@ -194,6 +194,30 @@ window.addEventListener('unhandledrejection', (e) => {
   } catch {}
 });
 
+/* Global fetch logger — surface 4xx/5xx with URL and body to the harness log */
+if (!window.__mcpHarnessFetchWrapped) {
+  const __origFetch = window.fetch.bind(window);
+  window.fetch = async (input, init = {}) => {
+    const method = (init.method || 'GET').toUpperCase();
+    const url = typeof input === 'string' ? input : (input && input.url) || '';
+    try {
+      const res = await __origFetch(input, init);
+      if (!res.ok) {
+        let body = '';
+        try { body = await res.clone().text(); } catch {}
+        log(`[NET] ${method} ${url} -> HTTP ${res.status} ${body}`, 'err');
+      } else if (/\/(sse|branch\/[^/]+\/sse)$/.test(url)) {
+        log(`[NET] SSE open OK: ${url}`, 'ok');
+      }
+      return res;
+    } catch (e) {
+      log(`[NET] ${method} ${url} fetch error: ${e.message}`, 'err');
+      throw e;
+    }
+  };
+  window.__mcpHarnessFetchWrapped = true;
+}
+
 /* Helper to avoid logging noisy SSE keepalives/heartbeats */
 function shouldLogSSE(data) {
   const t = (data || '').trim();
