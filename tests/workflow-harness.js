@@ -126,6 +126,21 @@ function setPill(id, text, ok) {
   el.style.color = ok ? '#155724' : '#495057';
 }
 
+/* Helper to avoid logging noisy SSE keepalives/heartbeats */
+function shouldLogSSE(data) {
+  const t = (data || '').trim();
+  if (!t) return false;
+  // Common heartbeat payloads
+  if (t === 'ping' || t === 'keepalive' || t === 'heartbeat' || t === '{}') return false;
+  try {
+    const j = JSON.parse(t);
+    if (j && (j.type === 'ping' || j.event === 'ping' || j.heartbeat === true)) return false;
+  } catch {
+    // not JSON, keep going
+  }
+  return true;
+}
+
 /* Global SSE using Bearer */
 async function connectGlobalSSE() {
   if (!state.MCP_SERVER || !state.AUTH_TOKEN) {
@@ -166,7 +181,7 @@ async function connectGlobalSSE() {
               log(`Global sessionId: ${state.globalSessionId}`, 'ok');
             }
           } else {
-            log(`SSE: ${data}`, 'info');
+            if (shouldLogSSE(data)) { log(`SSE: ${data}`, 'info'); }
           }
         }
       }
@@ -369,7 +384,7 @@ async function connectBranchSSE() {
               log(`Branch sessionId: ${state.branch.sessionId}`, 'ok');
             }
           } else {
-            log(`Branch SSE: ${data}`, 'info');
+            if (shouldLogSSE(data)) { log(`Branch SSE: ${data}`, 'info'); }
           }
         }
       }
@@ -401,7 +416,12 @@ async function sendBranchToolsList() {
 }
 
 /* Automation: Run full workflow end-to-end and download log */
+let workflowRunning = false;
 async function runFullWorkflow() {
+  if (workflowRunning) { log('Workflow already running', 'info'); return; }
+  workflowRunning = true;
+  const runBtn = document.getElementById('btn-run-workflow');
+  if (runBtn) runBtn.disabled = true;
   try {
     log('Starting full workflow…', 'info'); record('start', 'ok');
 
@@ -530,6 +550,10 @@ async function runFullWorkflow() {
     }
   } catch (e) {
     log(`Workflow error: ${e.message}`, 'err'); record('error', 'err', { message: e.message });
+  } finally {
+    workflowRunning = false;
+    const runBtn2 = document.getElementById('btn-run-workflow');
+    if (runBtn2) runBtn2.disabled = false;
   }
 }
 
