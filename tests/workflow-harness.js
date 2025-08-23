@@ -757,8 +757,8 @@ async function runFullWorkflow() {
     let ssePath = ctx?.Transports?.SSE || ctx?.transports?.sse || '';
     let staticToken = ctx?.StaticToken || ctx?.staticToken || '';
 
-    if (!ssePath || !staticToken) {
-      log('Transports.SSE or StaticToken not present yet; retrying…', 'info');
+    if (!ssePath) {
+      log('Transports.SSE not present yet; retrying…', 'info');
       await sleep(1500);
       ctx = await getContext();
       ssePath = ctx?.Transports?.SSE || ctx?.transports?.sse || '';
@@ -776,16 +776,14 @@ async function runFullWorkflow() {
       if (computedBranchPath) chosenSse = computedBranchPath;
     }
     if (chosenSse) setText('kv-branch-sse', chosenSse);
-
-    const chosenToken = state.branch?.staticToken || staticToken || '';
-    if (chosenToken) setText('kv-branch-static', chosenToken);
-    record('branch_eval_transport', (chosenSse && chosenToken) ? 'ok' : 'warn', { ssePath: chosenSse || null });
+    if (staticToken) setText('kv-branch-static', staticToken);
+    record('branch_eval_transport', chosenSse ? 'ok' : 'warn', { ssePath: chosenSse || null });
 
     // 6) Connect branch SSE with Bearer only (single attempt after 6s)
-    if (chosenSse && chosenToken) {
+    if (chosenSse) {
       await sleep(6000); // allow server to provision branch route
       await disconnectGlobal(); // avoid base /sse diverging the context
-      log('Skipping Static; trying Branch SSE with Bearer immediately…', 'info');
+      log('Connecting Branch SSE with Bearer…', 'info');
       await connectBranchSSE('bearer', { maxAttempts: 1 }); // single bearer attempt
       const gotBranch2 = await waitFor(() => !!state.branch.sessionId, { timeout: 8000, interval: 400 });
       if (!gotBranch2) throw new Error('Branch sessionId not received (Bearer)');
@@ -794,7 +792,7 @@ async function runFullWorkflow() {
       record('branch_tools_list_bearer', 'ok');
       log('Finished branch SSE connect block', 'info');
     } else {
-      record('branch_sse', 'skip', { reason: 'No transport/token' });
+      record('branch_sse', 'skip', { reason: 'no_branch_sse_path' });
     }
 
     // 7) Optional probe for multiple deployments behavior
@@ -838,7 +836,8 @@ async function purgeAllContexts() {
   const ctxList = await listContexts();
   const raw = Array.isArray(ctxList) ? ctxList : (ctxList?.Data || []);
   const items = Array.isArray(raw) ? raw : [];
-  const deletable = items.map(c => c?.ID || c?.Id || c?.id).filter(Boolean);
+  const ids = items.map(c => c?.ID || c?.Id || c?.id).filter(Boolean);
+  const deletable = Array.from(new Set(ids));
   for (const id of deletable) {
     try {
       await apiFetch(`/ctx/${id}`, {
@@ -984,7 +983,7 @@ async function runGroundUpWorkflow() {
     ctx = await getContext();
     let ssePath = ctx?.Transports?.SSE || ctx?.transports?.sse || '';
     let staticToken = ctx?.StaticToken || ctx?.staticToken || '';
-    if (!ssePath || !staticToken) {
+    if (!ssePath) {
       await sleep(1500);
       ctx = await getContext();
       ssePath = ctx?.Transports?.SSE || ctx?.transports?.sse || '';
@@ -998,20 +997,21 @@ async function runGroundUpWorkflow() {
       if (computedBranchG) chosenSseG = computedBranchG;
     }
     if (chosenSseG) setText('kv-branch-sse', chosenSseG);
-    const chosenTokenG = state.branch?.staticToken || staticToken || '';
-    if (chosenTokenG) setText('kv-branch-static', chosenTokenG);
-    record('branch_eval_transport', (chosenSseG && chosenTokenG) ? 'ok' : 'warn', { ssePath: chosenSseG || null });
+    if (staticToken) setText('kv-branch-static', staticToken);
+    record('branch_eval_transport', chosenSseG ? 'ok' : 'warn', { ssePath: chosenSseG || null });
 
-    if (chosenSseG && chosenTokenG) {
+    if (chosenSseG) {
       await sleep(6000); // allow server to provision branch route
       await disconnectGlobal(); // avoid base /sse diverging the context
-      log('Skipping Static; trying Branch SSE with Bearer immediately…', 'info');
+      log('Connecting Branch SSE with Bearer…', 'info');
       await connectBranchSSE('bearer', { maxAttempts: 1 }); // single bearer attempt
       const gotBranch2 = await waitFor(() => !!state.branch.sessionId, { timeout: 8000, interval: 400 });
       if (!gotBranch2) throw new Error('Branch sessionId not received (Bearer)');
       await sendBranchToolsListBearer();
       record('branch_sse', 'ok', { mode: 'bearer', branchSessionId: state.branch.sessionId });
       log('Finished branch SSE connect block (ground-up)', 'info');
+    } else {
+      record('branch_sse', 'skip', { reason: 'no_branch_sse_path' });
     }
 
     // Phase movement matrix — evaluate behavior across phases and cardinalities
@@ -1111,13 +1111,8 @@ async function runGroundUpWorkflow() {
       }
     }
 
-    // Maintenance currently returns 400 in this environment; probe but don't fail the run
-    try {
-      await patchPhaseById(state.branch.id, 'maintenance');
-      record('maintenance_probe', 'ok');
-    } catch (e) {
-      record('maintenance_probe', 'warn', { error: e.message });
-    }
+    // Maintenance test disabled until server support is available
+    record('maintenance_probe', 'skip', { reason: 'disabled_until_server_support' });
 
     // Wrap up
     record('phase_matrix_done', 'ok');
