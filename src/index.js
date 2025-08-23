@@ -93,7 +93,8 @@ function updateContextUIIndicators() {
   }
   const createBtn = document.getElementById('create-branch-btn');
   if (createBtn) {
-    createBtn.disabled = !CTX_ID;
+    createBtn.disabled = !CTX_ID || CLIENT_PHASE !== 'deployment';
+    createBtn.title = createBtn.disabled ? 'Create Branch requires Context in deployment' : 'Create a new Branch';
   }
   const detailsBtn = document.getElementById('context-details-btn');
   if (detailsBtn) {
@@ -562,6 +563,29 @@ async function createBranch() {
   const btn = document.getElementById('create-branch-btn');
   if (btn) btn.disabled = true;
   try {
+    // Server requires context to be in deployment to branch
+    if (CLIENT_PHASE !== 'deployment') {
+      const proceed = confirm(`Context is in phase "${CLIENT_PHASE}". Create Branch requires the context to be in "deployment". Transition context to deployment now?`);
+      if (!proceed) {
+        showToast('Branch creation canceled (context not deployed)', 'info', 2500);
+        if (btn) btn.disabled = false;
+        return;
+      }
+      try {
+        await callToolAndWait('transition_context', { Phase: 'deployment' });
+        logMessage('Requested context transition to deployment', 'info');
+      } catch (e) {
+        logMessage('transition_context to deployment failed (see Activity Log for details)', 'error');
+      }
+      // Re-sync context phase and UI indicators
+      await loadContextDetails(CTX_ID);
+      updateContextUIIndicators();
+      if (CLIENT_PHASE !== 'deployment') {
+        throw new Error('Context did not reach deployment phase. Cannot create branch yet.');
+      }
+      showToast('Context transitioned to deployment', 'success', 2000);
+    }
+
     const result = await apiFetch(`/ctx/${CTX_ID}/branch`, {
       method: 'POST',
       body: JSON.stringify({})
@@ -1406,6 +1430,19 @@ function processToolExecutionResponse(result) {
   //   params: params,
   //   result: result
   // }));
+
+  // Resolve or reject any awaiting callers
+  try {
+    if (requestInfo && (typeof requestInfo.resolve === 'function' || typeof requestInfo.reject === 'function')) {
+      if (result && result.error) {
+        if (typeof requestInfo.reject === 'function') requestInfo.reject(result);
+      } else {
+        if (typeof requestInfo.resolve === 'function') requestInfo.resolve(result);
+      }
+    }
+  } catch (e) {
+    // ignore resolution errors
+  }
 }
 
 // Process tools response from SSE
@@ -1888,18 +1925,23 @@ function executeTool(event, toolName) {
   callTool(toolName, params);
 }
 
-// Call a tool via JSON-RPC
+ // Call a tool via JSON-RPC
 function callTool(toolName, params = {}) {
-  return callToolInternal(toolName, params, true);
+  return callToolInternal(toolName, params, true, false);
 }
 
 // Call a tool silently (don't display result in inspector)
 function callToolSilently(toolName, params = {}) {
-  return callToolInternal(toolName, params, false);
+  return callToolInternal(toolName, params, false, false);
+}
+
+// Call a tool and return a Promise that resolves when SSE result arrives
+function callToolAndWait(toolName, params = {}) {
+  return callToolInternal(toolName, params, false, true);
 }
 
 // Internal tool calling function
-function callToolInternal(toolName, params = {}, displayResult = true) {
+function callToolInternal(toolName, params = {}, displayResult = true, returnPromise = false) {
   if (!isInitialized || !MCP_SERVER || !AUTH_TOKEN) {
     logMessage("Client not initialized", "error");
     return;
@@ -1923,8 +1965,15 @@ function callToolInternal(toolName, params = {}, displayResult = true) {
     }
   };
   
-  // Track this request with display preference
-  pendingToolRequests.set(requestId, { toolName, params, displayResult });
+  // Track this request with display preference; optionally attach promise resolvers
+  let resolveFn = null, rejectFn = null, retPromise = undefined;
+  if (returnPromise) {
+    retPromise = new Promise((resolve, reject) => {
+      resolveFn = resolve;
+      rejectFn = reject;
+    });
+  }
+  pendingToolRequests.set(requestId, { toolName, params, displayResult, resolve: resolveFn, reject: rejectFn });
   
   logMessage(`Executing tool: ${toolName}`, "info");
   
@@ -1958,6 +2007,8 @@ function callToolInternal(toolName, params = {}, displayResult = true) {
     // Send error to FileMaker
     // fmCallScript("HandleMCP_Error", `Tool execution failed: ${error.message}`);
   });
+
+  return retPromise;
 }
 
 // Display tool execution result
