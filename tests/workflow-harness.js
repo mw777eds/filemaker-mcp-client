@@ -28,7 +28,8 @@ const state = {
     staticToken: '',
     sessionId: '',
     reader: null
-  }
+  },
+  branchSessions: {}
 };
 
 const harnessEvents = [];
@@ -682,6 +683,137 @@ async function sendBranchToolsListBearer() {
   }
 }
 
+/* Multi-branch helpers (parallel branch sessions) */
+async function connectBranchSSEForId(branchId, { maxAttempts = 5 } = {}) {
+  if (!state.ORG_ID || !state.CTX_ID) {
+    throw new Error('Missing ORG_ID or CTX_ID in config');
+  }
+  if (!branchId) {
+    throw new Error('connectBranchSSEForId: branchId is required');
+  }
+
+  // Initialize session bucket
+  state.branchSessions[branchId] = state.branchSessions[branchId] || {
+    ssePath: '',
+    sessionId: '',
+    reader: null,
+    seen: { toolsList: 0, jsonCount: 0 }
+  };
+
+  const s = state.branchSessions[branchId];
+  const candidate = `/org/${state.ORG_ID}/ctx/${state.CTX_ID}/branch/${branchId}/sse`;
+
+  let connected = false;
+  let lastStatus = 0;
+  let res, reader;
+
+  for (let attempt = 1; attempt <= maxAttempts && !connected; attempt++) {
+    try {
+      const url = `${MCP_BASE()}${candidate}`;
+      log(`Connecting Branch ${branchId} SSE (Bearer) attempt ${attempt}/${maxAttempts} at ${candidate}`, 'info');
+      res = await fetch(url, { headers: { Accept: 'text/event-stream', ...bearerHeader(), 'Cache-Control': 'no-cache' } });
+      lastStatus = res.status;
+      if (!res.ok) {
+        let body = '';
+        try { body = await res.text(); } catch {}
+        log(`Branch ${branchId} SSE failed: HTTP ${res.status} ${body}`, 'err');
+      } else {
+        connected = true;
+        reader = res.body.getReader();
+        s.ssePath = candidate;
+        break;
+      }
+    } catch (e) {
+      log(`Branch ${branchId} SSE error: ${e.message}`, 'err');
+    }
+    if (!connected && attempt < maxAttempts) {
+      await new Promise(r => setTimeout(r, attempt * 600));
+    }
+  }
+
+  if (!connected) {
+    throw new Error(`Branch ${branchId} SSE failed: HTTP ${lastStatus || 'unknown'}`);
+  }
+
+  const decoder = new TextDecoder();
+  let buffer = '';
+  (function pump() {
+    reader.read().then(({ done, value }) => {
+      if (done) {
+        s.reader = null;
+        log(`Branch ${branchId} SSE closed`, 'info');
+        return;
+      }
+      buffer += decoder.decode(value, { stream: true });
+      const lines = buffer.split('\n'); buffer = lines.pop() || '';
+      for (const line of lines) {
+        if (!line.startsWith('data: ')) continue;
+        const data = line.slice(6);
+        if (data.includes('/messages?sessionId=')) {
+          const m = data.match(/\/messages\?sessionId=([^"\s]+)/);
+          if (m) {
+            s.sessionId = m[1];
+            log(`Branch ${branchId} sessionId: ${s.sessionId}`, 'ok');
+          }
+        } else {
+          try {
+            const obj = JSON.parse(data);
+            s.seen.jsonCount++;
+            // Count tools/list results by simple signature
+            if (obj?.result?.tools || (obj?.result?.content && Array.isArray(obj.result.content))) {
+              s.seen.toolsList++;
+            }
+          } catch {
+            // ignore non-JSON lines
+          }
+        }
+      }
+      pump();
+    }).catch(e => {
+      s.reader = null;
+      log(`Branch ${branchId} SSE read error: ${e.message}`, 'err');
+    });
+  })();
+
+  s.reader = reader;
+  return true;
+}
+
+async function disconnectBranchSession(branchId) {
+  const s = state.branchSessions?.[branchId];
+  if (s?.reader) {
+    try { await s.reader.cancel(); } catch {}
+    s.reader = null;
+  }
+}
+
+async function sendToolsListForBranch(branchId) {
+  const s = state.branchSessions?.[branchId];
+  if (!s?.sessionId) throw new Error(`No sessionId for branch ${branchId}`);
+  const url = `${MCP_BASE()}/messages?sessionId=${s.sessionId}`;
+  const body = JSON.stringify({ jsonrpc: '2.0', id: Date.now(), method: 'tools/list', params: {} });
+  const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', ...bearerHeader() }, body });
+  const txt = await res.text();
+  log(`Branch ${branchId} tools/list -> ${res.status} ${txt}`, res.ok ? 'ok' : 'err');
+  return res.ok;
+}
+
+async function sendBranchToolCallForBranch(branchId, toolName, args = {}) {
+  const s = state.branchSessions?.[branchId];
+  if (!s?.sessionId) throw new Error(`No sessionId for branch ${branchId}`);
+  const url = `${MCP_BASE()}/messages?sessionId=${s.sessionId}`;
+  const body = JSON.stringify({
+    jsonrpc: '2.0',
+    id: Date.now(),
+    method: 'tools/call',
+    params: { name: toolName, arguments: args }
+  });
+  const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', ...bearerHeader() }, body });
+  const txt = await res.text();
+  log(`Branch ${branchId} tools/call ${toolName} -> ${res.status} ${txt}`, res.ok ? 'ok' : 'err');
+  return res.ok;
+}
+
 /* Automation: Run full workflow end-to-end and download log */
 let workflowRunning = false;
 async function runFullWorkflow() {
@@ -1224,6 +1356,127 @@ async function runGroundUpWorkflow() {
   }
 }
 
+async function runMultiBranchEvalTest() {
+  record('multi_eval_start', 'ok');
+  try {
+    // Preconditions
+    if (!state.MCP_SERVER || !state.AUTH_TOKEN) throw new Error('Missing MCP_SERVER or AUTH_TOKEN');
+    if (!state.ORG_ID) throw new Error('Missing ORG_ID in config');
+
+    // Connect global SSE to ensure we can call tools if needed
+    await connectGlobalSSE();
+    const gotGlobal = await waitFor(() => !!state.globalSessionId, { timeout: 15000, interval: 300 });
+    if (!gotGlobal) throw new Error('Global sessionId not received');
+
+    // Ensure CTX_ID selected
+    if (!state.CTX_ID) {
+      const data = await listContexts();
+      const arr = Array.isArray(data) ? data : (data?.Data || []);
+      const ids = (arr || []).map(x => x?.ID || x?.Id || x?.id).filter(Boolean);
+      if (!ids.length) throw new Error('No contexts found');
+      state.CTX_ID = String(ids[0]);
+      setText('kv-ctx', state.CTX_ID);
+      saveConfig();
+      log(`CTX_ID set to ${state.CTX_ID}`, 'ok');
+    }
+
+    // Ensure context is in deployment
+    let ctx = await getContext();
+    let phase = String((ctx?.Phase || ctx?.phase || '')).toLowerCase();
+    if (phase !== 'deployment') {
+      log(`Transition context to deployment from ${phase || 'unknown'}`, 'info');
+      await transitionContext('evaluation'); await sleep(500);
+      await transitionContext('deployment');
+      const deployed = await waitFor(async () => {
+        const d = await getContext();
+        const p = String((d?.Phase || d?.phase || '')).toLowerCase();
+        return p === 'deployment';
+      }, { timeout: 30000, interval: 800 });
+      if (!deployed) throw new Error('Context did not reach deployment');
+    }
+
+    // Helper to extract ID from create response; fallback to newest by timestamp
+    async function ensureBranchIdFromCreate(resp) {
+      let id = resp?.ID || resp?.Id || resp?.id || resp?.Branch?.ID || resp?.branch?.id || '';
+      if (id) return String(id);
+      // Fallback: list and pick most recently updated/created
+      const list = await apiFetch(`/ctx/${state.CTX_ID}/branch`, { headers: bearerHeader() });
+      const arr = Array.isArray(list) ? list : (list?.Data || []);
+      const items = Array.isArray(arr) ? arr : [];
+      if (!items.length) return '';
+      const scored = items.map(b => {
+        const u = Date.parse(b.UpdatedAt || b.updatedAt || b.Updated || b.updated || '') || 0;
+        const c = Date.parse(b.CreatedAt || b.createdAt || b.Created || b.created || '') || 0;
+        return { id: String(b.ID || b.Id || b.id || ''), score: Math.max(u, c) };
+      }).filter(x => x.id);
+      scored.sort((a, b) => b.score - a.score);
+      return scored[0]?.id || '';
+    }
+
+    // Create Branch A -> evaluation
+    const createA = await apiFetch(`/ctx/${state.CTX_ID}/branch`, { method: 'POST', headers: bearerHeader(), body: JSON.stringify({}) });
+    const aId = await ensureBranchIdFromCreate(createA);
+    if (!aId) throw new Error('Failed to determine Branch A ID');
+    await apiFetch(`/ctx/${state.CTX_ID}/branch/${aId}`, { method: 'PATCH', headers: bearerHeader(), body: JSON.stringify({ Phase: 'evaluation' }) });
+    log(`Branch A ${aId} moved to evaluation`, 'ok');
+
+    // Create Branch B -> evaluation
+    const createB = await apiFetch(`/ctx/${state.CTX_ID}/branch`, { method: 'POST', headers: bearerHeader(), body: JSON.stringify({}) });
+    const bId = await ensureBranchIdFromCreate(createB);
+    if (!bId) throw new Error('Failed to determine Branch B ID');
+    await apiFetch(`/ctx/${state.CTX_ID}/branch/${bId}`, { method: 'PATCH', headers: bearerHeader(), body: JSON.stringify({ Phase: 'evaluation' }) });
+    log(`Branch B ${bId} moved to evaluation`, 'ok');
+
+    // Disconnect global to avoid base /sse selecting a fresh context
+    await disconnectGlobal();
+
+    // Connect branch SSE for both (Bearer)
+    await Promise.all([ connectBranchSSEForId(aId), connectBranchSSEForId(bId) ]);
+    const gotA = await waitFor(() => !!(state.branchSessions?.[aId]?.sessionId), { timeout: 15000, interval: 400 });
+    const gotB = await waitFor(() => !!(state.branchSessions?.[bId]?.sessionId), { timeout: 15000, interval: 400 });
+    if (!gotA || !gotB) throw new Error('Branch sessionId(s) not received');
+
+    // Snapshot counters
+    const aSeen0 = { ...state.branchSessions[aId].seen };
+    const bSeen0 = { ...state.branchSessions[bId].seen };
+
+    // Send tools/list to both
+    await sendToolsListForBranch(aId);
+    await sendToolsListForBranch(bId);
+
+    // Send different tools per branch (results may be success or error; we only check delivery isolation)
+    const toolA = 'get_user_profile';
+    const toolB = 'get_connections';
+    try { await sendBranchToolCallForBranch(aId, toolA, {}); } catch {}
+    try { await sendBranchToolCallForBranch(bId, toolB, {}); } catch {}
+
+    // Wait for SSE deliveries
+    await sleep(2500);
+
+    // Compare counters
+    const aSeen1 = state.branchSessions[aId].seen;
+    const bSeen1 = state.branchSessions[bId].seen;
+
+    record('multi_eval_seen', 'ok', { aId, bId, aBefore: aSeen0, aAfter: aSeen1, bBefore: bSeen0, bAfter: bSeen1 });
+    log(`Branch A tools/list count: ${aSeen1.toolsList} (was ${aSeen0.toolsList})`, 'info');
+    log(`Branch B tools/list count: ${bSeen1.toolsList} (was ${bSeen0.toolsList})`, 'info');
+
+    const pass = (aSeen1.toolsList > aSeen0.toolsList) && (bSeen1.toolsList > bSeen0.toolsList);
+    record('multi_eval_verdict', pass ? 'ok' : 'err', { aId, bId, aSeen: aSeen1, bSeen: bSeen1 });
+    log(`Multi-branch evaluation isolation test ${pass ? 'PASSED' : 'FAILED'}`, pass ? 'ok' : 'err');
+
+    // Cleanup
+    await disconnectBranchSession(aId);
+    await disconnectBranchSession(bId);
+  } catch (e) {
+    record('multi_eval_error', 'err', { message: e.message });
+    log(`Multi-branch evaluation test error: ${e.message}`, 'err');
+  } finally {
+    // Try to leave no SSE open
+    try { await disconnectGlobal(); } catch {}
+  }
+}
+
 function downloadHarnessLog() {
   const payload = {
     at: new Date().toISOString(),
@@ -1408,5 +1661,6 @@ window.addEventListener('DOMContentLoaded', () => {
   // Automation
   document.getElementById('btn-run-workflow').onclick = () => runFullWorkflow().catch(e => log(e.message, 'err'));
   document.getElementById('btn-run-ground-up').onclick = () => runGroundUpWorkflow().catch(e => log(e.message, 'err'));
+  document.getElementById('btn-run-multi-branch-eval').onclick = () => runMultiBranchEvalTest().catch(e => log(e.message, 'err'));
   document.getElementById('btn-download-log').onclick = () => downloadHarnessLog();
 });
