@@ -583,24 +583,6 @@ async function connectBranchSSE(authMode = 'bearer', opts = {}) {
   }
 
   if (!connected) {
-    // Diagnostics: also try the other auth mode to compare behaviors
-    const otherMode = useBearer ? 'Static' : 'Bearer';
-    try {
-      for (const p of uniqueCandidates) {
-        try {
-          const url = `${MCP_BASE()}${p}`;
-          const diagHeaders = useBearer
-            ? { Accept: 'text/event-stream', ...staticHeader(staticToken), 'Cache-Control': 'no-cache' }
-            : { Accept: 'text/event-stream', ...bearerHeader(), 'Cache-Control': 'no-cache' };
-          const diag = await fetch(url, { headers: diagHeaders });
-          let body = '';
-          try { body = await diag.text(); } catch {}
-          log(`Diag (${otherMode}) SSE at ${p}: HTTP ${diag.status} ${body}`, 'info');
-        } catch (e) {
-          log(`Diag (${otherMode}) SSE attempt error at ${p}: ${e.message}`, 'err');
-        }
-      }
-    } catch {}
     throw new Error(`Branch SSE failed: HTTP ${lastStatus || 'unknown'}`);
   }
 
@@ -825,6 +807,9 @@ async function runFullWorkflow() {
   } catch (e) {
     log(`Workflow error: ${e.message}`, 'err'); record('error', 'err', { message: e.message });
   } finally {
+    // Proactively disconnect branch and global SSE to avoid post-run network errors in the console
+    try { await disconnectBranch(); } catch {}
+    try { await disconnectGlobal(); } catch {}
     workflowRunning = false;
     const runBtn2 = document.getElementById('btn-run-workflow');
     if (runBtn2) runBtn2.disabled = false;
@@ -1134,6 +1119,9 @@ async function runGroundUpWorkflow() {
   } catch (e) {
     log(`Ground-up workflow error: ${e.message}`, 'err'); record('ground_up_error', 'err', { message: e.message });
   } finally {
+    // Proactively disconnect branch and global SSE to avoid post-run network errors in the console
+    try { await disconnectBranch(); } catch {}
+    try { await disconnectGlobal(); } catch {}
     workflowGroundUpRunning = false;
   }
 }
