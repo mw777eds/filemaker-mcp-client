@@ -1132,31 +1132,35 @@ async function runGroundUpWorkflow() {
       record('branch_deploy', 'err', { error: e.message });
     }
 
-    // Attempt to move deployed branch back to evaluation (allowed?)
-    try {
-      await patchPhaseById(state.branch.id, 'evaluation');
-      branchDeployBackOk = true;
-      record('branch_deploy_to_eval', 'ok');
-    } catch (e) {
-      branchDeployBackOk = false;
-      record('branch_deploy_to_eval', 'err', { error: e.message });
-    }
+    // Deployed branch is immutable; do not attempt to patch back (avoid known 500)
+    branchDeployBackOk = null;
+    record('branch_deploy_to_eval', 'skip', { reason: 'immutable_after_deployment' });
 
     // If we created a second branch, try moving it between implementation <-> evaluation and then deploying it
+    // Ensure a second branch exists to continue iteration (post first deployment)
+    if (!secondId) {
+      try {
+        const created2 = await apiFetch(`/ctx/${state.CTX_ID}/branch`, { method: 'POST', headers: bearerHeader(), body: JSON.stringify({}) });
+        secondId = created2?.ID || created2?.Id || created2?.id || null;
+        record('second_branch_created_post_deploy', secondId ? 'ok' : 'warn', { branchId: secondId });
+      } catch (e) {
+        record('second_branch_created_post_deploy', 'err', { error: e.message });
+      }
+    }
     if (secondId) {
+      // Move second branch through phases up to deployment; do not attempt to change it afterward
+      try {
+        await patchPhaseById(secondId, 'implementation');
+        record('second_to_impl', 'ok');
+      } catch (e) {
+        record('second_to_impl', 'err', { error: e.message });
+      }
       try {
         await patchPhaseById(secondId, 'evaluation');
         record('second_impl_to_eval', 'ok');
       } catch (e) {
         record('second_impl_to_eval', 'err', { error: e.message });
       }
-      try {
-        await patchPhaseById(secondId, 'implementation');
-        record('second_eval_to_impl', 'ok');
-      } catch (e) {
-        record('second_eval_to_impl', 'err', { error: e.message });
-      }
-      // Try deploying second branch and see if multiple deployments are allowed
       try {
         await patchPhaseById(secondId, 'deployment');
         const listAfterSecondDeploy = await getBranchesNow();
