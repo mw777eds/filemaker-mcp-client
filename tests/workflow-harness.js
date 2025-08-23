@@ -21,6 +21,25 @@ const state = {
   }
 };
 
+const harnessEvents = [];
+function record(step, status, data = null) {
+  harnessEvents.push({ ts: new Date().toISOString(), step, status, data });
+}
+function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
+async function waitFor(condOrAsyncFn, { timeout = 20000, interval = 300 } = {}) {
+  const start = Date.now();
+  while (Date.now() - start < timeout) {
+    try {
+      const v = await condOrAsyncFn();
+      if (v) return true;
+    } catch {
+      // ignore and continue polling
+    }
+    await sleep(interval);
+  }
+  return false;
+}
+
 // Expose a FileMaker-friendly setter
 window.setHarnessConfig = function setHarnessConfig(jsonString) {
   try {
