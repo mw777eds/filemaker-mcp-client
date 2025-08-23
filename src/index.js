@@ -86,10 +86,18 @@ function updateContextUIIndicators() {
       btn.title = 'Select Context';
     }
   }
-  // Enable/disable Branches refresh based on Context selection
+  // Enable/disable Branches actions based on Context selection
   const refreshBtn = document.getElementById('refresh-branches-btn');
   if (refreshBtn) {
     refreshBtn.disabled = !CTX_ID;
+  }
+  const createBtn = document.getElementById('create-branch-btn');
+  if (createBtn) {
+    createBtn.disabled = !CTX_ID;
+  }
+  const detailsBtn = document.getElementById('context-details-btn');
+  if (detailsBtn) {
+    detailsBtn.disabled = !CTX_ID;
   }
   // Update branches list placeholder when no context is set
   const branchesList = document.getElementById('branches-list');
@@ -545,10 +553,103 @@ async function updateBranchPhaseUI(branchId) {
   }
 }
 
+// Branch creation and context details helpers
+async function createBranch() {
+  if (!CTX_ID) {
+    showToast('Select a Context first', 'error');
+    return;
+  }
+  const btn = document.getElementById('create-branch-btn');
+  if (btn) btn.disabled = true;
+  try {
+    const result = await apiFetch(`/ctx/${CTX_ID}/branch`, {
+      method: 'POST',
+      body: JSON.stringify({})
+    });
+    logMessage(`Created branch in context ${CTX_ID}:\n${JSON.stringify(result, null, 2)}`, 'success');
+    showToast('Branch created', 'success', 2000);
+    await refreshBranches();
+
+    // Try to open the newly created branch if we can infer its ID
+    let newId = null;
+    if (result && typeof result === 'object') {
+      newId = result.ID || result.Id || result.id || result.Branch?.ID || result.branch?.id || null;
+    }
+    if (!newId && Array.isArray(currentBranches) && currentBranches.length) {
+      // Heuristic: pick the most recently updated
+      const sorted = [...currentBranches].sort((a, b) => {
+        const au = new Date(a.UpdatedAt || a.updatedAt || a.CreatedAt || a.createdAt || 0);
+        const bu = new Date(b.UpdatedAt || b.updatedAt || b.CreatedAt || b.createdAt || 0);
+        return bu - au;
+      });
+      newId = sorted[0]?._id;
+    }
+    if (newId) {
+      showBranchDetailsById(String(newId));
+    }
+  } catch (e) {
+    logMessage(`Failed to create branch: ${e.message}`, 'error');
+    showToast('Failed to create branch', 'error');
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
+
+async function loadAndShowContextDetails() {
+  if (!CTX_ID) {
+    showToast('Select a Context first', 'error');
+    return;
+  }
+  try {
+    const data = await apiFetch(`/ctx/${CTX_ID}`);
+    const inspector = document.getElementById('tool-inspector');
+    if (!inspector) return;
+
+    const phase = extractPhaseFromObject(data) || CLIENT_PHASE || 'unknown';
+    const ssePath =
+      (data && (data.Transports?.SSE || data.transports?.sse)) || '';
+    const staticToken = data && (data.StaticToken || data.staticToken);
+    const fullSseUrl = ssePath ? `${MCP_BASE()}${ssePath}` : '';
+
+    inspector.innerHTML = `
+      <div class="tool-info">
+        <div class="tool-info-header">
+          <h4>Context Details</h4>
+          <span class="phase-pill phase-${phase}" title="Phase">${phase}</span>
+        </div>
+        <div class="tool-status">
+          <div><strong>ID:</strong> <code>${CTX_ID}</code></div>
+          ${ssePath ? `<div><strong>Transports.SSE:</strong> <code>${ssePath}</code></div>` : ''}
+          ${fullSseUrl ? `<div><strong>Full SSE URL:</strong> <code>${fullSseUrl}</code> <button type="button" style="width:auto" onclick="showManualCopyInstructions('${fullSseUrl}','Context SSE URL','Copy this URL to use in a client that supports SSE.')">Copy URL</button></div>` : ''}
+          ${staticToken ? `<div><strong>StaticToken:</strong> <code>••••••••••••••••</code> <button type="button" style="width:auto" onclick="showManualCopyInstructions('${staticToken}','Static Token','Use this token with Authorization: Static when connecting to the branch-scoped SSE shown above. It will not work with the global /sse session.')">Copy Token</button></div>` : ''}
+        </div>
+      </div>
+      <div class="schema-viewer">
+        <h5>Auth Guidance</h5>
+        <div class="schema-preview">
+          <ul style="margin:0 0 8px 16px; padding:0; color:#495057; font-size:12px;">
+            <li>Global session: GET ${MCP_SERVER} with Authorization: Bearer ...; POST /messages with the same Bearer token.</li>
+            ${ssePath ? `<li>Branch session: GET ${ssePath} with Authorization: Static &lt;token&gt;; POST /messages with the same Static token.</li>` : `<li>If no branch SSE is listed, promote a branch (e.g., to evaluation) to obtain Transports.SSE and StaticToken.</li>`}
+            <li>Do not mix auth schemes: the /messages request must use the same auth type as the SSE that produced the sessionId.</li>
+          </ul>
+        </div>
+        <h5>Raw Context JSON</h5>
+        <div class="json-viewer">${createCollapsibleJSON(data)}</div>
+      </div>
+    `;
+    logMessage(`Loaded context details for ${CTX_ID}`, 'success');
+  } catch (e) {
+    logMessage(`Failed to load context details: ${e.message}`, 'error');
+    showToast('Failed to load context details', 'error');
+  }
+}
+
 // Expose new functions
 window.refreshBranches = refreshBranches;
 window.showBranchDetailsById = showBranchDetailsById;
 window.updateBranchPhaseUI = updateBranchPhaseUI;
+window.createBranch = createBranch;
+window.loadAndShowContextDetails = loadAndShowContextDetails;
 
 // Store discovered tools globally
 let discoveredTools = [];
@@ -647,6 +748,8 @@ function initializeUI() {
             <div class="section-header">
               <h3>Branches</h3>
               <div class="header-controls">
+                <button onclick="loadAndShowContextDetails()" id="context-details-btn" ${CTX_ID ? '' : 'disabled'}>Context Details</button>
+                <button onclick="createBranch()" id="create-branch-btn" ${CTX_ID ? '' : 'disabled'}>Create Branch</button>
                 <button onclick="refreshBranches()" id="refresh-branches-btn" ${CTX_ID ? '' : 'disabled'}>Refresh Branches</button>
               </div>
             </div>
