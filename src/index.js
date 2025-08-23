@@ -93,8 +93,8 @@ function updateContextUIIndicators() {
   }
   const createBtn = document.getElementById('create-branch-btn');
   if (createBtn) {
-    createBtn.disabled = !CTX_ID || CLIENT_PHASE !== 'deployment';
-    createBtn.title = createBtn.disabled ? 'Create Branch requires Context in deployment' : 'Create a new Branch';
+    createBtn.disabled = !CTX_ID;
+    createBtn.title = createBtn.disabled ? 'Select a Context to create a branch' : 'Create a new Branch (will prompt to transition context to deployment if needed)';
   }
   const detailsBtn = document.getElementById('context-details-btn');
   if (detailsBtn) {
