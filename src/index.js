@@ -468,6 +468,7 @@ function showBranchDetailsById(branchId) {
   const created = fmtTime(branch.CreatedAt ?? branch.createdAt ?? branch.Created ?? branch.created);
   const updated = fmtTime(branch.UpdatedAt ?? branch.updatedAt ?? branch.Updated ?? branch.updated);
 
+  const phaseOptions = VALID_PHASES.map(p => `<option value="${p}" ${p === phase ? 'selected' : ''}>${p}</option>`).join('');
   inspector.innerHTML = `
     <div class="tool-info">
       <div class="tool-info-header">
@@ -479,6 +480,14 @@ function showBranchDetailsById(branchId) {
         ${created ? `<div><strong>Created:</strong> ${created}</div>` : ''}
         ${updated ? `<div><strong>Updated:</strong> ${updated}</div>` : ''}
       </div>
+      <div class="form-field" style="margin-top:12px;">
+        <label for="branch-phase-select-${branchId}">Phase</label>
+        <select id="branch-phase-select-${branchId}" name="Phase">${phaseOptions}</select>
+        <div class="form-actions" style="margin-top:8px;">
+          <button type="button" onclick="updateBranchPhaseUI('${branchId}')">Save Phase</button>
+        </div>
+        <small style="color:#6c757d;display:block;margin-top:4px;">Changing a branch phase uses REST PATCH. No changes are made until you click Save.</small>
+      </div>
     </div>
     <div class="schema-viewer">
       <h5>Branch JSON</h5>
@@ -487,9 +496,59 @@ function showBranchDetailsById(branchId) {
   `;
 }
 
+// Update branch phase (PATCH) and refresh list/inspector
+async function updateBranchPhaseUI(branchId) {
+  if (!CTX_ID) {
+    showToast('Select a Context first', 'error');
+    return;
+  }
+  const branch = branchesById.get(branchId);
+  if (!branch) {
+    showToast('Branch not found', 'error');
+    return;
+  }
+  const selectEl = document.getElementById(`branch-phase-select-${branchId}`);
+  if (!selectEl) {
+    showToast('Phase selector not found', 'error');
+    return;
+  }
+  const newPhase = (selectEl.value || '').toLowerCase();
+  const currentPhase = (branch._phase || '').toLowerCase();
+  if (!VALID_PHASES.includes(newPhase)) {
+    showToast('Invalid phase', 'error');
+    return;
+  }
+  if (newPhase === currentPhase) {
+    showToast('Phase unchanged', 'info', 1500);
+    return;
+  }
+
+  // Disable button while updating
+  const btn = selectEl.parentElement.querySelector('button[type="button"]');
+  if (btn) btn.disabled = true;
+
+  try {
+    await apiFetch(`/ctx/${CTX_ID}/branch/${branchId}`, {
+      method: 'PATCH',
+      body: JSON.stringify({ Phase: newPhase })
+    });
+    logMessage(`Branch ${branchId} phase updated: ${currentPhase} -> ${newPhase}`, 'success');
+    showToast(`Branch phase: ${newPhase}`, 'success', 2000);
+    // Reload branches and re-open inspector view for this branch
+    await refreshBranches();
+    showBranchDetailsById(branchId);
+  } catch (e) {
+    logMessage(`Failed to update branch phase: ${e.message}`, 'error');
+    showToast('Failed to update phase', 'error');
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
+
 // Expose new functions
 window.refreshBranches = refreshBranches;
 window.showBranchDetailsById = showBranchDetailsById;
+window.updateBranchPhaseUI = updateBranchPhaseUI;
 
 // Store discovered tools globally
 let discoveredTools = [];
