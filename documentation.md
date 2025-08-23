@@ -214,6 +214,22 @@ Testing harness usage
   10) POST /messages?sessionId={branch} with Bearer → tools/list.
 - Note: Maintenance currently returns HTTP 400 "not implemented"; automated runs avoid this phase until server support is available.
 
+Automated tests implemented
+- Multi-Branch Evaluation Isolation Test
+  - Purpose: Verify two branches can be in evaluation simultaneously and that SSE/message routing is isolated per branch.
+  - Method: Create A → evaluation; create B → evaluation; connect branch SSE for both with Bearer; send tools/list and distinct tools; assert responses appear only on the corresponding stream.
+  - Pass criteria: Both branches increment tools/list counts independently; no cross-talk observed.
+- Deployment Exclusivity Test (“last man wins”)
+  - Purpose: Confirm only one Deployment branch can be active per context and that deploying a second branch replaces the first.
+  - Method: With context in deployment, create A and B (move both to evaluation), deploy A, then deploy B; list branches after each deploy.
+  - Pass criteria: After deploying A, exactly one branch (A) is in deployment; after deploying B, exactly one branch (B) is in deployment.
+
+How to run in the harness
+- Open tests/workflow-harness.html
+- Click:
+  - “Run Multi-Branch Evaluation Test” to validate coexistence and isolation in evaluation.
+  - “Run Deployment Exclusivity Test” to validate single-deployment behavior and last-man-wins.
+
 Open questions to record during tests
 - Is more than one branch allowed in deployment within the same context?
 - Exact timing/conditions for Transports.SSE and StaticToken availability.

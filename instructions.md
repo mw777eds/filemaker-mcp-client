@@ -213,6 +213,14 @@ Testing Harness (Stand-alone)
     - Select the new context, transition to deployment, create a branch, promote to evaluation
     - Read Transports.SSE and StaticToken; connect branch SSE (Static) and send tools/list
     - Demote the branch to an editable state (maintenance), update one tool (e.g., Title) via update_connection_based_tool, re-promote through phases
+  - Run Multi-Branch Evaluation Test:
+    - Creates Branch A, moves to evaluation; creates Branch B, moves to evaluation
+    - Connects SSE for both branches using Bearer and captures distinct sessionIds
+    - Sends tools/list and different tools to each branch; validates isolation (no cross-talk)
+  - Run Deployment Exclusivity Test:
+    - Ensures context is in deployment; creates Branch A and Branch B
+    - Deploys A, records deployed set; deploys B, records deployed set again
+    - Asserts only one branch is in deployment at a time and that the second deploy replaces the first (“last man wins”)
 - Why: This gathers concrete evidence about multiple deployments per context, transport/token timing, lifecycle constraints, and end-to-end tool editability to inform a clean, minimal UI/UX. The harness uses Bearer for branch SSE (Static is not used in developer workflow). It avoids context-level SSE after promotion, computes the branch SSE path from Org/Context/Branch when needed, and never returns to base /sse during branch-scoped operations.
 
 ⸻
