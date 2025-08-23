@@ -448,6 +448,10 @@ async function connectBranchSSE() {
   const computedBranch = (state.ORG_ID && state.CTX_ID && state.branch?.id)
     ? `/org/${state.ORG_ID}/ctx/${state.CTX_ID}/branch/${state.branch.id}/sse` : '';
   if (computedBranch && !candidates.includes(computedBranch)) candidates.push(computedBranch);
+  // Also consider context-level SSE path as a fallback candidate
+  const computedContext = (state.ORG_ID && state.CTX_ID)
+    ? `/org/${state.ORG_ID}/ctx/${state.CTX_ID}/sse` : '';
+  if (computedContext && !candidates.includes(computedContext)) candidates.push(computedContext);
 
   let connected = false;
   let lastStatus = 0;
@@ -485,7 +489,23 @@ async function connectBranchSSE() {
     }
   }
 
-  if (!connected) throw new Error(`Branch SSE failed: HTTP ${lastStatus || 'unknown'}`);
+  if (!connected) {
+    // Diagnostics: attempt Bearer auth against candidates to capture distinct server response (should normally be 401/403, not 500)
+    try {
+      for (const p of candidates) {
+        try {
+          const url = `${MCP_BASE()}${p}`;
+          const diag = await fetch(url, { headers: { Accept: 'text/event-stream', ...bearerHeader(), 'Cache-Control': 'no-cache' } });
+          let body = '';
+          try { body = await diag.text(); } catch {}
+          log(`Diag (Bearer) SSE at ${p}: HTTP ${diag.status} ${body}`, 'info');
+        } catch (e) {
+          log(`Diag (Bearer) SSE attempt error at ${p}: ${e.message}`, 'err');
+        }
+      }
+    } catch {}
+    throw new Error(`Branch SSE failed: HTTP ${lastStatus || 'unknown'}`);
+  }
 
   state.branch.reader = reader;
   setPill('branch-status', 'Branch: Connected', true);
@@ -646,7 +666,7 @@ async function runFullWorkflow() {
     record('branch_eval_transport', (chosenSse && chosenToken) ? 'ok' : 'warn', { ssePath: chosenSse || null });
 
     // 6) Connect branch SSE and send tools/list with Static
-    if (ssePath && staticToken) {
+    if (chosenSse && chosenToken) {
       // Allow a brief readiness delay before first connection attempt
       await sleep(2000);
       await connectBranchSSE();
