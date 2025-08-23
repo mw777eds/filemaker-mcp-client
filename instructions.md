@@ -298,13 +298,20 @@ Technical notes
 LLM Build Specification — Pages & Workflow
 
 Pages to generate
-1) Overview Board (Swimlanes)
-- Four vertical lanes: Implementation (left), Evaluation, Maintenance (disabled/badged), Deployment (right).
-- Each Context is a card in its current lane, with a mini “flow line” and branch chips showing active branch positions.
-- Context Card actions:
-  - Promote forward (Implementation → Evaluation → Deployment)
-  - Create Branch (enabled only when Context is in Deployment; otherwise show a “Deploy first” hint)
-  - Details (opens Context Drawer)
+1) Overview Matrix (Row‑per‑Context)
+- Columns: Implementation, Evaluation, Maintenance (disabled/badged), Deployment.
+- Each row represents a single Context. Within the row:
+  - Context line: shows the context’s current phase.
+  - Branch line (optional): if a branch exists, render a second line that shows the branch’s current phase and its merge path toward Deployment. Lines never overflow into other rows.
+- Action buttons appear in the column that represents the target phase:
+  - Implementation column: Create Branch (only when the context is in Deployment; otherwise show a “Deploy first” hint).
+  - Evaluation column: Promote to Evaluation (for the selected branch or context where applicable).
+  - Maintenance column: Promote to Maintenance (disabled/badged until server support).
+  - Deployment column:
+    - Merge to Deployment when a branch exists and is not yet deployed.
+    - Move to Deployment when no branches exist and the context is in Implementation or Evaluation.
+- The screenshot example showed a context duplicated across rows; this design keeps each context self‑contained in a single row with at most two lines (Context + Branch).
+- Row actions: Details (opens Context Drawer)
 
 2) Context Drawer (Slide-in panel)
 - Tabs: Summary, Connections & Tools, Sessions
