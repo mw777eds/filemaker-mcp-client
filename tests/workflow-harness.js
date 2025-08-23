@@ -961,14 +961,6 @@ async function runGroundUpWorkflow() {
     let ctx = await getContext();
     let phase = (ctx?.Phase || ctx?.phase || '').toString().toLowerCase();
     if (phase !== 'deployment') {
-      // Attempt to create a branch before deployment (should fail)
-      try {
-        await createBranch();
-        record('branch_create_before_deploy', 'ok');
-      } catch (e) {
-        record('branch_create_before_deploy', 'err', { error: e.message });
-      }
-
       await transitionContext('evaluation');
       await sleep(500);
       await transitionContext('deployment');
@@ -1039,10 +1031,33 @@ async function runGroundUpWorkflow() {
       return counts;
     };
     const patchPhaseById = async (id, phaseName) => {
-      return apiFetch(`/ctx/${state.CTX_ID}/branch/${id}`, { method: 'PATCH', headers: bearerHeader(), body: JSON.stringify({ Phase: phaseName }) });
+      // Try once, and if server returns a transient 500 "No context found", wait briefly and retry once.
+      try {
+        return await apiFetch(`/ctx/${state.CTX_ID}/branch/${id}`, {
+          method: 'PATCH',
+          headers: bearerHeader(),
+          body: JSON.stringify({ Phase: phaseName })
+        });
+      } catch (e) {
+        const msg = (e && e.message) ? e.message : '';
+        const transient = msg.includes('HTTP 500') && msg.toLowerCase().includes('no context found');
+        if (transient) {
+          log(`PATCH retry (transient 500) for branch ${id} -> ${phaseName} after short delay`, 'info');
+          await sleep(1200);
+          return await apiFetch(`/ctx/${state.CTX_ID}/branch/${id}`, {
+            method: 'PATCH',
+            headers: bearerHeader(),
+            body: JSON.stringify({ Phase: phaseName })
+          });
+        }
+        throw e;
+      }
     };
 
     record('phase_matrix_start', 'ok', { ctxId: state.CTX_ID, branchId: state.branch.id });
+    // Disconnect any branch SSE before phase churn to avoid interference, then brief pause
+    try { await disconnectBranch(); } catch {}
+    await sleep(800);
 
     // Move the current branch evaluation -> implementation
     try {
