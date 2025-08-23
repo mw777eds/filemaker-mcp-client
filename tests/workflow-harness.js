@@ -776,6 +776,7 @@ async function runFullWorkflow() {
     if (chosenSse && chosenToken) {
       await sleep(6000); // allow server to provision branch route
       await disconnectGlobal(); // avoid base /sse diverging the context
+      console.log('[HARNESS] begin branch SSE block (full-workflow): static attempt');
       let connectedMode = 'static';
       try {
         await connectBranchSSE('static', { maxAttempts: 1 }); // single static attempt
@@ -784,11 +785,20 @@ async function runFullWorkflow() {
       } catch (e) {
         record('branch_sse_static', 'err', { error: e.message });
         log('Static branch SSE failed; trying Bearer fallback…', 'info');
-        console.log('[HARNESS] static failed, switching to bearer', { error: e?.message });
+        console.log('[HARNESS] static failed, switching to bearer (full-workflow catch)', { error: e?.message });
         await connectBranchSSE('bearer', { maxAttempts: 1 }); // single bearer attempt
         const gotBranch2 = await waitFor(() => !!state.branch.sessionId, { timeout: 8000, interval: 400 });
         if (!gotBranch2) throw new Error('Branch sessionId not received (Bearer)');
         connectedMode = 'bearer';
+      }
+      // Guard: if still no sessionId, force Bearer attempt and log
+      if (!state.branch.sessionId) {
+        console.log('[HARNESS] no session after static; forcing bearer fallback (full-workflow)');
+        try {
+          await connectBranchSSE('bearer', { maxAttempts: 1 });
+        } catch (e) {
+          console.log('[HARNESS] forced bearer attempt failed (full-workflow)', { error: e?.message });
+        }
       }
       record('branch_sse', 'ok', { mode: connectedMode, branchSessionId: state.branch.sessionId });
       if (connectedMode === 'static') {
@@ -798,6 +808,7 @@ async function runFullWorkflow() {
         await sendBranchToolsListBearer();
         record('branch_tools_list_bearer', 'ok');
       }
+      console.log('[HARNESS] Finished branch SSE connect block (full-workflow)', { mode: connectedMode, sessionId: state.branch.sessionId });
       log('Finished branch SSE connect block', 'info');
     } else {
       record('branch_sse', 'skip', { reason: 'No transport/token' });
@@ -1003,6 +1014,7 @@ async function runGroundUpWorkflow() {
     if (chosenSseG && chosenTokenG) {
       await sleep(6000); // allow server to provision branch route
       await disconnectGlobal(); // avoid base /sse diverging the context
+      console.log('[HARNESS] begin branch SSE block (ground-up): static attempt');
       let connectedMode = 'static';
       try {
         await connectBranchSSE('static', { maxAttempts: 1 }); // single static attempt
@@ -1011,11 +1023,20 @@ async function runGroundUpWorkflow() {
       } catch (e) {
         record('branch_sse_static', 'err', { error: e.message });
         log('Static branch SSE failed; trying Bearer fallback…', 'info');
-        console.log('[HARNESS][ground-up] static failed, switching to bearer', { error: e?.message });
+        console.log('[HARNESS][ground-up] static failed, switching to bearer (catch)', { error: e?.message });
         await connectBranchSSE('bearer', { maxAttempts: 1 }); // single bearer attempt
         const gotBranch2 = await waitFor(() => !!state.branch.sessionId, { timeout: 8000, interval: 400 });
         if (!gotBranch2) throw new Error('Branch sessionId not received (Bearer)');
         connectedMode = 'bearer';
+      }
+      // Guard: if still no sessionId, force Bearer attempt and log
+      if (!state.branch.sessionId) {
+        console.log('[HARNESS][ground-up] no session after static; forcing bearer fallback');
+        try {
+          await connectBranchSSE('bearer', { maxAttempts: 1 });
+        } catch (e) {
+          console.log('[HARNESS][ground-up] forced bearer attempt failed', { error: e?.message });
+        }
       }
       if (connectedMode === 'static') {
         await sendBranchToolsList();
@@ -1024,6 +1045,7 @@ async function runGroundUpWorkflow() {
         await sendBranchToolsListBearer();
         record('branch_sse', 'ok', { mode: 'bearer', branchSessionId: state.branch.sessionId });
       }
+      console.log('[HARNESS] Finished branch SSE connect block (ground-up)', { mode: connectedMode, sessionId: state.branch.sessionId });
       log('Finished branch SSE connect block (ground-up)', 'info');
     }
 
