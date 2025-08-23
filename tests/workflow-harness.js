@@ -791,6 +791,7 @@ async function runFullWorkflow() {
         await sendBranchToolsListBearer();
         record('branch_tools_list_bearer', 'ok');
       }
+      log('Finished branch SSE connect block', 'info');
     } else {
       record('branch_sse', 'skip', { reason: 'No transport/token' });
     }
@@ -1015,6 +1016,7 @@ async function runGroundUpWorkflow() {
         await sendBranchToolsListBearer();
         record('branch_sse', 'ok', { mode: 'bearer', branchSessionId: state.branch.sessionId });
       }
+      log('Finished branch SSE connect block (ground-up)', 'info');
     }
 
     // Demote branch to maintenance, edit a tool title, re-promote
