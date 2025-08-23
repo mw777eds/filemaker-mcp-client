@@ -217,7 +217,91 @@ Testing Harness (Stand-alone)
 
 ⸻
 
+UI/UX vNext (Draft)
+
+Principles
+- Reduce clutter with progressive disclosure; show only what’s relevant at each step.
+- Separate “Workspace setup” (Context) from “Iteration” (Branches), and keep “Sessions” visible but unobtrusive.
+- Make auth/session routing explicit (Global vs Branch), but default to safe choices.
+
+High-level layout (three panes)
+- Left: Navigator
+  - Contexts
+    - Select Context (opens a card selector)
+    - Context status pill: implementation | evaluation | deployment | maintenance
+    - Actions (when allowed):
+      - Promote (transition_context → evaluation → deployment) [admin-only downgrade hidden or clearly labeled]
+      - Delete Context (disabled if not allowed)
+  - Branches (for selected Context)
+    - Create Branch (enabled only when Context is in deployment; otherwise shows “Deploy to enable” card)
+    - List grouped by Phase lanes: Implementation (max 1), Evaluation, Deployment, Maintenance
+    - Each branch item: ID (short), Phase, Created/Updated; quick actions:
+      - Open in Inspector
+      - Change Phase (inline dropdown → PATCH)
+      - Delete (confirm)
+- Middle: Inspector
+  - When a Context is selected
+    - Summary: ID, Phase, created/updated
+    - Transports: show Transports.SSE (org/ctx path) with copy; show note that Global /sse starts a fresh default context
+    - Static token (masked) with copy (if present)
+    - “Sessions” card:
+      - Global: status (Connected/Disconnected), sessionId (copy), Reconnect/Disconnect
+      - Branch: status, sessionId, Connect/Disconnect
+      - Active route indicator (which session tool calls will use)
+  - When a Branch is selected
+    - Summary: ID, Phase, timestamps
+    - Phase control: dropdown + Save (PATCH)
+    - “Connect Branch Session”:
+      - Connect (Bearer) button; shows sessionId and a basic stream viewer (last N events)
+      - tools/list (Bearer) test button to validate route
+    - Tool routing toggle:
+      - “Route tool calls to” Global or Branch (only if connected)
+- Right: Activity
+  - Structured log with filters (HTTP, SSE, Tools, Errors)
+  - Copy/export; collapsible entries
+
+Flows (what appears when)
+- Fresh start
+  - Show “Select Context” and a primary CTA: “Create/Configure a Context” (opens a guided card: preflight → add_connection with prefill from FM → confirm tools)
+- Promote Context
+  - In Context Inspector, show a “Promote to evaluation” button; after promotion, show “Promote to deployment”.
+  - When promoted to deployment, guide to “Create a Branch” (button enabled).
+- Create & iterate on Branch
+  - After creation, branch appears in Implementation; show “Promote to evaluation” in Inspector.
+  - Once in Evaluation: show “Connect Branch Session (Bearer)” and “tools/list (check)”.
+  - Optional: promote branch to Deployment; add a “mark as live” badge and (if the platform is single-deployment) show a note if another deployment exists.
+- Maintenance
+  - Since PATCH → maintenance currently returns 400, disable this phase in UI with tooltip “Not implemented by server” (until server support is confirmed).
+  - Keep placeholder for future: demote to maintenance, edit tools (Title/Description/Schema), then re-promote.
+
+Tool execution UX
+- Tools list retains current searchable categories; Inspector shows dynamic forms.
+- When a Branch session is active and routing toggle = Branch, POST /messages uses Bearer and the branch sessionId.
+- If no Branch session or routing toggle = Global, route via Global sessionId.
+
+Modals (card windows)
+- Context selector: searchable dropdown of IDs; hides blank/invalid IDs; shows phase.
+- “Deploy Context Required” when creating a branch from a non-deployed context.
+- “Confirm delete” cards for contexts/branches.
+
+Empty/blocked states
+- “Create Branch” disabled with hint if Context not in deployment.
+- Maintenance controls hidden or disabled with tooltip.
+
+Technical notes
+- Auth: Prefer Bearer for branch SSE in-app.
+- Sessions: Do not reconnect to base /sse after promotion for branch flows; keep Global session open only for tools/call and management.
+- Error surfacing: Show HTTP status + response body in Activity; include path and auth mode used.
+
+⸻
+
 Optional Improvements
+- Enhance error payload details (include correlation IDs, timings).
+- Expand UI-based logging (filters, export).
+- Document JSON payloads and responses explicitly with sample schemas.
+- Persist selected Context/Branch across sessions (e.g., via FileMaker or localStorage).
+- Add Context deletion and optional Context SSE viewer.
+- Provide REST-based Tool CRUD as an advanced alternative to JSON-RPC when appropriate.
 - Enhance error payload details (include correlation IDs, timings).
 - Expand UI-based logging (filters, export).
 - Document JSON payloads and responses explicitly with sample schemas.

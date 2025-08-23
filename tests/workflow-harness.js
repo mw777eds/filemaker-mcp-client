@@ -544,7 +544,6 @@ async function connectBranchSSE(authMode = 'static', opts = {}) {
   if (computedBranch) candidates.push(computedBranch);
   // De-duplicate and filter invalid/undefined-path candidates
   const uniqueCandidates = [...new Set(candidates.filter(p => p && !p.includes('/org/undefined/')))];
-  console.log('[HARNESS] candidates', { mode: useBearer ? 'Bearer' : 'Static', uniqueCandidates });
   // Intentionally avoid context-level SSE candidates to prevent diverging contexts
 
   let connected = false;
@@ -553,13 +552,11 @@ async function connectBranchSSE(authMode = 'static', opts = {}) {
 
   // Retry across candidates with simple backoff to allow server-side readiness
   const maxAttempts = Number.isFinite(opts.maxAttempts) ? opts.maxAttempts : 10;
-  console.log('[HARNESS] connectBranchSSE start', { mode: useBearer ? 'Bearer' : 'Static', maxAttempts });
   for (let attempt = 1; attempt <= maxAttempts && !connected; attempt++) {
     for (const p of uniqueCandidates) {
       try {
         const url = `${MCP_BASE()}${p}`;
         log(`Attempting Branch SSE (${useBearer ? 'Bearer' : 'Static'}) at ${p}`, 'info');
-        console.log('[HARNESS] attempting', { mode: useBearer ? 'Bearer' : 'Static', path: p, attempt, maxAttempts });
         const headers = useBearer
           ? { Accept: 'text/event-stream', ...bearerHeader(), 'Cache-Control': 'no-cache' }
           : { Accept: 'text/event-stream', ...staticHeader(staticToken), 'Cache-Control': 'no-cache' };
@@ -607,7 +604,6 @@ async function connectBranchSSE(authMode = 'static', opts = {}) {
         }
       }
     } catch {}
-    console.log('[HARNESS] connectBranchSSE giving up', { mode: useBearer ? 'Bearer' : 'Static', lastStatus });
     throw new Error(`Branch SSE failed: HTTP ${lastStatus || 'unknown'}`);
   }
 
@@ -811,14 +807,12 @@ async function runFullWorkflow() {
       await sleep(6000); // allow server to provision branch route
       await disconnectGlobal(); // avoid base /sse diverging the context
       log('Skipping Static; trying Branch SSE with Bearer immediately…', 'info');
-      console.log('[HARNESS] begin branch SSE block (full-workflow): bearer only');
       await connectBranchSSE('bearer', { maxAttempts: 1 }); // single bearer attempt
       const gotBranch2 = await waitFor(() => !!state.branch.sessionId, { timeout: 8000, interval: 400 });
       if (!gotBranch2) throw new Error('Branch sessionId not received (Bearer)');
       record('branch_sse', 'ok', { mode: 'bearer', branchSessionId: state.branch.sessionId });
       await sendBranchToolsListBearer();
       record('branch_tools_list_bearer', 'ok');
-      console.log('[HARNESS] Finished branch SSE connect block (full-workflow)', { mode: 'bearer', sessionId: state.branch.sessionId });
       log('Finished branch SSE connect block', 'info');
     } else {
       record('branch_sse', 'skip', { reason: 'No transport/token' });
@@ -1025,13 +1019,11 @@ async function runGroundUpWorkflow() {
       await sleep(6000); // allow server to provision branch route
       await disconnectGlobal(); // avoid base /sse diverging the context
       log('Skipping Static; trying Branch SSE with Bearer immediately…', 'info');
-      console.log('[HARNESS] begin branch SSE block (ground-up): bearer only');
       await connectBranchSSE('bearer', { maxAttempts: 1 }); // single bearer attempt
       const gotBranch2 = await waitFor(() => !!state.branch.sessionId, { timeout: 8000, interval: 400 });
       if (!gotBranch2) throw new Error('Branch sessionId not received (Bearer)');
       await sendBranchToolsListBearer();
       record('branch_sse', 'ok', { mode: 'bearer', branchSessionId: state.branch.sessionId });
-      console.log('[HARNESS] Finished branch SSE connect block (ground-up)', { mode: 'bearer', sessionId: state.branch.sessionId });
       log('Finished branch SSE connect block (ground-up)', 'info');
     }
 

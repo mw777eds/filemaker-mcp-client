@@ -2106,18 +2106,7 @@ function displayToolResult(toolName, result) {
             
             // Process get_tools response - this has the complete list with IDs and enabled status
             if (Array.isArray(parsedContent) && parsedContent.length > 0) {
-              // LOG THE RAW RESPONSE BEFORE PROCESSING
-              console.log('[DEBUG] Raw get_tools response text:', textContent.text);
-              
-              // LOG THE PARSED TOOLS WITH THEIR ID FIELDS
-              console.log('[DEBUG] Parsed get_tools tools with ID analysis:', parsedContent.map(t => ({
-                name: t.name || t.Name,
-                ID: t.ID,
-                hasID: !!t.ID,
-                IDType: typeof t.ID,
-                allKeys: Object.keys(t),
-                fullTool: t
-              })));
+              // Parsed tool list received; proceeding to merge and display
               
               // Log all tools found including their enabled status
               logMessage(`get_tools found ${parsedContent.length} tools: ${parsedContent.map(t => `${t.name}(${t.Enabled !== false ? 'enabled' : 'disabled'})`).join(', ')}`, "info");
@@ -2624,28 +2613,6 @@ function mergeToolLists(basicTools, completeTools) {
     basicToolsMap.set(tool.name, tool);
   });
   
-  // DEBUG: Log the ID and Enabled values from both sources
-  console.log('[DEBUG] mergeToolLists - completeTools ID and Enabled values:', completeTools.map(t => ({
-    name: t.name || t.Name,
-    ID: t.ID,
-    IDType: typeof t.ID,
-    hasIDProp: t.hasOwnProperty('ID'),
-    Enabled: t.Enabled,
-    EnabledType: typeof t.Enabled,
-    hasEnabledProp: t.hasOwnProperty('Enabled'),
-    allKeys: Object.keys(t)
-  })));
-  
-  console.log('[DEBUG] mergeToolLists - basicTools ID and Enabled values:', basicTools.map(t => ({
-    name: t.name,
-    ID: t.ID,
-    IDType: typeof t.ID,
-    hasIDProp: t.hasOwnProperty('ID'),
-    Enabled: t.Enabled,
-    EnabledType: typeof t.Enabled,
-    hasEnabledProp: t.hasOwnProperty('Enabled'),
-    allKeys: Object.keys(t)
-  })));
   
   // Start with ALL tools from get_tools (complete list) as the authoritative source
   completeTools.forEach(completeTool => {
@@ -2675,21 +2642,6 @@ function mergeToolLists(basicTools, completeTools) {
         Enabled: completeTool.Enabled !== undefined ? completeTool.Enabled : true // CRITICAL: Preserve boolean false, default to true if undefined
       };
       
-      // DEBUG: Log the ID and Enabled value assignment for merged tools
-      console.log(`[DEBUG] mergeToolLists - Merged tool ${toolName}:`, {
-        completeToolID: completeTool.ID,
-        completeToolIDType: typeof completeTool.ID,
-        basicToolID: basicTool.ID,
-        basicToolIDType: typeof basicTool.ID,
-        finalID: mergedTool.ID,
-        finalIDType: typeof mergedTool.ID,
-        completeToolEnabled: completeTool.Enabled,
-        completeToolEnabledType: typeof completeTool.Enabled,
-        basicToolEnabled: basicTool.Enabled,
-        basicToolEnabledType: typeof basicTool.Enabled,
-        finalEnabled: mergedTool.Enabled,
-        finalEnabledType: typeof mergedTool.Enabled
-      });
       
       // Validate the merged tool has required fields
       if (!mergedTool.ID) {
@@ -2731,17 +2683,6 @@ function mergeToolLists(basicTools, completeTools) {
         Title: completeTool.Title || standaloneToolName
       };
       
-      // DEBUG: Log the ID and Enabled value assignment for standalone tools
-      console.log(`[DEBUG] mergeToolLists - Standalone tool ${standaloneToolName}:`, {
-        originalID: completeTool.ID,
-        originalIDType: typeof completeTool.ID,
-        finalID: standaloneTool.ID,
-        finalIDType: typeof standaloneTool.ID,
-        originalEnabled: completeTool.Enabled,
-        originalEnabledType: typeof completeTool.Enabled,
-        finalEnabled: standaloneTool.Enabled,
-        finalEnabledType: typeof standaloneTool.Enabled
-      });
       
       // Validate the standalone tool has required fields
       if (!standaloneTool.ID) {
@@ -2763,17 +2704,6 @@ function mergeToolLists(basicTools, completeTools) {
         Enabled: basicTool.Enabled !== undefined ? basicTool.Enabled : true // Assume enabled if not specified
       });
       
-      // DEBUG: Log the ID and Enabled value for basic-only tools
-      console.log(`[DEBUG] mergeToolLists - Basic-only tool ${basicTool.name}:`, {
-        originalID: basicTool.ID,
-        originalIDType: typeof basicTool.ID,
-        finalID: basicTool.ID,
-        finalIDType: typeof basicTool.ID,
-        originalEnabled: basicTool.Enabled,
-        originalEnabledType: typeof basicTool.Enabled,
-        finalEnabled: basicTool.Enabled !== undefined ? basicTool.Enabled : true,
-        finalEnabledType: typeof (basicTool.Enabled !== undefined ? basicTool.Enabled : true)
-      });
     }
   });
   
@@ -3732,13 +3662,6 @@ function toggleToolEnabled(event, toolId, toolName, currentEnabled) {
     Enabled: newEnabled
   };
   
-  console.log(`[DEBUG] toggleToolEnabled called:`, {
-    toolId,
-    toolName,
-    currentEnabled,
-    newEnabled,
-    discoveredToolsLength: discoveredTools.length
-  });
   
   logMessage(`${newEnabled ? 'Enabling' : 'Disabling'} tool: ${toolName} (ID: ${toolId})`, "info");
   
@@ -3762,28 +3685,12 @@ function toggleToolEnabled(event, toolId, toolName, currentEnabled) {
     return currentToolName === toolName;
   });
   
-  console.log(`[DEBUG] Looking for tool in discoveredTools:`, {
-    toolId,
-    toolName,
-    toolIndex,
-    foundTool: toolIndex !== -1 ? discoveredTools[toolIndex] : null
-  });
   
   if (toolIndex !== -1) {
     const oldEnabled = discoveredTools[toolIndex].Enabled;
     discoveredTools[toolIndex].Enabled = newEnabled;
-    console.log(`[DEBUG] Updated discoveredTools[${toolIndex}]:`, {
-      toolName: discoveredTools[toolIndex].name || discoveredTools[toolIndex].Name,
-      oldEnabled,
-      newEnabled: discoveredTools[toolIndex].Enabled
-    });
     logMessage(`Updated underlying data for tool ${toolName} to Enabled: ${newEnabled}`, "info");
   } else {
-    console.log(`[DEBUG] Tool not found in discoveredTools array!`, {
-      toolId,
-      toolName,
-      availableToolIds: discoveredTools.map(t => t.ID)
-    });
     logMessage(`WARNING: Tool ${toolName} not found in discoveredTools array`, "error");
   }
   

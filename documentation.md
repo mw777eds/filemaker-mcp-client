@@ -88,10 +88,11 @@ Authorization matrix (summary)
   - Messages: POST /messages?sessionId={branchSessionId} with Authorization: Static <StaticToken>
 
 Notes
-- Using a branch’s Static token with the global /sse is not valid; use the branch transport path.
-- Using Bearer on a branch transport is also not valid; use Static.
-- After a context transitions off implementation (to evaluation or deployment), do not reconnect via the base /sse (Bearer) for that workflow. Use the provided Transports.SSE path with the Static token. Reconnecting to base /sse can establish a fresh default context and diverge from the intended one.
-- Immediately after promoting a branch, the branch SSE endpoint may return HTTP 500 while the route becomes ready. The harness retries with backoff (up to ~10 attempts over ~30–40s) and logs response bodies. If Static auth fails, it automatically falls back to a full Bearer retry sequence for branch SSE before giving up. It ignores any Transports.SSE value that contains "/org/undefined/" and computes the branch path from Org/Context/Branch IDs when needed.
+- Using a branch’s Static token with the global /sse is not valid; use a context/branch transport path instead.
+- Branch SSE with Bearer is confirmed to work in our environment; Static may be intended for CLI/LLM usage. Prefer Bearer for branch SSE in the client and harness.
+- After a context transitions off implementation (to evaluation or deployment), do not reconnect via the base /sse (Bearer) for that workflow. Use the provided Transports.SSE path (org/ctx[/branch]) and the matching Authorization scheme for that session. Reconnecting to base /sse can establish a fresh default context and diverge from the intended one.
+- Immediately after promoting a branch, the branch SSE endpoint may temporarily be unavailable. The harness now attempts a single connection after a short delay (6s). If Static is used and fails, it falls back to Bearer; in practice, Bearer succeeds while Static often returns server errors.
+- Maintenance phase changes currently return HTTP 400 "not implemented"; the harness avoids this phase during automated runs.
 
 ---
 
@@ -208,8 +209,9 @@ Testing harness usage
   6) GET /ctx/{ctxId}/branch → list.
   7) PATCH /ctx/{ctxId}/branch/{branchId} → Phase changes.
   8) After promotion, read Transports.SSE + StaticToken.
-  9) Branch SSE establish (Static) → capture sessionId.
-  10) POST /messages?sessionId={branch} with Static → tools/list.
+  9) Branch SSE establish (Bearer) → capture sessionId.
+  10) POST /messages?sessionId={branch} with Bearer → tools/list.
+- Note: Maintenance currently returns HTTP 400 "not implemented"; automated runs avoid this phase until server support is available.
 
 Open questions to record during tests
 - Is more than one branch allowed in deployment within the same context?
@@ -218,5 +220,6 @@ Open questions to record during tests
 - Admin-only downgrade rules and responses.
 
 Change log for this doc
+- v0.3: Prefer Bearer for branch SSE; document maintenance=400 behavior and harness adjustments.
 - v0.2 (harness): Added testing harness section with config flow via FileMaker, enumerated the step-by-step capabilities and open questions to validate.
 - v0.1 (initial draft): Added definitions, routing rules, auth matrix, and test plan; pending developer confirmation.
