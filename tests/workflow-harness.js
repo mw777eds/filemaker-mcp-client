@@ -381,6 +381,144 @@ async function sendBranchToolsList() {
   log(`Branch tools/list -> ${res.status} ${txt}`, res.ok ? 'ok' : 'err');
 }
 
+/* Automation: Run full workflow end-to-end and download log */
+async function runFullWorkflow() {
+  try {
+    log('Starting full workflow…', 'info'); record('start', 'ok');
+
+    // Ensure config
+    if (!state.MCP_SERVER || !state.AUTH_TOKEN) throw new Error('Missing MCP_SERVER or AUTH_TOKEN');
+
+    // 1) Connect global SSE and wait for sessionId
+    await connectGlobalSSE();
+    const gotGlobal = await waitFor(() => !!state.globalSessionId, { timeout: 15000, interval: 300 });
+    if (!gotGlobal) throw new Error('Global sessionId not received');
+    record('global_sse', 'ok', { sessionId: state.globalSessionId });
+
+    // 2) Select a context if CTX_ID is not set
+    if (!state.CTX_ID) {
+      const ctxList = await listContexts();
+      const raw = Array.isArray(ctxList) ? ctxList : (ctxList?.Data || []);
+      const ids = (raw || []).map(c => c?.ID || c?.Id || c?.id).filter(Boolean);
+      if (!ids.length) throw new Error('No contexts found');
+
+      // Prefer implementation, else evaluation, else deployment, else first
+      let picked = null;
+      for (const id of ids) {
+        try {
+          const d = await apiFetch(`/ctx/${id}`, { headers: bearerHeader() });
+          const ph = (d?.Phase || d?.phase || '').toString().toLowerCase();
+          if (ph === 'implementation') { picked = id; break; }
+          if (!picked && ph === 'evaluation') picked = id;
+          if (!picked && ph === 'deployment') picked = id;
+        } catch (e) {
+          // ignore this id
+        }
+      }
+      state.CTX_ID = String(picked || ids[0]);
+      setText('kv-ctx', state.CTX_ID);
+      saveConfig();
+      log(`CTX_ID selected: ${state.CTX_ID}`, 'ok'); record('select_context', 'ok', { ctxId: state.CTX_ID });
+    }
+
+    // 3) Get context details; transition to deployment if needed
+    let ctx = await getContext();
+    let phase = (ctx?.Phase || ctx?.phase || '').toString().toLowerCase();
+    if (phase !== 'deployment') {
+      log(`Transition context to deployment from ${phase || 'unknown'}`, 'info');
+      await transitionContext('evaluation'); // safe no-op if already beyond
+      await sleep(500);
+      await transitionContext('deployment');
+
+      const becameDeployed = await waitFor(async () => {
+        const d = await getContext();
+        const p = (d?.Phase || d?.phase || '').toString().toLowerCase();
+        return p === 'deployment';
+      }, { timeout: 30000, interval: 800 });
+
+      if (!becameDeployed) throw new Error('Context did not reach deployment');
+      record('context_to_deployment', 'ok');
+    } else {
+      record('context_already_deployment', 'ok');
+    }
+
+    // 4) Create a branch
+    await createBranch();
+    await sleep(600);
+    await listBranches();
+    if (!state.branch.id) throw new Error('Branch ID not detected after creation');
+    record('branch_created', 'ok', { branchId: state.branch.id });
+
+    // 5) Promote branch to evaluation and fetch transport/token from context
+    await patchBranchPhase('evaluation');
+    await sleep(1000);
+
+    ctx = await getContext();
+    let ssePath = ctx?.Transports?.SSE || ctx?.transports?.sse || '';
+    let staticToken = ctx?.StaticToken || ctx?.staticToken || '';
+
+    if (!ssePath || !staticToken) {
+      log('Transports.SSE or StaticToken not present yet; retrying…', 'info');
+      await sleep(1500);
+      ctx = await getContext();
+      ssePath = ctx?.Transports?.SSE || ctx?.transports?.sse || '';
+      staticToken = ctx?.StaticToken || ctx?.staticToken || '';
+    }
+
+    if (ssePath) setText('kv-branch-sse', ssePath);
+    if (staticToken) setText('kv-branch-static', staticToken);
+    record('branch_eval_transport', (ssePath && staticToken) ? 'ok' : 'warn', { ssePath: ssePath || null });
+
+    // 6) Connect branch SSE and send tools/list with Static
+    if (ssePath && staticToken) {
+      await connectBranchSSE();
+      const gotBranch = await waitFor(() => !!state.branch.sessionId, { timeout: 15000, interval: 300 });
+      if (!gotBranch) throw new Error('Branch sessionId not received');
+      record('branch_sse', 'ok', { branchSessionId: state.branch.sessionId });
+
+      await sendBranchToolsList();
+      record('branch_tools_list', 'ok');
+    } else {
+      record('branch_sse', 'skip', { reason: 'No transport/token' });
+    }
+
+    // 7) Optional probe for multiple deployments behavior
+    try {
+      await createBranch();
+      await sleep(500);
+      await listBranches();
+      await patchBranchPhase('deployment');
+      await sleep(800);
+      await listBranches();
+      record('multi_deploy_probe', 'ok');
+    } catch (e) {
+      record('multi_deploy_probe', 'warn', { error: e.message });
+    }
+
+    log('Full workflow completed', 'ok'); record('done', 'ok');
+  } catch (e) {
+    log(`Workflow error: ${e.message}`, 'err'); record('error', 'err', { message: e.message });
+  }
+}
+
+function downloadHarnessLog() {
+  const payload = {
+    at: new Date().toISOString(),
+    config: { MCP_SERVER: state.MCP_SERVER, ORG_ID: state.ORG_ID, CTX_ID: state.CTX_ID },
+    events: harnessEvents
+  };
+  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `mcp-workflow-log-${Date.now()}.json`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+  log('Downloaded workflow log JSON', 'ok');
+}
+
 /* UI wiring */
 function renderConfig() {
   setText('kv-mcp', state.MCP_SERVER);
@@ -441,4 +579,8 @@ window.addEventListener('DOMContentLoaded', () => {
   document.getElementById('btn-connect-branch').onclick = () => connectBranchSSE().catch(e => log(e.message, 'err'));
   document.getElementById('btn-disconnect-branch').onclick = () => disconnectBranch();
   document.getElementById('btn-branch-tools').onclick = () => sendBranchToolsList().catch(e => log(e.message, 'err'));
+
+  // Automation
+  document.getElementById('btn-run-workflow').onclick = () => runFullWorkflow().catch(e => log(e.message, 'err'));
+  document.getElementById('btn-download-log').onclick = () => downloadHarnessLog();
 });
