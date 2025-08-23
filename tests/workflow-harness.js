@@ -1671,6 +1671,270 @@ async function runDeploymentExclusivityTest() {
   }
 }
 
+async function runAuthRoutingNegativesTest() {
+  record('auth_neg_start', 'ok');
+  try {
+    if (!state.MCP_SERVER || !state.AUTH_TOKEN) throw new Error('Missing MCP_SERVER or AUTH_TOKEN');
+    if (!state.ORG_ID) throw new Error('Missing ORG_ID in config');
+
+    // Connect global SSE
+    await connectGlobalSSE();
+    const gotGlobal = await waitFor(() => !!state.globalSessionId, { timeout: 15000, interval: 300 });
+    if (!gotGlobal) throw new Error('Global sessionId not received');
+
+    // Ensure CTX_ID
+    if (!state.CTX_ID) {
+      const data = await listContexts();
+      const arr = Array.isArray(data) ? data : (data?.Data || []);
+      const ids = (arr || []).map(x => x?.ID || x?.Id || x?.id).filter(Boolean);
+      if (!ids.length) throw new Error('No contexts found');
+      state.CTX_ID = String(ids[0]);
+      setText('kv-ctx', state.CTX_ID);
+      saveConfig();
+      log(`CTX_ID set to ${state.CTX_ID}`, 'ok');
+    }
+
+    // Ensure context is in deployment
+    let ctx = await getContext();
+    let phase = String((ctx?.Phase || ctx?.phase || '')).toLowerCase();
+    if (phase !== 'deployment') {
+      log(`Transition context to deployment from ${phase || 'unknown'}`, 'info');
+      await transitionContext('evaluation'); await sleep(500);
+      await transitionContext('deployment');
+      const deployed = await waitFor(async () => {
+        const d = await getContext();
+        const p = String((d?.Phase || d?.phase || '')).toLowerCase();
+        return p === 'deployment';
+      }, { timeout: 30000, interval: 800 });
+      if (!deployed) throw new Error('Context did not reach deployment');
+    }
+
+    // Helper: extract branch ID from create response or list
+    async function ensureBranchIdFromCreate(resp) {
+      let id = resp?.ID || resp?.Id || resp?.id || resp?.Branch?.ID || resp?.branch?.id || '';
+      if (id) return String(id);
+      const list = await apiFetch(`/ctx/${state.CTX_ID}/branch`, { headers: bearerHeader() });
+      const arr = Array.isArray(list) ? list : (list?.Data || []);
+      const items = Array.isArray(arr) ? arr : [];
+      const scored = items.map(b => {
+        const u = Date.parse(b.UpdatedAt || b.updatedAt || b.Updated || b.updated || '') || 0;
+        const c = Date.parse(b.CreatedAt || b.createdAt || b.Created || b.created || '') || 0;
+        return { id: String(b.ID || b.Id || b.id || ''), score: Math.max(u, c) };
+      }).filter(x => x.id);
+      scored.sort((a, b) => b.score - a.score);
+      return scored[0]?.id || '';
+    }
+
+    // Create A and B -> evaluation
+    const createA = await apiFetch(`/ctx/${state.CTX_ID}/branch`, { method: 'POST', headers: bearerHeader(), body: JSON.stringify({}) });
+    const aId = await ensureBranchIdFromCreate(createA);
+    if (!aId) throw new Error('Failed to determine Branch A ID');
+    await apiFetch(`/ctx/${state.CTX_ID}/branch/${aId}`, { method: 'PATCH', headers: bearerHeader(), body: JSON.stringify({ Phase: 'evaluation' }) });
+
+    const createB = await apiFetch(`/ctx/${state.CTX_ID}/branch`, { method: 'POST', headers: bearerHeader(), body: JSON.stringify({}) });
+    const bId = await ensureBranchIdFromCreate(createB);
+    if (!bId) throw new Error('Failed to determine Branch B ID');
+    await apiFetch(`/ctx/${state.CTX_ID}/branch/${bId}`, { method: 'PATCH', headers: bearerHeader(), body: JSON.stringify({ Phase: 'evaluation' }) });
+
+    // Disconnect global to avoid base /sse selection
+    await disconnectGlobal();
+
+    // Connect branch SSE for both (Bearer)
+    await Promise.all([ connectBranchSSEForId(aId), connectBranchSSEForId(bId) ]);
+    const gotA = await waitFor(() => !!(state.branchSessions?.[aId]?.sessionId), { timeout: 15000, interval: 400 });
+    const gotB = await waitFor(() => !!(state.branchSessions?.[bId]?.sessionId), { timeout: 15000, interval: 400 });
+    if (!gotA || !gotB) throw new Error('Branch sessionId(s) not received');
+
+    // Snapshot counters
+    const aSeen0 = { ...state.branchSessions[aId].seen };
+    const bSeen0 = { ...state.branchSessions[bId].seen };
+
+    // Prepare requests
+    const urlA = `${MCP_BASE()}/messages?sessionId=${state.branchSessions[aId].sessionId}`;
+    const urlB = `${MCP_BASE()}/messages?sessionId=${state.branchSessions[bId].sessionId}`;
+    const bodyToolsList = JSON.stringify({ jsonrpc: '2.0', id: Date.now(), method: 'tools/list', params: {} });
+
+    // 1) Wrong auth type (Static against Bearer-opened SSE)
+    const resAStatic = await fetch(urlA, { method: 'POST', headers: { 'Content-Type': 'application/json', ...staticHeader('invalid_static_token') }, body: bodyToolsList });
+    const txtAStatic = await resAStatic.text();
+    log(`AuthNeg: A tools/list with Static -> ${resAStatic.status} ${txtAStatic}`, resAStatic.ok ? 'err' : 'ok');
+
+    const resBStatic = await fetch(urlB, { method: 'POST', headers: { 'Content-Type': 'application/json', ...staticHeader('invalid_static_token') }, body: bodyToolsList });
+    const txtBStatic = await resBStatic.text();
+    log(`AuthNeg: B tools/list with Static -> ${resBStatic.status} ${txtBStatic}`, resBStatic.ok ? 'err' : 'ok');
+
+    // 2) Bogus sessionId (append a char) with correct Bearer
+    const bogusUrlA = `${MCP_BASE()}/messages?sessionId=${state.branchSessions[aId].sessionId}x`;
+    const resBogus = await fetch(bogusUrlA, { method: 'POST', headers: { 'Content-Type': 'application/json', ...bearerHeader() }, body: bodyToolsList });
+    const txtBogus = await resBogus.text();
+    log(`AuthNeg: A tools/list with bogus sessionId -> ${resBogus.status} ${txtBogus}`, resBogus.ok ? 'err' : 'ok');
+
+    // Allow any SSE deliveries (should be none for wrong-auth/bogus)
+    await sleep(1500);
+
+    // Read counters again
+    const aSeen1 = state.branchSessions[aId].seen;
+    const bSeen1 = state.branchSessions[bId].seen;
+
+    const staticRejected = (!resAStatic.ok) && (!resBStatic.ok);
+    const bogusRejected = !resBogus.ok;
+    const unchangedAfterStatic = (aSeen1.toolsList === aSeen0.toolsList) && (bSeen1.toolsList === bSeen0.toolsList);
+
+    record('auth_neg_results', 'ok', {
+      aId, bId,
+      staticRejected, bogusRejected, unchangedAfterStatic,
+      countersBefore: { a: aSeen0, b: bSeen0 },
+      countersAfter: { a: aSeen1, b: bSeen1 },
+      statuses: { aStatic: resAStatic.status, bStatic: resBStatic.status, bogus: resBogus.status }
+    });
+
+    const pass = staticRejected && bogusRejected && unchangedAfterStatic;
+    record('auth_neg_verdict', pass ? 'ok' : 'err', { pass });
+    log(`Auth/Routing negatives test ${pass ? 'PASSED' : 'FAILED'}`, pass ? 'ok' : 'err');
+
+    // Cleanup
+    await disconnectBranchSession(aId);
+    await disconnectBranchSession(bId);
+  } catch (e) {
+    record('auth_neg_error', 'err', { message: e.message });
+    log(`Auth/Routing negatives test error: ${e.message}`, 'err');
+  } finally {
+    try { await disconnectGlobal(); } catch {}
+  }
+}
+
+async function runConcurrentDeployRaceTest() {
+  record('deploy_race_start', 'ok');
+  try {
+    if (!state.MCP_SERVER || !state.AUTH_TOKEN) throw new Error('Missing MCP_SERVER or AUTH_TOKEN');
+
+    // Connect global SSE
+    await connectGlobalSSE();
+    const gotGlobal = await waitFor(() => !!state.globalSessionId, { timeout: 15000, interval: 300 });
+    if (!gotGlobal) throw new Error('Global sessionId not received');
+
+    // Ensure CTX_ID
+    if (!state.CTX_ID) {
+      const data = await listContexts();
+      const arr = Array.isArray(data) ? data : (data?.Data || []);
+      const ids = (arr || []).map(x => x?.ID || x?.Id || x?.id).filter(Boolean);
+      if (!ids.length) throw new Error('No contexts found');
+      state.CTX_ID = String(ids[0]);
+      setText('kv-ctx', state.CTX_ID);
+      saveConfig();
+      log(`CTX_ID set to ${state.CTX_ID}`, 'ok');
+    }
+
+    // Ensure context is in deployment
+    let ctx = await getContext();
+    let phase = String((ctx?.Phase || ctx?.phase || '')).toLowerCase();
+    if (phase !== 'deployment') {
+      await transitionContext('evaluation'); await sleep(500);
+      await transitionContext('deployment');
+      const ok = await waitFor(async () => {
+        const d = await getContext();
+        const p = String((d?.Phase || d?.phase || '')).toLowerCase();
+        return p === 'deployment';
+      }, { timeout: 30000, interval: 800 });
+      if (!ok) throw new Error('Context did not reach deployment');
+    }
+
+    // Helpers
+    async function ensureBranchIdFromCreate(resp) {
+      let id = resp?.ID || resp?.Id || resp?.id || resp?.Branch?.ID || resp?.branch?.id || '';
+      if (id) return String(id);
+      const list = await apiFetch(`/ctx/${state.CTX_ID}/branch`, { headers: bearerHeader() });
+      const arr = Array.isArray(list) ? list : (list?.Data || []);
+      const items = Array.isArray(arr) ? arr : [];
+      const scored = items.map(b => {
+        const u = Date.parse(b.UpdatedAt || b.updatedAt || b.Updated || b.updated || '') || 0;
+        const c = Date.parse(b.CreatedAt || b.createdAt || b.Created || b.created || '') || 0;
+        return { id: String(b.ID || b.Id || b.id || ''), score: Math.max(u, c) };
+      }).filter(x => x.id);
+      scored.sort((a, b) => b.score - a.score);
+      return scored[0]?.id || '';
+    }
+    async function listBranchesNorm() {
+      const list = await apiFetch(`/ctx/${state.CTX_ID}/branch`, { headers: bearerHeader() });
+      const arr = Array.isArray(list) ? list : (list?.Data || []);
+      const items = Array.isArray(arr) ? arr : [];
+      return items.map(b => {
+        const id = String(b?.ID || b?.Id || b?.id || '');
+        const ph = String((b?.Phase || b?.phase || '')).toLowerCase();
+        return { id, phase: ph };
+      }).filter(x => x.id);
+    }
+    function countByPhase(items) {
+      const counts = { implementation: 0, evaluation: 0, deployment: 0, maintenance: 0, unknown: 0 };
+      items.forEach(b => { const p = b.phase || 'unknown'; if (counts.hasOwnProperty(p)) counts[p]++; else counts.unknown++; });
+      return counts;
+    }
+    async function patchBranchPhaseById(id, phaseName) {
+      return await apiFetch(`/ctx/${state.CTX_ID}/branch/${id}`, {
+        method: 'PATCH',
+        headers: bearerHeader(),
+        body: JSON.stringify({ Phase: phaseName })
+      });
+    }
+    async function waitBranchPhase(id, phaseName, timeout = 20000) {
+      const ok = await waitFor(async () => {
+        const items = await listBranchesNorm();
+        const found = items.find(b => b.id === id);
+        return found && found.phase === phaseName.toLowerCase();
+      }, { timeout, interval: 500 });
+      if (!ok) throw new Error(`Branch ${id} did not reach phase ${phaseName}`);
+    }
+
+    // Create A and B -> evaluation
+    const createA = await apiFetch(`/ctx/${state.CTX_ID}/branch`, { method: 'POST', headers: bearerHeader(), body: JSON.stringify({}) });
+    const aId = await ensureBranchIdFromCreate(createA);
+    if (!aId) throw new Error('Failed to determine Branch A ID');
+    await patchBranchPhaseById(aId, 'evaluation');
+    await waitBranchPhase(aId, 'evaluation', 20000);
+
+    const createB = await apiFetch(`/ctx/${state.CTX_ID}/branch`, { method: 'POST', headers: bearerHeader(), body: JSON.stringify({}) });
+    const bId = await ensureBranchIdFromCreate(createB);
+    if (!bId) throw new Error('Failed to determine Branch B ID');
+    await patchBranchPhaseById(bId, 'evaluation');
+    await waitBranchPhase(bId, 'evaluation', 20000);
+
+    // Baseline before race
+    const before = await listBranchesNorm();
+    record('deploy_race_before', 'ok', { counts: countByPhase(before) });
+
+    // Fire near-simultaneous deployments (small skew)
+    const p1 = patchBranchPhaseById(aId, 'deployment');
+    await sleep(80);
+    const p2 = patchBranchPhaseById(bId, 'deployment');
+    const results = await Promise.allSettled([p1, p2]);
+    record('deploy_race_patch_results', 'ok', { results });
+
+    // Wait until at least one is in deployment
+    const okAny = await waitFor(async () => {
+      const items = await listBranchesNorm();
+      return items.some(b => b.phase === 'deployment');
+    }, { timeout: 30000, interval: 500 });
+    if (!okAny) throw new Error('No branch reached deployment in race');
+
+    // Final snapshot
+    const after = await listBranchesNorm();
+    const deployed = after.filter(b => b.phase === 'deployment').map(b => b.id);
+    const counts = countByPhase(after);
+    const singleWinner = deployed.length === 1;
+    const winnerId = singleWinner ? deployed[0] : null;
+
+    record('deploy_race_after', 'ok', { counts, deployed, winnerId });
+    log(`Concurrent deploy race: deployed=${JSON.stringify(deployed)} winner=${winnerId || 'n/a'}`, singleWinner ? 'ok' : 'err');
+
+    record('deploy_race_verdict', singleWinner ? 'ok' : 'err', { singleWinner, winnerId });
+  } catch (e) {
+    record('deploy_race_error', 'err', { message: e.message });
+    log(`Concurrent deploy race test error: ${e.message}`, 'err');
+  } finally {
+    try { await disconnectGlobal(); } catch {}
+  }
+}
+
 function downloadHarnessLog() {
   const payload = {
     at: new Date().toISOString(),
@@ -1857,5 +2121,7 @@ window.addEventListener('DOMContentLoaded', () => {
   document.getElementById('btn-run-ground-up').onclick = () => runGroundUpWorkflow().catch(e => log(e.message, 'err'));
   document.getElementById('btn-run-multi-branch-eval').onclick = () => runMultiBranchEvalTest().catch(e => log(e.message, 'err'));
   document.getElementById('btn-run-deploy-exclusivity').onclick = () => runDeploymentExclusivityTest().catch(e => log(e.message, 'err'));
+  document.getElementById('btn-run-auth-negatives').onclick = () => runAuthRoutingNegativesTest().catch(e => log(e.message, 'err'));
+  document.getElementById('btn-run-concurrent-deploy-race').onclick = () => runConcurrentDeployRaceTest().catch(e => log(e.message, 'err'));
   document.getElementById('btn-download-log').onclick = () => downloadHarnessLog();
 });
