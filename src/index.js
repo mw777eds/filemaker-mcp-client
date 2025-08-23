@@ -354,6 +354,60 @@ function closeContextSelectModal() {
   if (existing) existing.remove();
 }
 
+/**
+ * Show a card-window modal to confirm transitioning the Context to deployment
+ * Returns a Promise<boolean> that resolves true if user confirms, false otherwise.
+ */
+function showTransitionToDeploymentModal(currentPhase = '') {
+  // Remove any existing modal with same id
+  const existing = document.getElementById('transition-deploy-overlay');
+  if (existing) existing.remove();
+
+  return new Promise((resolve) => {
+    const overlay = document.createElement('div');
+    overlay.id = 'transition-deploy-overlay';
+    overlay.className = 'modal-overlay';
+
+    const card = document.createElement('div');
+    card.className = 'modal-card';
+    card.innerHTML = `
+      <h3 style="margin: 0 0 8px 0; color: #495057;">Deploy Context Required</h3>
+      <p style="margin: 0 0 12px 0; color: #6c757d; font-size: 12px;">
+        Context is currently in phase <code>${currentPhase || 'unknown'}</code>. To create a branch, the context must be in <strong>deployment</strong>.
+      </p>
+      <div class="modal-actions">
+        <button id="deploy-cancel-btn" class="secondary" type="button">Cancel</button>
+        <button id="deploy-confirm-btn" type="button">Transition Now</button>
+      </div>
+    `;
+
+    overlay.appendChild(card);
+    document.body.appendChild(overlay);
+
+    const cleanup = (value) => {
+      const el = document.getElementById('transition-deploy-overlay');
+      if (el) el.remove();
+      resolve(value);
+    };
+
+    card.querySelector('#deploy-cancel-btn').addEventListener('click', () => cleanup(false));
+    card.querySelector('#deploy-confirm-btn').addEventListener('click', () => cleanup(true));
+
+    overlay.addEventListener('click', (e) => {
+      if (e.target === overlay) cleanup(false);
+    });
+
+    // Optional: ESC to cancel
+    const onKey = (e) => {
+      if (e.key === 'Escape') {
+        document.removeEventListener('keydown', onKey);
+        cleanup(false);
+      }
+    };
+    document.addEventListener('keydown', onKey);
+  });
+}
+
 function renderContextSelectOptions(selectEl, contexts, selectedId) {
   if (!selectEl) return;
   selectEl.innerHTML = '';
@@ -565,7 +619,7 @@ async function createBranch() {
   try {
     // Server requires context to be in deployment to branch
     if (CLIENT_PHASE !== 'deployment') {
-      const proceed = confirm(`Context is in phase "${CLIENT_PHASE}". Create Branch requires the context to be in "deployment". Transition context to deployment now?`);
+      const proceed = await showTransitionToDeploymentModal(CLIENT_PHASE);
       if (!proceed) {
         showToast('Branch creation canceled (context not deployed)', 'info', 2500);
         if (btn) btn.disabled = false;
