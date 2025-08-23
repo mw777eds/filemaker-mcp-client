@@ -510,10 +510,10 @@ async function connectContextSSE(ssePath, token) {
 }
 
 /* Branch SSE using Static */
-async function connectBranchSSE(authMode = 'static', opts = {}) {
+async function connectBranchSSE(authMode = 'bearer', opts = {}) {
   const ssePathFromUI = (document.getElementById('kv-branch-sse').textContent || '').trim();
   const staticToken = (document.getElementById('kv-branch-static').textContent || '').trim();
-  const useBearer = authMode === 'bearer';
+  const useBearer = true;
 
   // Reset any previous branch session/reader before attempting a new connection
   try {
@@ -526,10 +526,7 @@ async function connectBranchSSE(authMode = 'static', opts = {}) {
   setText('kv-branch-session', '');
   log(`Reset branch session state before connect (${useBearer ? 'Bearer' : 'Static'})`, 'info');
 
-  if (!useBearer && !staticToken) {
-    log('Missing Static token. Promote a branch to obtain StaticToken.', 'err');
-    return;
-  }
+  // Static mode disabled for developer harness; always use Bearer
   if (useBearer && !state.AUTH_TOKEN) {
     log('Missing Bearer token in config', 'err');
     return;
@@ -670,30 +667,12 @@ async function sendBranchToolsListBearer() {
   if (!state.branch.sessionId) { log('No branch sessionId', 'err'); return; }
   const url = `${MCP_BASE()}/messages?sessionId=${state.branch.sessionId}`;
   const body = JSON.stringify({ jsonrpc: '2.0', id: Date.now(), method: 'tools/list', params: {} });
-
-  // First try Bearer (to match a Bearer-connected branch SSE)
-  let res, txt;
   try {
-    res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', ...bearerHeader() }, body });
-    txt = await res.text();
+    const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', ...bearerHeader() }, body });
+    const txt = await res.text();
     log(`Branch tools/list (Bearer) -> ${res.status} ${txt}`, res.ok ? 'ok' : 'err');
-    if (res.ok) return;
   } catch (e) {
     log(`Branch tools/list (Bearer) fetch error: ${e.message}`, 'err');
-  }
-
-  // Fallback: try Static token on same sessionId (diagnostic)
-  const staticToken = (document.getElementById('kv-branch-static').textContent || '').trim();
-  if (!staticToken) {
-    log('No Static token available; skipping Static fallback for branch tools/list', 'info');
-    return;
-  }
-  try {
-    const res2 = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', ...staticHeader(staticToken) }, body });
-    const txt2 = await res2.text();
-    log(`Branch tools/list (Fallback Static) -> ${res2.status} ${txt2}`, res2.ok ? 'ok' : 'err');
-  } catch (e2) {
-    log(`Branch tools/list (Fallback Static) fetch error: ${e2.message}`, 'err');
   }
 }
 
@@ -1339,9 +1318,7 @@ window.addEventListener('DOMContentLoaded', () => {
   document.getElementById('btn-branch-eval').onclick = () => patchBranchPhase('evaluation').catch(e => log(e.message, 'err'));
   document.getElementById('btn-branch-deploy').onclick = () => patchBranchPhase('deployment').catch(e => log(e.message, 'err'));
 
-  document.getElementById('btn-connect-branch').onclick = () => connectBranchSSE('static').catch(e => log(e.message, 'err'));
   document.getElementById('btn-disconnect-branch').onclick = () => disconnectBranch();
-  document.getElementById('btn-branch-tools').onclick = () => sendBranchToolsList().catch(e => log(e.message, 'err'));
   const btnConnBearer = document.getElementById('btn-connect-branch-bearer');
   if (btnConnBearer) btnConnBearer.onclick = () => connectBranchSSE('bearer').catch(e => log(e.message, 'err'));
   const btnToolsBearer = document.getElementById('btn-branch-tools-bearer');
