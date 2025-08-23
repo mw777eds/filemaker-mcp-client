@@ -36,6 +36,7 @@ Phases (and current rules we believe)
 - When an Implementation branch is promoted (e.g., to evaluation or deployment), the “Implementation slot” frees up. Next time you enter the Context, you’ll create a new Implementation branch to continue work.
 - Changing Branch phase uses REST:
   - PATCH /ctx/{ctxId}/branch/{branchId} with body { "Phase": "<one of the four>" }.
+- Branch creation requires the Context to be in deployment (tested): server returns 400 "Only deployed context can be branched" if attempted earlier.
 - Changing Context phase uses a Tool (transition_context) via JSON-RPC over /messages (not a REST PATCH in the YAML).
 - Unknown (to verify): Can multiple branches of the same Context be in deployment simultaneously? We will test and document.
 
