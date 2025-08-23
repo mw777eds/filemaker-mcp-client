@@ -916,6 +916,32 @@ async function runGroundUpWorkflow() {
     if (!gotGlobal) throw new Error('Global sessionId not received');
     record('global_sse', 'ok', { sessionId: state.globalSessionId });
 
+    // Base SSE context selection check (if any implementation context exists)
+    let baseSSESelectsImplementation = null;
+    try {
+      const ctxListForBase = await apiFetch('/ctx', { headers: bearerHeader() });
+      const rawCtx = Array.isArray(ctxListForBase) ? ctxListForBase : (ctxListForBase?.Data || []);
+      const itemsCtx = Array.isArray(rawCtx) ? rawCtx : [];
+      const implItem = itemsCtx.find(c => ((c?.Phase || c?.phase || '').toString().toLowerCase() === 'implementation') && (c?.ID || c?.Id || c?.id));
+      if (implItem) {
+        const implId = String(implItem.ID || implItem.Id || implItem.id);
+        const baseDetails = await callToolAndWait('get_context_details', {});
+        let reportedCtxId = '';
+        try {
+          const text = baseDetails?.result?.content?.find(i => i.type === 'text')?.text || '';
+          const obj = text ? JSON.parse(text) : null;
+          reportedCtxId = String(obj?.ID || obj?.Id || obj?.id || '');
+        } catch {}
+        const matches = reportedCtxId && (reportedCtxId === implId);
+        record('base_sse_context', 'ok', { implementationCtxId: implId, reportedCtxId, matches });
+        baseSSESelectsImplementation = matches;
+      } else {
+        record('base_sse_context', 'skip', { reason: 'no_implementation_context' });
+      }
+    } catch (e) {
+      record('base_sse_context', 'err', { error: e.message });
+    }
+
     // Purge all contexts with IDs
     await purgeAllContexts();
 
@@ -1054,6 +1080,11 @@ async function runGroundUpWorkflow() {
       }
     };
 
+    // Track verdict-related flags
+    let presentAfterDeployFlag = null;
+    let branchDeployBackOk = null;
+    let multipleDeploymentsAllowed = null;
+
     record('phase_matrix_start', 'ok', { ctxId: state.CTX_ID, branchId: state.branch.id });
     // Keep branch SSE connected during phase changes to avoid losing server-side context
 
@@ -1095,6 +1126,7 @@ async function runGroundUpWorkflow() {
       await patchPhaseById(state.branch.id, 'deployment');
       const listAfterDeploy = await getBranchesNow();
       deployedPresent = !!listAfterDeploy.find(b => (b?.ID || b?.Id || b?.id) === state.branch.id);
+      presentAfterDeployFlag = deployedPresent;
       record('branch_deploy', 'ok', { presentAfterDeploy: deployedPresent, counts: countByPhase(listAfterDeploy) });
     } catch (e) {
       record('branch_deploy', 'err', { error: e.message });
@@ -1103,8 +1135,10 @@ async function runGroundUpWorkflow() {
     // Attempt to move deployed branch back to evaluation (allowed?)
     try {
       await patchPhaseById(state.branch.id, 'evaluation');
+      branchDeployBackOk = true;
       record('branch_deploy_to_eval', 'ok');
     } catch (e) {
+      branchDeployBackOk = false;
       record('branch_deploy_to_eval', 'err', { error: e.message });
     }
 
@@ -1127,7 +1161,8 @@ async function runGroundUpWorkflow() {
         await patchPhaseById(secondId, 'deployment');
         const listAfterSecondDeploy = await getBranchesNow();
         const depCounts = countByPhase(listAfterSecondDeploy);
-        record('second_branch_deploy', 'ok', { counts: depCounts });
+        multipleDeploymentsAllowed = (depCounts.deployment || 0) > 1;
+        record('second_branch_deploy', 'ok', { counts: depCounts, multipleDeploymentsAllowed });
       } catch (e) {
         record('second_branch_deploy', 'err', { error: e.message });
       }
@@ -1138,6 +1173,14 @@ async function runGroundUpWorkflow() {
 
     // Wrap up
     record('phase_matrix_done', 'ok');
+
+    // Summarize verdicts for this run
+    record('verdicts', 'ok', {
+      baseSSESelectsImplementation,
+      presentAfterDeploy: presentAfterDeployFlag,
+      canMoveDeployedBackToEval: branchDeployBackOk,
+      multipleDeploymentsAllowed
+    });
 
     log('Ground-up workflow completed', 'ok'); record('ground_up_done', 'ok');
 
