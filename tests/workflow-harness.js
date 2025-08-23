@@ -510,10 +510,19 @@ async function connectContextSSE(ssePath, token) {
 }
 
 /* Branch SSE using Static */
-async function connectBranchSSE() {
+async function connectBranchSSE(authMode = 'static') {
   const ssePathFromUI = (document.getElementById('kv-branch-sse').textContent || '').trim();
-  const token = (document.getElementById('kv-branch-static').textContent || '').trim();
-  if (!token) { log('Missing Static token. Promote a branch to obtain StaticToken.', 'err'); return; }
+  const staticToken = (document.getElementById('kv-branch-static').textContent || '').trim();
+  const useBearer = authMode === 'bearer';
+
+  if (!useBearer && !staticToken) {
+    log('Missing Static token. Promote a branch to obtain StaticToken.', 'err');
+    return;
+  }
+  if (useBearer && !state.AUTH_TOKEN) {
+    log('Missing Bearer token in config', 'err');
+    return;
+  }
 
   // Build candidate SSE paths: prefer branch-level path
   const candidates = [];
@@ -534,13 +543,16 @@ async function connectBranchSSE() {
     for (const p of candidates) {
       try {
         const url = `${MCP_BASE()}${p}`;
-        log(`Attempting Branch SSE at ${p}`, 'info');
-        res = await fetch(url, { headers: { Accept: 'text/event-stream', ...staticHeader(token), 'Cache-Control': 'no-cache' } });
+        log(`Attempting Branch SSE (${useBearer ? 'Bearer' : 'Static'}) at ${p}`, 'info');
+        const headers = useBearer
+          ? { Accept: 'text/event-stream', ...bearerHeader(), 'Cache-Control': 'no-cache' }
+          : { Accept: 'text/event-stream', ...staticHeader(staticToken), 'Cache-Control': 'no-cache' };
+        res = await fetch(url, { headers });
         lastStatus = res.status;
         if (!res.ok) {
           let body = '';
           try { body = await res.text(); } catch {}
-          log(`Branch SSE attempt failed at ${p}: HTTP ${res.status} ${body}`, 'err');
+          log(`Branch SSE attempt failed (${useBearer ? 'Bearer' : 'Static'}) at ${p}: HTTP ${res.status} ${body}`, 'err');
           continue;
         }
         // Success
@@ -549,29 +561,33 @@ async function connectBranchSSE() {
         reader = res.body.getReader();
         break;
       } catch (e) {
-        log(`Branch SSE attempt error for candidate: ${p} :: ${e.message}`, 'err');
+        log(`Branch SSE attempt error (${useBearer ? 'Bearer' : 'Static'}) for candidate: ${p} :: ${e.message}`, 'err');
         continue;
       }
     }
     if (!connected && attempt < maxAttempts) {
       const delay = attempt * 1000;
-      log(`Retrying branch SSE in ${delay}ms (attempt ${attempt}/${maxAttempts})`, 'info');
+      log(`Retrying branch SSE (${useBearer ? 'Bearer' : 'Static'}) in ${delay}ms (attempt ${attempt}/${maxAttempts})`, 'info');
       await sleep(delay);
     }
   }
 
   if (!connected) {
-    // Diagnostics: attempt Bearer auth against candidates to capture distinct server response (should normally be 401/403, not 500)
+    // Diagnostics: also try the other auth mode to compare behaviors
+    const otherMode = useBearer ? 'Static' : 'Bearer';
     try {
       for (const p of candidates) {
         try {
           const url = `${MCP_BASE()}${p}`;
-          const diag = await fetch(url, { headers: { Accept: 'text/event-stream', ...bearerHeader(), 'Cache-Control': 'no-cache' } });
+          const diagHeaders = useBearer
+            ? { Accept: 'text/event-stream', ...staticHeader(staticToken), 'Cache-Control': 'no-cache' }
+            : { Accept: 'text/event-stream', ...bearerHeader(), 'Cache-Control': 'no-cache' };
+          const diag = await fetch(url, { headers: diagHeaders });
           let body = '';
           try { body = await diag.text(); } catch {}
-          log(`Diag (Bearer) SSE at ${p}: HTTP ${diag.status} ${body}`, 'info');
+          log(`Diag (${otherMode}) SSE at ${p}: HTTP ${diag.status} ${body}`, 'info');
         } catch (e) {
-          log(`Diag (Bearer) SSE attempt error at ${p}: ${e.message}`, 'err');
+          log(`Diag (${otherMode}) SSE attempt error at ${p}: ${e.message}`, 'err');
         }
       }
     } catch {}
@@ -580,7 +596,7 @@ async function connectBranchSSE() {
 
   state.branch.reader = reader;
   setPill('branch-status', 'Branch: Connected', true);
-  log('Branch SSE connected', 'ok');
+  log(`Branch SSE connected with ${useBearer ? 'Bearer' : 'Static'}`, 'ok');
 
   const decoder = new TextDecoder();
   let buffer = '';
@@ -602,7 +618,7 @@ async function connectBranchSSE() {
             if (m) {
               state.branch.sessionId = m[1];
               setText('kv-branch-session', state.branch.sessionId);
-              log(`Branch sessionId: ${state.branch.sessionId}`, 'ok');
+              log(`Branch sessionId (${useBearer ? 'Bearer' : 'Static'}): ${state.branch.sessionId}`, 'ok');
             }
           } else {
             if (shouldLogSSE(data)) { log(`Branch SSE: ${data}`, 'info'); }
@@ -633,7 +649,16 @@ async function sendBranchToolsList() {
   const body = JSON.stringify({ jsonrpc: '2.0', id: Date.now(), method: 'tools/list', params: {} });
   const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', ...staticHeader(document.getElementById('kv-branch-static').textContent.trim()) }, body });
   const txt = await res.text();
-  log(`Branch tools/list -> ${res.status} ${txt}`, res.ok ? 'ok' : 'err');
+  log(`Branch tools/list (Static) -> ${res.status} ${txt}`, res.ok ? 'ok' : 'err');
+}
+
+async function sendBranchToolsListBearer() {
+  if (!state.branch.sessionId) { log('No branch sessionId', 'err'); return; }
+  const url = `${MCP_BASE()}/messages?sessionId=${state.branch.sessionId}`;
+  const body = JSON.stringify({ jsonrpc: '2.0', id: Date.now(), method: 'tools/list', params: {} });
+  const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', ...bearerHeader() }, body });
+  const txt = await res.text();
+  log(`Branch tools/list (Bearer) -> ${res.status} ${txt}`, res.ok ? 'ok' : 'err');
 }
 
 /* Automation: Run full workflow end-to-end and download log */
@@ -1190,9 +1215,13 @@ window.addEventListener('DOMContentLoaded', () => {
   document.getElementById('btn-branch-eval').onclick = () => patchBranchPhase('evaluation').catch(e => log(e.message, 'err'));
   document.getElementById('btn-branch-deploy').onclick = () => patchBranchPhase('deployment').catch(e => log(e.message, 'err'));
 
-  document.getElementById('btn-connect-branch').onclick = () => connectBranchSSE().catch(e => log(e.message, 'err'));
+  document.getElementById('btn-connect-branch').onclick = () => connectBranchSSE('static').catch(e => log(e.message, 'err'));
   document.getElementById('btn-disconnect-branch').onclick = () => disconnectBranch();
   document.getElementById('btn-branch-tools').onclick = () => sendBranchToolsList().catch(e => log(e.message, 'err'));
+  const btnConnBearer = document.getElementById('btn-connect-branch-bearer');
+  if (btnConnBearer) btnConnBearer.onclick = () => connectBranchSSE('bearer').catch(e => log(e.message, 'err'));
+  const btnToolsBearer = document.getElementById('btn-branch-tools-bearer');
+  if (btnToolsBearer) btnToolsBearer.onclick = () => sendBranchToolsListBearer().catch(e => log(e.message, 'err'));
 
   // Automation
   document.getElementById('btn-run-workflow').onclick = () => runFullWorkflow().catch(e => log(e.message, 'err'));
