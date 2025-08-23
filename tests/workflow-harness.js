@@ -1057,6 +1057,20 @@ async function runGroundUpWorkflow() {
       return counts;
     };
     const patchPhaseById = async (id, phaseName) => {
+      // Guard: skip if branch is already in the requested phase to avoid 400 "already in requested phase"
+      try {
+        const list = await apiFetch(`/ctx/${state.CTX_ID}/branch`, { headers: bearerHeader() });
+        const arr = Array.isArray(list) ? list : (list?.Data || []);
+        const b = Array.isArray(arr) ? arr.find(x => (x?.ID || x?.Id || x?.id) === id) : null;
+        const current = (b?.Phase || b?.phase || '').toString().toLowerCase();
+        if (current && current === phaseName.toLowerCase()) {
+          record('patch_skip_same_phase', 'skip', { branchId: id, phase: phaseName });
+          return { skipped: true };
+        }
+      } catch {
+        // If we fail to read, continue and let the PATCH attempt handle errors
+      }
+
       // Try once, and if server returns a transient 500 "No context found", wait briefly and retry once.
       try {
         return await apiFetch(`/ctx/${state.CTX_ID}/branch/${id}`, {

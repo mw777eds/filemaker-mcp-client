@@ -295,6 +295,82 @@ Technical notes
 
 ⸻
 
+LLM Build Specification — Pages & Workflow
+
+Pages to generate
+1) Overview Board (Swimlanes)
+- Four vertical lanes: Implementation (left), Evaluation, Maintenance (disabled/badged), Deployment (right).
+- Each Context is a card in its current lane, with a mini “flow line” and branch chips showing active branch positions.
+- Context Card actions:
+  - Promote forward (Implementation → Evaluation → Deployment)
+  - Create Branch (enabled only when Context is in Deployment; otherwise show a “Deploy first” hint)
+  - Details (opens Context Drawer)
+
+2) Context Drawer (Slide-in panel)
+- Tabs: Summary, Connections & Tools, Sessions
+- Summary: ID, Phase pill, created/updated, Transports.SSE (copy), Static token masked (reference only)
+- Actions: Promote to next phase (forward-only), Delete Context (if allowed)
+- Connections & Tools:
+  - List connections and tools, search/filter
+  - Add Connection button launches a wizard (preflight → pick Database → pick Scripts/Tables → confirm)
+- Sessions:
+  - Global session (Bearer): Connected/Disconnected state, sessionId (copy)
+  - Route toggle: Global vs Branch (Branch appears once connected in Branch Inspector)
+
+3) Branch Inspector (Drawer or Modal)
+- Summary: Branch ID, Phase, created/updated
+- Phase control:
+  - Dropdown → Save (PATCH) between Implementation and Evaluation
+  - Deployment: once set, branch is immutable; show disabled control with “Merged/immutable” note
+  - Maintenance: disabled with tooltip “Not implemented by server”
+- Session (Branch):
+  - Connect (Bearer) button; display branch sessionId when connected
+  - Test button: send tools/list (Bearer) and display live SSE results
+- Merge section:
+  - “Merge to Deployment” button (available from Evaluation)
+  - Confirmation: “Replacing active deployment for this context” with checkbox acknowledgement
+
+4) New Context Wizard (Modal)
+- Step 1: Preflight (Domain/User/Password prefilled from FileMaker)
+- Step 2: Pick Database, pick Scripts and/or Tables
+- Step 3: Review and Create Connection
+- After completion: CTA to “Promote to evaluation” and “Open Context Details”
+
+5) Activity Card (Floating)
+- Hidden by default; opens via “Activity” button (fab).
+- Filter chips: HTTP, SSE, Tools, Errors; Copy/Export log.
+
+Flow logic (enforce platform rules)
+- Context:
+  - Create → Implementation
+  - Promote forward only: Implementation → Evaluation → Deployment
+  - Branching allowed only when Context is in Deployment
+- Branch:
+  - Create → Implementation
+  - Move freely between Implementation and Evaluation (PATCH)
+  - Merge to Deployment (PATCH → Deployment) makes branch immutable; do not allow further changes to that branch
+  - Maintenance is disabled (until server support exists)
+- Sessions:
+  - Use Bearer for Global and Branch SSE in-app
+  - Do not return to base /sse after context promotion for branch flows; use branch SSE
+
+Tooling per phase (minimum)
+- Implementation:
+  - Preflight, Add Connection, Get Connections, Get Tools, Update Connection-Based Tool
+- Evaluation:
+  - Connect Branch SSE (Bearer), Test with tools/list, Update Tool (if needed), Prepare to Merge
+- Deployment:
+  - Merge confirmation; show “Active” badge; branch becomes immutable
+- Maintenance:
+  - Disabled in UI; placeholder label “Not implemented by server”
+
+Deliverables
+- Page templates (HTML/CSS/JS) for each of the five pages above
+- A small router or state manager to switch between Overview, Context Drawer, Branch Inspector, and Wizard
+- Utility to render JSON (collapsible), toasts, and the Activity card
+
+⸻
+
 Optional Improvements
 - Enhance error payload details (include correlation IDs, timings).
 - Expand UI-based logging (filters, export).
