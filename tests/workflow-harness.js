@@ -10,6 +10,10 @@ const state = {
   AUTH_TOKEN: '',
   ORG_ID: '',
   CTX_ID: '',
+  FM_DOMAIN: '',
+  FM_USERNAME: '',
+  FM_PASSWORD: '',
+  FM_DATABASE: '',
   globalSessionId: '',
   globalReader: null,
   branch: {
@@ -88,6 +92,18 @@ function applyConfig(cfg) {
   state.AUTH_TOKEN = cfg.AUTH_TOKEN || state.AUTH_TOKEN;
   state.ORG_ID = cfg.ORG_ID || state.ORG_ID || cfg.orgId || '';
   state.CTX_ID = cfg.CTX_ID || state.CTX_ID || cfg.ctxId || '';
+
+  // Map FileMaker connection details (used by preflight/add_connection)
+  // SERVER may include protocol; strip it for Domain
+  let domain = cfg.SERVER || cfg.Server || cfg.DOMAIN || cfg.Domain || state.FM_DOMAIN || '';
+  if (domain) {
+    domain = String(domain).replace(/^https?:\/\//, '').replace(/\/+$/, '');
+    state.FM_DOMAIN = domain;
+  }
+  state.FM_USERNAME = cfg.USERNAME || cfg.Username || state.FM_USERNAME || '';
+  state.FM_PASSWORD = cfg.PASSWORD || cfg.Password || state.FM_PASSWORD || '';
+  state.FM_DATABASE = cfg.DATABASE || cfg.Database || state.FM_DATABASE || '';
+
   renderConfig();
 }
 
@@ -107,7 +123,11 @@ function saveConfig() {
     MCP_SERVER: state.MCP_SERVER,
     AUTH_TOKEN: state.AUTH_TOKEN,
     ORG_ID: state.ORG_ID,
-    CTX_ID: state.CTX_ID
+    CTX_ID: state.CTX_ID,
+    SERVER: state.FM_DOMAIN,
+    USERNAME: state.FM_USERNAME,
+    PASSWORD: state.FM_PASSWORD,
+    DATABASE: state.FM_DATABASE
   }));
   log('Saved config to localStorage', 'ok');
 }
@@ -836,6 +856,13 @@ function renderConfig() {
   setText('kv-org', state.ORG_ID);
   setText('kv-ctx', state.CTX_ID);
   setText('kv-auth', state.AUTH_TOKEN ? '••••••' : '');
+  // Optional FM connection indicators
+  const fmDomain = document.getElementById('kv-fm-domain');
+  const fmDb = document.getElementById('kv-fm-db');
+  const fmUser = document.getElementById('kv-fm-user');
+  if (fmDomain) fmDomain.textContent = state.FM_DOMAIN || '';
+  if (fmDb) fmDb.textContent = state.FM_DATABASE || '';
+  if (fmUser) fmUser.textContent = state.FM_USERNAME ? '•'.repeat(4) + state.FM_USERNAME.slice(-2) : '';
 }
 
 function promptConfig() {
