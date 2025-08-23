@@ -177,6 +177,17 @@ function setPill(id, text, ok) {
   el.style.color = ok ? '#155724' : '#495057';
 }
 
+// Global error logging into harness log to catch runtime issues that break buttons
+window.addEventListener('error', (e) => {
+  try { log(`JS Error: ${e.message} at ${e.filename}:${e.lineno}`, 'err'); } catch {}
+});
+window.addEventListener('unhandledrejection', (e) => {
+  try {
+    const msg = e?.reason?.message || e?.reason || 'unknown';
+    log(`Unhandled rejection: ${msg}`, 'err');
+  } catch {}
+});
+
 /* Helper to avoid logging noisy SSE keepalives/heartbeats */
 function shouldLogSSE(data) {
   const t = (data || '').trim();
@@ -465,12 +476,6 @@ async function connectBranchSSE() {
 
   if (!connected) throw new Error(`Branch SSE failed: HTTP ${lastStatus || 'unknown'}`);
 
-  state.branch.reader = reader;
-  setPill('branch-status', 'Branch: Connected', true);
-  log('Branch SSE connected', 'ok');
-
-  const decoder = new TextDecoder();
-  let buffer = '';
   state.branch.reader = reader;
   setPill('branch-status', 'Branch: Connected', true);
   log('Branch SSE connected', 'ok');
