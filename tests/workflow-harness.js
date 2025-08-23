@@ -530,7 +530,10 @@ async function connectBranchSSE(authMode = 'static', opts = {}) {
   if (ssePathFromUI) candidates.push(ssePathFromUI);
   const computedBranch = (state.ORG_ID && state.CTX_ID && state.branch?.id)
     ? `/org/${state.ORG_ID}/ctx/${state.CTX_ID}/branch/${state.branch.id}/sse` : '';
-  if (computedBranch && !candidates.includes(computedBranch)) candidates.push(computedBranch);
+  if (computedBranch) candidates.push(computedBranch);
+  // De-duplicate and filter invalid/undefined-path candidates
+  const uniqueCandidates = [...new Set(candidates.filter(p => p && !p.includes('/org/undefined/')))];
+  console.log('[HARNESS] candidates', { mode: useBearer ? 'Bearer' : 'Static', uniqueCandidates });
   // Intentionally avoid context-level SSE candidates to prevent diverging contexts
 
   let connected = false;
@@ -539,11 +542,13 @@ async function connectBranchSSE(authMode = 'static', opts = {}) {
 
   // Retry across candidates with simple backoff to allow server-side readiness
   const maxAttempts = Number.isFinite(opts.maxAttempts) ? opts.maxAttempts : 10;
+  console.log('[HARNESS] connectBranchSSE start', { mode: useBearer ? 'Bearer' : 'Static', maxAttempts });
   for (let attempt = 1; attempt <= maxAttempts && !connected; attempt++) {
-    for (const p of candidates) {
+    for (const p of uniqueCandidates) {
       try {
         const url = `${MCP_BASE()}${p}`;
         log(`Attempting Branch SSE (${useBearer ? 'Bearer' : 'Static'}) at ${p}`, 'info');
+        console.log('[HARNESS] attempting', { mode: useBearer ? 'Bearer' : 'Static', path: p, attempt, maxAttempts });
         const headers = useBearer
           ? { Accept: 'text/event-stream', ...bearerHeader(), 'Cache-Control': 'no-cache' }
           : { Accept: 'text/event-stream', ...staticHeader(staticToken), 'Cache-Control': 'no-cache' };
@@ -576,7 +581,7 @@ async function connectBranchSSE(authMode = 'static', opts = {}) {
     // Diagnostics: also try the other auth mode to compare behaviors
     const otherMode = useBearer ? 'Static' : 'Bearer';
     try {
-      for (const p of candidates) {
+      for (const p of uniqueCandidates) {
         try {
           const url = `${MCP_BASE()}${p}`;
           const diagHeaders = useBearer
@@ -591,6 +596,7 @@ async function connectBranchSSE(authMode = 'static', opts = {}) {
         }
       }
     } catch {}
+    console.log('[HARNESS] connectBranchSSE giving up', { mode: useBearer ? 'Bearer' : 'Static', lastStatus });
     throw new Error(`Branch SSE failed: HTTP ${lastStatus || 'unknown'}`);
   }
 
@@ -778,6 +784,7 @@ async function runFullWorkflow() {
       } catch (e) {
         record('branch_sse_static', 'err', { error: e.message });
         log('Static branch SSE failed; trying Bearer fallback…', 'info');
+        console.log('[HARNESS] static failed, switching to bearer', { error: e?.message });
         await connectBranchSSE('bearer', { maxAttempts: 1 }); // single bearer attempt
         const gotBranch2 = await waitFor(() => !!state.branch.sessionId, { timeout: 8000, interval: 400 });
         if (!gotBranch2) throw new Error('Branch sessionId not received (Bearer)');
@@ -1004,6 +1011,7 @@ async function runGroundUpWorkflow() {
       } catch (e) {
         record('branch_sse_static', 'err', { error: e.message });
         log('Static branch SSE failed; trying Bearer fallback…', 'info');
+        console.log('[HARNESS][ground-up] static failed, switching to bearer', { error: e?.message });
         await connectBranchSSE('bearer', { maxAttempts: 1 }); // single bearer attempt
         const gotBranch2 = await waitFor(() => !!state.branch.sessionId, { timeout: 8000, interval: 400 });
         if (!gotBranch2) throw new Error('Branch sessionId not received (Bearer)');
