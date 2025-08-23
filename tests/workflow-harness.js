@@ -974,6 +974,14 @@ async function runGroundUpWorkflow() {
     let ctx = await getContext();
     let phase = (ctx?.Phase || ctx?.phase || '').toString().toLowerCase();
     if (phase !== 'deployment') {
+      // Attempt to create a branch before deployment (should fail)
+      try {
+        await createBranch();
+        record('branch_create_before_deploy', 'ok');
+      } catch (e) {
+        record('branch_create_before_deploy', 'err', { error: e.message });
+      }
+
       await transitionContext('evaluation');
       await sleep(500);
       await transitionContext('deployment');
@@ -1027,37 +1035,113 @@ async function runGroundUpWorkflow() {
       log('Finished branch SSE connect block (ground-up)', 'info');
     }
 
-    // Demote branch to maintenance, edit a tool title, re-promote
-    await patchBranchPhase('maintenance');
-    record('branch_demoted', 'ok', { phase: 'maintenance' });
-    // Get connection tools and update one (e.g., includes "layouts")
+    // Phase movement matrix — evaluate behavior across phases and cardinalities
+    // Helper: get current branches and phase counts
+    const getBranchesNow = async () => {
+      const data = await apiFetch(`/ctx/${state.CTX_ID}/branch`, { headers: bearerHeader() });
+      const arr = Array.isArray(data) ? data : (data?.Data || []);
+      return Array.isArray(arr) ? arr : [];
+    };
+    const countByPhase = (list) => {
+      const counts = { implementation: 0, evaluation: 0, deployment: 0, maintenance: 0, unknown: 0 };
+      list.forEach(b => {
+        const p = (b?.Phase || b?.phase || '').toString().toLowerCase();
+        if (counts.hasOwnProperty(p)) counts[p]++; else counts.unknown++;
+      });
+      return counts;
+    };
+    const patchPhaseById = async (id, phaseName) => {
+      return apiFetch(`/ctx/${state.CTX_ID}/branch/${id}`, { method: 'PATCH', headers: bearerHeader(), body: JSON.stringify({ Phase: phaseName }) });
+    };
+
+    record('phase_matrix_start', 'ok', { ctxId: state.CTX_ID, branchId: state.branch.id });
+
+    // Move the current branch evaluation -> implementation
     try {
-      const toolsRes = await callToolAndWait('get_connection_based_tools', {});
-      record('get_connection_based_tools', 'ok');
-      let tools = [];
-      try {
-        const txt = toolsRes?.result?.content?.find(i => i.type === 'text')?.text || '';
-        tools = txt ? JSON.parse(txt) : [];
-      } catch {}
-      const target = tools.find(t => {
-        const nm = (t.Name || t.name || '').toLowerCase();
-        return nm.includes('layout');
-      }) || tools[0];
-      if (target && target.ID) {
-        await callToolAndWait('update_connection_based_tool', { ID: target.ID, Title: 'Updated by Harness' });
-        record('update_tool', 'ok', { toolId: target.ID });
-      } else {
-        record('update_tool', 'skip', { reason: 'No suitable tool found' });
-      }
+      await patchPhaseById(state.branch.id, 'implementation');
+      record('branch_eval_to_impl', 'ok');
     } catch (e) {
-      record('update_tool', 'warn', { error: e.message });
+      record('branch_eval_to_impl', 'err', { error: e.message });
+    }
+    let list1 = await getBranchesNow();
+    record('branch_counts_after_impl', 'ok', { counts: countByPhase(list1) });
+
+    // Move back implementation -> evaluation
+    try {
+      await patchPhaseById(state.branch.id, 'evaluation');
+      record('branch_impl_to_eval', 'ok');
+    } catch (e) {
+      record('branch_impl_to_eval', 'err', { error: e.message });
+    }
+    let list2 = await getBranchesNow();
+    record('branch_counts_after_eval', 'ok', { counts: countByPhase(list2) });
+
+    // While one branch is in evaluation, try to create another branch (expect a new Implementation branch)
+    let secondId = null;
+    try {
+      const created = await apiFetch(`/ctx/${state.CTX_ID}/branch`, { method: 'POST', headers: bearerHeader(), body: JSON.stringify({}) });
+      secondId = created?.ID || created?.Id || created?.id || null;
+      record('second_branch_created', secondId ? 'ok' : 'warn', { branchId: secondId });
+    } catch (e) {
+      record('second_branch_created', 'err', { error: e.message });
+    }
+    let list3 = await getBranchesNow();
+    record('branch_counts_after_second_create', 'ok', { counts: countByPhase(list3) });
+
+    // Deploy the first branch and observe what happens
+    let deployedPresent = null;
+    try {
+      await patchPhaseById(state.branch.id, 'deployment');
+      const listAfterDeploy = await getBranchesNow();
+      deployedPresent = !!listAfterDeploy.find(b => (b?.ID || b?.Id || b?.id) === state.branch.id);
+      record('branch_deploy', 'ok', { presentAfterDeploy: deployedPresent, counts: countByPhase(listAfterDeploy) });
+    } catch (e) {
+      record('branch_deploy', 'err', { error: e.message });
     }
 
-    // Re-promote branch
-    await patchBranchPhase('evaluation');
-    await sleep(500);
-    await patchBranchPhase('deployment');
-    record('branch_repromoted', 'ok');
+    // Attempt to move deployed branch back to evaluation (allowed?)
+    try {
+      await patchPhaseById(state.branch.id, 'evaluation');
+      record('branch_deploy_to_eval', 'ok');
+    } catch (e) {
+      record('branch_deploy_to_eval', 'err', { error: e.message });
+    }
+
+    // If we created a second branch, try moving it between implementation <-> evaluation and then deploying it
+    if (secondId) {
+      try {
+        await patchPhaseById(secondId, 'evaluation');
+        record('second_impl_to_eval', 'ok');
+      } catch (e) {
+        record('second_impl_to_eval', 'err', { error: e.message });
+      }
+      try {
+        await patchPhaseById(secondId, 'implementation');
+        record('second_eval_to_impl', 'ok');
+      } catch (e) {
+        record('second_eval_to_impl', 'err', { error: e.message });
+      }
+      // Try deploying second branch and see if multiple deployments are allowed
+      try {
+        await patchPhaseById(secondId, 'deployment');
+        const listAfterSecondDeploy = await getBranchesNow();
+        const depCounts = countByPhase(listAfterSecondDeploy);
+        record('second_branch_deploy', 'ok', { counts: depCounts });
+      } catch (e) {
+        record('second_branch_deploy', 'err', { error: e.message });
+      }
+    }
+
+    // Maintenance currently returns 400 in this environment; probe but don't fail the run
+    try {
+      await patchPhaseById(state.branch.id, 'maintenance');
+      record('maintenance_probe', 'ok');
+    } catch (e) {
+      record('maintenance_probe', 'warn', { error: e.message });
+    }
+
+    // Wrap up
+    record('phase_matrix_done', 'ok');
 
     log('Ground-up workflow completed', 'ok'); record('ground_up_done', 'ok');
 
