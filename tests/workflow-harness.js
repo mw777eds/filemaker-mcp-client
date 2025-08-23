@@ -1477,6 +1477,200 @@ async function runMultiBranchEvalTest() {
   }
 }
 
+async function runDeploymentExclusivityTest() {
+  record('deploy_exclusive_start', 'ok');
+  try {
+    // Preconditions
+    if (!state.MCP_SERVER || !state.AUTH_TOKEN) throw new Error('Missing MCP_SERVER or AUTH_TOKEN');
+
+    // Connect global SSE
+    await connectGlobalSSE();
+    const gotGlobal = await waitFor(() => !!state.globalSessionId, { timeout: 15000, interval: 300 });
+    if (!gotGlobal) throw new Error('Global sessionId not received');
+
+    // Ensure CTX_ID selected
+    if (!state.CTX_ID) {
+      const data = await listContexts();
+      const arr = Array.isArray(data) ? data : (data?.Data || []);
+      const ids = (arr || []).map(x => x?.ID || x?.Id || x?.id).filter(Boolean);
+      if (!ids.length) throw new Error('No contexts found');
+      state.CTX_ID = String(ids[0]);
+      setText('kv-ctx', state.CTX_ID);
+      saveConfig();
+      log(`CTX_ID set to ${state.CTX_ID}`, 'ok');
+    }
+
+    // Ensure context is in deployment
+    let ctx = await getContext();
+    let phase = String((ctx?.Phase || ctx?.phase || '')).toLowerCase();
+    if (phase !== 'deployment') {
+      log(`Transition context to deployment from ${phase || 'unknown'}`, 'info');
+      await transitionContext('evaluation'); await sleep(500);
+      await transitionContext('deployment');
+      const deployed = await waitFor(async () => {
+        const d = await getContext();
+        const p = String((d?.Phase || d?.phase || '')).toLowerCase();
+        return p === 'deployment';
+      }, { timeout: 30000, interval: 800 });
+      if (!deployed) throw new Error('Context did not reach deployment');
+    }
+    record('deploy_ctx_ready', 'ok', { ctxId: state.CTX_ID });
+
+    // Helpers
+    async function ensureBranchIdFromCreate(resp) {
+      let id = resp?.ID || resp?.Id || resp?.id || resp?.Branch?.ID || resp?.branch?.id || '';
+      if (id) return String(id);
+      const list = await apiFetch(`/ctx/${state.CTX_ID}/branch`, { headers: bearerHeader() });
+      const arr = Array.isArray(list) ? list : (list?.Data || []);
+      const items = Array.isArray(arr) ? arr : [];
+      if (!items.length) return '';
+      const scored = items.map(b => {
+        const u = Date.parse(b.UpdatedAt || b.updatedAt || b.Updated || b.updated || '') || 0;
+        const c = Date.parse(b.CreatedAt || b.createdAt || b.Created || b.created || '') || 0;
+        return { id: String(b.ID || b.Id || b.id || ''), score: Math.max(u, c) };
+      }).filter(x => x.id);
+      scored.sort((a, b) => b.score - a.score);
+      return scored[0]?.id || '';
+    }
+
+    async function listBranchesNorm() {
+      const list = await apiFetch(`/ctx/${state.CTX_ID}/branch`, { headers: bearerHeader() });
+      const arr = Array.isArray(list) ? list : (list?.Data || []);
+      const items = Array.isArray(arr) ? arr : [];
+      return items.map(b => {
+        const id = String(b?.ID || b?.Id || b?.id || '');
+        const ph = String((b?.Phase || b?.phase || '')).toLowerCase();
+        return { id, phase: ph };
+      }).filter(x => x.id);
+    }
+
+    function countByPhase(items) {
+      const counts = { implementation: 0, evaluation: 0, deployment: 0, maintenance: 0, unknown: 0 };
+      items.forEach(b => {
+        const p = b.phase || 'unknown';
+        if (counts.hasOwnProperty(p)) counts[p]++; else counts.unknown++;
+      });
+      return counts;
+    }
+
+    async function patchBranchPhaseById(id, phaseName) {
+      // Guard: skip if already in phase
+      try {
+        const items = await listBranchesNorm();
+        const found = items.find(b => b.id === id);
+        if (found && found.phase === phaseName.toLowerCase()) {
+          record('patch_skip_same_phase', 'skip', { branchId: id, phase: phaseName });
+          return { skipped: true };
+        }
+      } catch {}
+      // Try with single retry on transient "no context found"
+      try {
+        return await apiFetch(`/ctx/${state.CTX_ID}/branch/${id}`, {
+          method: 'PATCH',
+          headers: bearerHeader(),
+          body: JSON.stringify({ Phase: phaseName })
+        });
+      } catch (e) {
+        const msg = (e && e.message) ? e.message.toLowerCase() : '';
+        if (msg.includes('http 500') && msg.includes('no context found')) {
+          log(`PATCH transient error for ${id} -> ${phaseName}, retrying…`, 'info');
+          await sleep(1200);
+          return await apiFetch(`/ctx/${state.CTX_ID}/branch/${id}`, {
+            method: 'PATCH',
+            headers: bearerHeader(),
+            body: JSON.stringify({ Phase: phaseName })
+          });
+        }
+        throw e;
+      }
+    }
+
+    async function waitBranchPhase(id, phaseName, timeout = 20000) {
+      const ok = await waitFor(async () => {
+        const items = await listBranchesNorm();
+        const found = items.find(b => b.id === id);
+        return found && found.phase === phaseName.toLowerCase();
+      }, { timeout, interval: 500 });
+      if (!ok) throw new Error(`Branch ${id} did not reach phase ${phaseName}`);
+    }
+
+    // Create Branch A → evaluation
+    const createA = await apiFetch(`/ctx/${state.CTX_ID}/branch`, { method: 'POST', headers: bearerHeader(), body: JSON.stringify({}) });
+    const aId = await ensureBranchIdFromCreate(createA);
+    if (!aId) throw new Error('Failed to determine Branch A ID');
+    record('deploy_branch_a_created', 'ok', { aId });
+    await patchBranchPhaseById(aId, 'evaluation');
+    await waitBranchPhase(aId, 'evaluation', 20000);
+    record('deploy_branch_a_to_eval', 'ok', { aId });
+
+    // Create Branch B (capture initial phase), then → evaluation
+    const createB = await apiFetch(`/ctx/${state.CTX_ID}/branch`, { method: 'POST', headers: bearerHeader(), body: JSON.stringify({}) });
+    const bId = await ensureBranchIdFromCreate(createB);
+    if (!bId) throw new Error('Failed to determine Branch B ID');
+    let branchesAfterBCreate = await listBranchesNorm();
+    const bInitial = (branchesAfterBCreate.find(b => b.id === bId)?.phase) || 'unknown';
+    record('deploy_branch_b_created', 'ok', { bId, initialPhase: bInitial });
+    if (bInitial !== 'evaluation') {
+      await patchBranchPhaseById(bId, 'evaluation');
+      await waitBranchPhase(bId, 'evaluation', 20000);
+    }
+    record('deploy_branch_b_to_eval', 'ok', { bId });
+
+    // Baseline counts before any deployment
+    let beforeCounts = countByPhase(await listBranchesNorm());
+    record('deploy_before_counts', 'ok', beforeCounts);
+
+    // Deploy A
+    await patchBranchPhaseById(aId, 'deployment');
+    await waitBranchPhase(aId, 'deployment', 30000);
+    let afterA = await listBranchesNorm();
+    let afterACounts = countByPhase(afterA);
+    const deployedAfterA = afterA.filter(b => b.phase === 'deployment').map(b => b.id);
+    record('deploy_after_a_counts', 'ok', { counts: afterACounts, deployedIds: deployedAfterA });
+
+    // Deploy B (expect "last man wins")
+    await patchBranchPhaseById(bId, 'deployment');
+    await waitBranchPhase(bId, 'deployment', 30000);
+    let afterB = await listBranchesNorm();
+    let afterBCounts = countByPhase(afterB);
+    const deployedAfterB = afterB.filter(b => b.phase === 'deployment').map(b => b.id);
+    record('deploy_after_b_counts', 'ok', { counts: afterBCounts, deployedIds: deployedAfterB });
+
+    // Verdicts
+    const aWasDeployed = deployedAfterA.includes(aId);
+    const exclusiveAfterA = deployedAfterA.length === 1;
+    const exclusiveAfterB = deployedAfterB.length === 1;
+    const lastManWins = exclusiveAfterB && deployedAfterB[0] === bId;
+    const multipleDeploymentsObserved = deployedAfterB.length > 1;
+
+    record('deploy_exclusive_verdict', lastManWins ? 'ok' : 'err', {
+      aId, bId,
+      aWasDeployed, exclusiveAfterA,
+      exclusiveAfterB, lastManWins,
+      multipleDeploymentsObserved,
+      deployedAfterA, deployedAfterB
+    });
+
+    log(`Deployment exclusivity: after A -> ${JSON.stringify(deployedAfterA)}, after B -> ${JSON.stringify(deployedAfterB)}. Last-man-wins=${lastManWins}`, lastManWins ? 'ok' : 'err');
+
+    // Optional: Try to demote A after B deployment to see server behavior
+    try {
+      await patchBranchPhaseById(aId, 'evaluation');
+      // If succeeds, capture phase now
+      const items = await listBranchesNorm();
+      const aNow = items.find(x => x.id === aId)?.phase || 'unknown';
+      record('deploy_attempt_demote_a_after_b', 'ok', { aPhaseNow: aNow });
+    } catch (e) {
+      record('deploy_attempt_demote_a_after_b', 'err', { message: e.message });
+    }
+  } catch (e) {
+    record('deploy_exclusive_error', 'err', { message: e.message });
+    log(`Deployment exclusivity test error: ${e.message}`, 'err');
+  } finally {
+    try { await disconnectGlobal(); } catch {}
+  }
+}
+
 function downloadHarnessLog() {
   const payload = {
     at: new Date().toISOString(),
@@ -1662,5 +1856,6 @@ window.addEventListener('DOMContentLoaded', () => {
   document.getElementById('btn-run-workflow').onclick = () => runFullWorkflow().catch(e => log(e.message, 'err'));
   document.getElementById('btn-run-ground-up').onclick = () => runGroundUpWorkflow().catch(e => log(e.message, 'err'));
   document.getElementById('btn-run-multi-branch-eval').onclick = () => runMultiBranchEvalTest().catch(e => log(e.message, 'err'));
+  document.getElementById('btn-run-deploy-exclusivity').onclick = () => runDeploymentExclusivityTest().catch(e => log(e.message, 'err'));
   document.getElementById('btn-download-log').onclick = () => downloadHarnessLog();
 });
