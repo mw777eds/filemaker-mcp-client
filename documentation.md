@@ -1,0 +1,191 @@
+# MCP Client — Working Notes (Contexts, Branches, Connections, Transports)
+
+Purpose
+- Capture our current understanding of how Contexts, Branches, Connections, and Transports work in MCP, and how the client should behave.
+- This is a living document we will refine through testing and developer confirmation.
+
+Scope of this doc
+- Which SSE URL to use (global vs branch-scoped) and which Authorization header to send.
+- How phases and branch promotion affect transports/tokens.
+- What we’ll implement in the UI over incremental steps.
+- Open questions and a concrete test plan to validate behaviors.
+
+---
+
+Key terminology (as we use it)
+- Context
+  - The “workspace” the LLM will use. Owns Tools, Prompts, Resources, Connections, and Branches.
+  - Has a lifecycle Phase: one of ["implementation", "evaluation", "deployment", "maintenance"].
+- Branch
+  - A track/version within a Context. Branches also have a Phase.
+  - Day-to-day operations (promote, evaluate, deploy) are branch-centric.
+- Connection
+  - A configured link to an external system (e.g., FileMaker Server).
+  - Adds connection-based Tools to the Context (CRUD/script tools).
+- Tools
+  - Callable functions (developer/admin tools and connection-based tools).
+- Transport
+  - Network entrypoint(s) to communicate via SSE and JSON-RPC.
+  - For promoted branches (non-implementation), the server returns a branch-scoped SSE path and a Static token.
+
+---
+
+Phases (and current rules we believe)
+- Allowed phases: implementation, evaluation, deployment, maintenance.
+- Only one Implementation branch can exist per Context at any given time.
+- When an Implementation branch is promoted (e.g., to evaluation or deployment), the “Implementation slot” frees up. Next time you enter the Context, you’ll create a new Implementation branch to continue work.
+- Changing Branch phase uses REST:
+  - PATCH /ctx/{ctxId}/branch/{branchId} with body { "Phase": "<one of the four>" }.
+- Changing Context phase uses a Tool (transition_context) via JSON-RPC over /messages (not a REST PATCH in the YAML).
+- Unknown (to verify): Can multiple branches of the same Context be in deployment simultaneously? We will test and document.
+
+---
+
+SSE and /messages selection (critical behavior)
+- Global (context-wide) session
+  - URL: base “/sse” endpoint (e.g., https://host/sse)
+  - Auth: Authorization: Bearer <token> (standard auth)
+  - When to use:
+    - Before selecting a specific promoted branch.
+    - When in Implementation (no branch-scoped transport/token yet).
+    - For general management/developer tools.
+
+- Branch-scoped session (for promoted branches)
+  - Provided by server when a branch is promoted (evaluation/deployment/maintenance).
+  - Example context/branch details shape (illustrative):
+    ```
+    {
+      "ID": "cu482y1wqxepz",
+      "Phase": "evaluation",
+      "Transports": { "SSE": "/org/{orgId}/ctx/{ctxId}/sse" },
+      "StaticToken": "..."
+    }
+    ```
+  - URL: https://host{Transports.SSE} (note org and ctx are part of the path)
+  - Auth: Authorization: Static <StaticToken>
+  - Behavior:
+    - Opening this SSE stream yields a branch-specific sessionId (via SSE event).
+    - All JSON-RPC tool calls for that branch must use the same auth and session:
+      - POST https://host/messages?sessionId={branchSessionId}
+      - Authorization: Static <StaticToken>
+    - This session is isolated from the global session.
+
+Routing rule (client perspective)
+- If the active target is Implementation (or no branch selected):
+  - Use global SSE (MCP_SERVER ending in /sse) with Bearer auth.
+- If the active target is a promoted branch (phase != implementation) AND we have Transports.SSE + StaticToken:
+  - Use branch-scoped SSE and Static auth for both SSE and /messages posts.
+- The UI will make this explicit via a toggle/indicator to show which session is active (global vs branch).
+
+---
+
+Authorization matrix (summary)
+- Global SSE and messages:
+  - SSE: GET /sse with Authorization: Bearer <token>
+  - Messages: POST /messages?sessionId={globalSessionId} with Authorization: Bearer <token>
+- Branch-specific SSE and messages:
+  - SSE: GET /org/{orgId}/ctx/{ctxId}/sse with Authorization: Static <StaticToken>
+  - Messages: POST /messages?sessionId={branchSessionId} with Authorization: Static <StaticToken>
+
+Notes
+- Using a branch’s Static token with the global /sse is not valid; use the branch transport path.
+- Using Bearer on a branch transport is also not valid; use Static.
+
+---
+
+REST endpoints we rely on (from the YAML)
+- Contexts:
+  - GET /ctx — list contexts (used in “Select Context” modal)
+  - GET /ctx/{ctxId} — context details (read Phase; may include Transports/StaticToken in promoted states)
+  - DELETE /ctx/{ctxId} — remove context (out of scope for now)
+  - Optional SSE: GET /org/{orgId}/ctx/{ctxId}/sse (context-level stream)
+- Branches:
+  - GET /ctx/{ctxId}/branch — list branches (used in Branches panel)
+  - POST /ctx/{ctxId}/branch — create branch
+  - PATCH /ctx/{ctxId}/branch/{branchId} — update branch (Phase)
+  - DELETE /ctx/{ctxId}/branch/{branchId} — remove branch
+  - GET /org/{orgId}/ctx/{ctxId}/branch/{branchId}/sse — branch events (not yet used in UI)
+
+Messaging (JSON-RPC tools)
+- SSE establish:
+  - GET /sse (global) OR GET {Transports.SSE} (branch)
+- Tools call:
+  - POST /messages?sessionId=… with body:
+    ```
+    {
+      "jsonrpc": "2.0",
+      "id": 1,
+      "method": "tools/call",
+      "params": {
+        "name": "<tool_name>",
+        "arguments": { ... }
+      }
+    }
+    ```
+  - Use the same auth scheme as the SSE you opened (Bearer for global, Static for branch).
+
+---
+
+What we have implemented in the client so far
+- Global session SSE with Bearer auth (existing).
+- Context selection modal, auto-select Implementation context on first load.
+- Phase indicator synchronized to selected Context (GET /ctx/{ctxId}).
+- Read-only Branches panel (GET /ctx/{ctxId}/branch) with details.
+- REST helper (apiFetch) and state for ORG_ID/CTX_ID.
+
+What we plan to add next (baby steps)
+1) In Branch inspector (read-only):
+   - Display Transports.SSE and StaticToken (masked, with copy/reveal).
+   - “Connect to this Branch” button (opens branch-scoped SSE and shows status + sessionId).
+   - No routing of tool calls yet — read-only connection to validate behavior.
+2) Add a small UI toggle to route tool calls to the active branch session once the above is stable.
+3) Add Branch Phase editor (dropdown → PATCH) with post-success refresh.
+4) Optional: After promoting to deployment, if no Implementation branch exists, offer to create a new one (POST /ctx/{ctxId}/branch).
+
+---
+
+Assumptions to validate with developers
+- Exactly one Implementation branch per Context at any time (enforced by server).
+- Multiple branches can be in deployment simultaneously (or not). If not, what is the server’s behavior when promoting a second branch to deployment (error vs auto-demote previous)?
+- The Transports and StaticToken shown at the Context details level are per-branch artifacts (or are they context-level and reused across branches at the same phase?). Our current assumption: they are branch-scoped.
+- The Static token’s lifetime and rotation rules (when regenerated? per promotion? revocation flow?).
+- Whether Context-level SSE (GET /org/{orgId}/ctx/{ctxId}/sse) is different from Branch-level SSE (…/branch/{branchId}/sse) in payload and intended use.
+
+---
+
+Test plan (quick)
+1) Implementation auto-select
+   - Ensure on first load the client picks the single Implementation context if CTX_ID is not provided.
+2) Branch list and details
+   - GET /ctx/{ctxId}/branch, open a branch, confirm Phase and timestamps.
+3) Promotion to evaluation
+   - PATCH branch → { Phase: "evaluation" }.
+   - Fetch Context/Branch details; confirm Transports.SSE and StaticToken are present.
+   - Open branch SSE with Static auth and observe sessionId.
+4) Tool call within branch session
+   - POST /messages?sessionId={branchSessionId} with Static token; verify the tool result returns on the branch SSE.
+5) Deployment multiplicity
+   - Promote two branches to deployment (if possible) and GET branches to confirm whether multiple deployment branches can coexist.
+6) Implementation slot behavior
+   - After promoting the only Implementation branch, verify that creating a new branch yields Implementation.
+
+---
+
+Client logic proposal (high-level)
+- Pick SSE target on demand:
+  - If a branch with Transports/StaticToken is “connected”, prefer that session for tool calls (explicit UI toggle).
+  - Otherwise, use the global session.
+- Keep both sessions independent; show which one is active in the status bar.
+- Ensure the Authorization header always matches the session type.
+
+---
+
+Risks and edge cases
+- Using wrong auth scheme against the wrong SSE path (Bearer vs Static) will fail; we should surface clear errors.
+- Branch details payload shapes may vary (ID/Id/id, Phase/phase/Stage/stage); we normalize keys (already implemented).
+- If Transports.SSE or StaticToken is missing immediately after promotion due to eventual consistency, a short retry (or manual Refresh) should resolve.
+
+---
+
+Change log for this doc
+- v0.1 (initial draft): Added definitions, routing rules, auth matrix, and test plan; pending developer confirmation.
