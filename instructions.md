@@ -59,6 +59,7 @@ How it fits the current UI
   - Events sub-log: renders SSE lines using existing JSON viewer/log styles
 - Right panel (Activity Log): continues to capture all REST/SSE actions
 - Status bar: optionally shows Context: {ctxId} and Org: {orgId}
+- Dialog pattern: Use card windows (in-UI modal cards) for prompts and confirmations; do not use browser dialogs (alert/confirm/prompt).
 
 Configuration and state
 - initializeClient accepts optional ORG_ID and CTX_ID; if absent, the UI offers "Select Context" (powered by GET /ctx).
@@ -186,6 +187,7 @@ Developer Handoff & UX
 - Avoid hardcoding tool names, schemas, or server addresses.
 - Calls are dynamic based on runtime discovery.
 - Context & Branches UI reuses existing components (log, JSON viewer, inspector patterns) for consistency.
+- Use card windows for dialogs, confirmations, and inputs (modal card UI using .modal-overlay/.modal-card). Do not use native JS dialogs (alert/confirm/prompt).
 
 ⸻
 
