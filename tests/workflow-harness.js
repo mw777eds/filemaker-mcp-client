@@ -22,6 +22,12 @@ const state = {
     staticToken: '',
     sessionId: '',
     reader: null
+  },
+  context: {
+    ssePath: '',
+    staticToken: '',
+    sessionId: '',
+    reader: null
   }
 };
 
@@ -435,6 +441,61 @@ async function patchBranchPhase(phase) {
   log(`PATCH branch ${state.branch.id} -> ${phase} :: ${JSON.stringify(data)}`, 'ok');
 }
 
+/* Context SSE using Static (after context transitions off implementation) */
+async function connectContextSSE(ssePath, token) {
+  const path = (ssePath || '').trim();
+  const staticToken = (token || '').trim();
+  if (!path || !staticToken) {
+    log('Missing context SSE path or Static token. Transition context to evaluation/deployment and fetch details.', 'err');
+    return;
+  }
+  const url = `${MCP_BASE()}${path}`;
+  log(`Connecting Context SSE at ${path}`, 'info');
+  const res = await fetch(url, { headers: { Accept: 'text/event-stream', ...staticHeader(staticToken), 'Cache-Control': 'no-cache' } });
+  let body = '';
+  if (!res.ok) {
+    try { body = await res.text(); } catch {}
+    throw new Error(`Context SSE failed: HTTP ${res.status} ${body}`);
+  }
+  const reader = res.body.getReader();
+  state.context.reader = reader;
+  state.context.ssePath = path;
+  state.context.staticToken = staticToken;
+  log('Context SSE connected (Static)', 'ok');
+
+  const decoder = new TextDecoder();
+  let buffer = '';
+  (function pump() {
+    reader.read().then(({ done, value }) => {
+      if (done) {
+        state.context.reader = null;
+        log('Context SSE closed', 'info');
+        return;
+      }
+      buffer += decoder.decode(value, { stream: true });
+      const lines = buffer.split('\n'); buffer = lines.pop() || '';
+      for (const line of lines) {
+        if (line.startsWith('data: ')) {
+          const data = line.slice(6);
+          if (data.includes('/messages?sessionId=')) {
+            const m = data.match(/\/messages\?sessionId=([^"\s]+)/);
+            if (m) {
+              state.context.sessionId = m[1];
+              log(`Context sessionId: ${state.context.sessionId}`, 'ok');
+            }
+          } else {
+            if (shouldLogSSE(data)) { log(`Context SSE: ${data}`, 'info'); }
+          }
+        }
+      }
+      pump();
+    }).catch(e => {
+      state.context.reader = null;
+      log(`Context SSE error: ${e.message}`, 'err');
+    });
+  })();
+}
+
 /* Branch SSE using Static */
 async function connectBranchSSE() {
   const ssePathFromUI = (document.getElementById('kv-branch-sse').textContent || '').trim();
@@ -665,10 +726,24 @@ async function runFullWorkflow() {
     if (chosenToken) setText('kv-branch-static', chosenToken);
     record('branch_eval_transport', (chosenSse && chosenToken) ? 'ok' : 'warn', { ssePath: chosenSse || null });
 
-    // 6) Connect branch SSE and send tools/list with Static
+    // 6) Connect context and branch SSE with Static
     if (chosenSse && chosenToken) {
       // Allow a brief readiness delay before first connection attempt
       await sleep(2000);
+
+      // Connect Context SSE first using Static and disconnect global SSE to avoid starting a new context via /sse
+      try {
+        await connectContextSSE(ssePath, chosenToken);
+        const gotCtx = await waitFor(() => !!state.context.sessionId, { timeout: 15000, interval: 300 });
+        record('context_sse', gotCtx ? 'ok' : 'warn', { contextSessionId: state.context.sessionId || null });
+        if (gotCtx) {
+          await disconnectGlobal();
+        }
+      } catch (e) {
+        record('context_sse', 'err', { error: e.message });
+      }
+
+      // Then connect Branch SSE (Static) and run a test call
       await connectBranchSSE();
       const gotBranch = await waitFor(() => !!state.branch.sessionId, { timeout: 15000, interval: 300 });
       if (!gotBranch) throw new Error('Branch sessionId not received');
