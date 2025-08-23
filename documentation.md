@@ -187,5 +187,34 @@ Risks and edge cases
 
 ---
 
+Testing harness usage
+- Files: tests/workflow-harness.html and tests/workflow-harness.js
+- Provide config via FileMaker:
+  - Call window.setHarnessConfig(JSON.stringify({
+      MCP_SERVER: "https://host/sse",
+      AUTH_TOKEN: "xxxxx",        // Bearer token (raw)
+      ORG_ID: "01",
+      CTX_ID: ""                  // optional starting context
+    }))
+  - The harness persists config to localStorage (key: mcp-harness-config).
+- Capabilities exercised:
+  1) Global SSE establish (Bearer) → capture sessionId.
+  2) GET /ctx → choose or verify context.
+  3) GET /ctx/{ctxId} → read Phase.
+  4) transition_context → evaluation/deployment (JSON-RPC via /messages).
+  5) POST /ctx/{ctxId}/branch → create.
+  6) GET /ctx/{ctxId}/branch → list.
+  7) PATCH /ctx/{ctxId}/branch/{branchId} → Phase changes.
+  8) After promotion, read Transports.SSE + StaticToken.
+  9) Branch SSE establish (Static) → capture sessionId.
+  10) POST /messages?sessionId={branch} with Static → tools/list.
+
+Open questions to record during tests
+- Is more than one branch allowed in deployment within the same context?
+- Exact timing/conditions for Transports.SSE and StaticToken availability.
+- Are Transports/StaticToken context-level or branch-specific artifacts?
+- Admin-only downgrade rules and responses.
+
 Change log for this doc
+- v0.2 (harness): Added testing harness section with config flow via FileMaker, enumerated the step-by-step capabilities and open questions to validate.
 - v0.1 (initial draft): Added definitions, routing rules, auth matrix, and test plan; pending developer confirmation.

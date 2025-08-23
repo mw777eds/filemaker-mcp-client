@@ -42,7 +42,7 @@ Endpoints to use
 - Branches
   - GET /ctx/{ctxId}/branch — List branches
   - POST /ctx/{ctxId}/branch — Create branch
-  - PATCH /ctx/{ctxId}/branch/{branchId} — Update branch (Phase: development | testing | deployment)
+  - PATCH /ctx/{ctxId}/branch/{branchId} — Update branch (Phase: implementation | evaluation | deployment | maintenance)
   - DELETE /ctx/{ctxId}/branch/{branchId} — Remove branch
   - GET /org/{orgId}/ctx/{ctxId}/branch/{branchId}/sse — Branch SSE stream
 
@@ -188,6 +188,24 @@ Developer Handoff & UX
 - Calls are dynamic based on runtime discovery.
 - Context & Branches UI reuses existing components (log, JSON viewer, inspector patterns) for consistency.
 - Use card windows for dialogs, confirmations, and inputs (modal card UI using .modal-overlay/.modal-card). Do not use native JS dialogs (alert/confirm/prompt).
+
+⸻
+
+Testing Harness (Stand-alone)
+- Goal: Verify end-to-end workflow and server behavior cleanly before redesigning the main UI.
+- Location: tests/workflow-harness.html (+ tests/workflow-harness.js)
+- How configuration is provided:
+  - Preferred: FileMaker script calls window.setHarnessConfig(json) with MCP_SERVER (/sse URL), AUTH_TOKEN (Bearer), ORG_ID, CTX_ID (optional). We persist to localStorage to avoid re-entry.
+  - Alternative: Manually paste JSON into the “Set Config” dialog in the harness page.
+- What it can do:
+  - Connect global SSE with Bearer and capture sessionId.
+  - List contexts; fetch context details and current Phase.
+  - Transition context forward via transition_context (JSON-RPC over /messages).
+  - Create a branch (server requires context in deployment).
+  - List branches and update branch Phase via REST PATCH.
+  - When a branch is promoted (e.g., to evaluation), read Transports.SSE and StaticToken.
+  - Connect branch-scoped SSE using Static, capture branch sessionId, and send a test tools/list over Static.
+- Why: This gathers concrete evidence about multiple deployments per context, transport/token timing, and any edge-case constraints to inform a clean, minimal UI/UX.
 
 ⸻
 
