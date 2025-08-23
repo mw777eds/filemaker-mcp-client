@@ -197,6 +197,85 @@ async function getContext() {
   return data;
 }
 
+/* Context selection (modal) */
+async function listContextsNormalized() {
+  const data = await apiFetch('/ctx', { headers: bearerHeader() });
+  const raw = Array.isArray(data) ? data : (data?.Data || []);
+  const items = Array.isArray(raw) ? raw : [];
+  const mapped = items.map(it => {
+    const id = it?.ID || it?.Id || it?.id || '';
+    const name = it?.Name || it?.name || '';
+    return id ? { id: String(id), name: String(name || '') } : null;
+  }).filter(Boolean);
+  // de-dupe by id
+  const seen = new Set();
+  return mapped.filter(x => (seen.has(x.id) ? false : (seen.add(x.id), true)));
+}
+
+function openHarnessContextSelectModal(contexts) {
+  // remove existing
+  closeHarnessContextSelectModal();
+
+  const overlay = document.createElement('div');
+  overlay.id = 'harness-context-overlay';
+  overlay.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.5);z-index:10000;display:flex;align-items:center;justify-content:center;';
+
+  const card = document.createElement('div');
+  card.style.cssText = 'background:#fff;border:1px solid #e9ecef;border-radius:8px;padding:16px;width:min(480px,90vw);max-height:80vh;overflow:auto;box-shadow:0 4px 20px rgba(0,0,0,0.2);';
+  card.innerHTML = `
+    <h3 style="margin:0 0 8px 0;color:#495057;">Select Context</h3>
+    <p style="margin:0 0 12px 0;color:#6c757d;font-size:12px;">Choose a Context ID to set CTX_ID for subsequent actions.</p>
+    <label style="display:block;font-size:12px;font-weight:600;margin:0 0 4px;">Context</label>
+    <select id="hctx-select" style="width:100%;margin-bottom:12px;"></select>
+    <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:8px;">
+      <button id="hctx-cancel" class="secondary" type="button" style="background:#6c757d;border:1px solid #6c757d;color:#fff;padding:8px 12px;border-radius:4px;">Cancel</button>
+      <button id="hctx-apply" type="button" style="background:#495057;border:1px solid #495057;color:#fff;padding:8px 12px;border-radius:4px;">Set Context</button>
+    </div>
+  `;
+
+  overlay.appendChild(card);
+  document.body.appendChild(overlay);
+
+  const selectEl = card.querySelector('#hctx-select');
+  contexts.forEach(({ id, name }) => {
+    const opt = document.createElement('option');
+    opt.value = id;
+    opt.textContent = name && name !== id ? `${id} — ${name}` : id;
+    selectEl.appendChild(opt);
+  });
+  // preselect current CTX_ID if present
+  if (state.CTX_ID) {
+    selectEl.value = state.CTX_ID;
+  }
+
+  card.querySelector('#hctx-cancel').onclick = () => closeHarnessContextSelectModal();
+  card.querySelector('#hctx-apply').onclick = () => {
+    const val = selectEl.value;
+    if (val) {
+      state.CTX_ID = val;
+      setText('kv-ctx', state.CTX_ID);
+      saveConfig();
+      log(`CTX_ID set to ${state.CTX_ID}`, 'ok');
+    }
+    closeHarnessContextSelectModal();
+  };
+
+  overlay.addEventListener('click', (e) => {
+    if (e.target === overlay) closeHarnessContextSelectModal();
+  });
+  document.addEventListener('keydown', function onKey(e) {
+    if (e.key === 'Escape') {
+      document.removeEventListener('keydown', onKey);
+      closeHarnessContextSelectModal();
+    }
+  });
+}
+
+function closeHarnessContextSelectModal() {
+  const el = document.getElementById('harness-context-overlay');
+  if (el) el.remove();
+}
+
 async function transitionContext(phase) {
   if (!state.globalSessionId) { log('No global sessionId', 'err'); return; }
   const url = `${MCP_BASE()}/messages?sessionId=${state.globalSessionId}`;
@@ -341,6 +420,15 @@ window.addEventListener('DOMContentLoaded', () => {
   document.getElementById('btn-tools-list').onclick = () => sendGlobalToolsList().catch(e => log(e.message, 'err'));
 
   document.getElementById('btn-list-contexts').onclick = () => listContexts().catch(e => log(e.message, 'err'));
+  document.getElementById('btn-select-context').onclick = async () => {
+    try {
+      const contexts = await listContextsNormalized();
+      if (!contexts.length) { log('No contexts found', 'err'); return; }
+      openHarnessContextSelectModal(contexts);
+    } catch (e) {
+      log(e.message, 'err');
+    }
+  };
   document.getElementById('btn-get-context').onclick = () => getContext().catch(e => log(e.message, 'err'));
   document.getElementById('btn-transition-eval').onclick = () => transitionContext('evaluation').catch(e => log(e.message, 'err'));
   document.getElementById('btn-transition-deploy').onclick = () => transitionContext('deployment').catch(e => log(e.message, 'err'));
