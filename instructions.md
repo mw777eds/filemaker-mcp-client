@@ -197,15 +197,23 @@ Testing Harness (Stand-alone)
 - How configuration is provided:
   - Preferred: FileMaker script calls window.setHarnessConfig(json) with MCP_SERVER (/sse URL), AUTH_TOKEN (Bearer), ORG_ID, CTX_ID (optional). We persist to localStorage to avoid re-entry.
   - Alternative: Manually paste JSON into the “Set Config” dialog in the harness page.
-- What it can do:
-  - Connect global SSE with Bearer and capture sessionId.
-  - List contexts; fetch context details and current Phase.
-  - Transition context forward via transition_context (JSON-RPC over /messages).
-  - Create a branch (server requires context in deployment).
-  - List branches and update branch Phase via REST PATCH.
-  - When a branch is promoted (e.g., to evaluation), read Transports.SSE and StaticToken.
-  - Connect branch-scoped SSE using Static, capture branch sessionId, and send a test tools/list over Static.
-- Why: This gathers concrete evidence about multiple deployments per context, transport/token timing, and any edge-case constraints to inform a clean, minimal UI/UX.
+- Automation modes:
+  - Run Full Workflow:
+    - Connect global SSE with Bearer and capture sessionId
+    - If no CTX_ID: select a context (prefers implementation → evaluation → deployment)
+    - Transition context forward via transition_context to deployment
+    - Create a branch (requires deployment), promote to evaluation
+    - Read Transports.SSE and StaticToken; open branch SSE with Static and send tools/list
+    - Optional probe: create a second branch and attempt deployment to learn multi-deploy behavior
+  - Run Ground-Up:
+    - Purge all existing contexts that have an ID (skips the placeholder with no ID)
+    - tools/call preflight_connection using FM-provided Domain/Username/Password
+    - Choose a database (prefers Empowered_Agents_MCP) and a script (defaults to GetLayouts) from preflight data
+    - tools/call add_connection with the chosen database and script so the new context has at least one tool
+    - Select the new context, transition to deployment, create a branch, promote to evaluation
+    - Read Transports.SSE and StaticToken; connect branch SSE (Static) and send tools/list
+    - Demote the branch to an editable state (maintenance), update one tool (e.g., Title) via update_connection_based_tool, re-promote through phases
+- Why: This gathers concrete evidence about multiple deployments per context, transport/token timing, lifecycle constraints, and end-to-end tool editability to inform a clean, minimal UI/UX.
 
 ⸻
 

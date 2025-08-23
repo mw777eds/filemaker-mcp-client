@@ -40,6 +40,37 @@ async function waitFor(condOrAsyncFn, { timeout = 20000, interval = 300 } = {}) 
   return false;
 }
 
+const pendingToolCalls = new Map();
+/** Call a tool via global SSE and resolve when its JSON-RPC result arrives on SSE */
+async function callToolAndWait(toolName, args = {}, { timeout = 20000 } = {}) {
+  if (!state.globalSessionId) throw new Error('No global sessionId');
+  const id = Date.now();
+  const url = `${MCP_BASE()}/messages?sessionId=${state.globalSessionId}`;
+  const body = JSON.stringify({
+    jsonrpc: '2.0',
+    id,
+    method: 'tools/call',
+    params: { name: toolName, arguments: args }
+  });
+
+  let timeoutId;
+  const p = new Promise((resolve, reject) => {
+    timeoutId = setTimeout(() => {
+      pendingToolCalls.delete(id);
+      reject(new Error(`${toolName} timed out`));
+    }, timeout);
+    pendingToolCalls.set(id, (payload) => {
+      clearTimeout(timeoutId);
+      resolve(payload);
+    });
+  });
+
+  const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', ...bearerHeader() }, body });
+  const txt = await res.text();
+  log(`tools/call ${toolName} -> ${res.status} ${txt}`, res.ok ? 'ok' : 'err');
+  return p;
+}
+
 // Expose a FileMaker-friendly setter
 window.setHarnessConfig = function setHarnessConfig(jsonString) {
   try {
@@ -181,7 +212,17 @@ async function connectGlobalSSE() {
               log(`Global sessionId: ${state.globalSessionId}`, 'ok');
             }
           } else {
-            if (shouldLogSSE(data)) { log(`SSE: ${data}`, 'info'); }
+            let handled = false;
+            try {
+              const obj = JSON.parse(data);
+              if (obj && Object.prototype.hasOwnProperty.call(obj, 'id') && pendingToolCalls.has(obj.id)) {
+                const resolver = pendingToolCalls.get(obj.id);
+                pendingToolCalls.delete(obj.id);
+                resolver(obj);
+                handled = true;
+              }
+            } catch {}
+            if (!handled && shouldLogSSE(data)) { log(`SSE: ${data}`, 'info'); }
           }
         }
       }
@@ -557,6 +598,220 @@ async function runFullWorkflow() {
   }
 }
 
+/* Ground-up automation: purge -> preflight -> add_connection -> promote -> branch -> evaluate -> connect branch SSE -> demote -> edit -> re-promote */
+async function purgeAllContexts() {
+  const ctxList = await listContexts();
+  const raw = Array.isArray(ctxList) ? ctxList : (ctxList?.Data || []);
+  const items = Array.isArray(raw) ? raw : [];
+  const deletable = items.map(c => c?.ID || c?.Id || c?.id).filter(Boolean);
+  for (const id of deletable) {
+    try {
+      await apiFetch(`/ctx/${id}`, {
+        method: 'DELETE',
+        headers: { ...bearerHeader(), 'Content-Type': 'application/json' },
+        body: JSON.stringify({ Stage: 'implementation' })
+      });
+      log(`DELETE /ctx/${id} -> ok`, 'ok');
+      record('delete_context', 'ok', { ctxId: id });
+    } catch (e) {
+      log(`DELETE /ctx/${id} failed: ${e.message}`, 'err');
+      record('delete_context', 'err', { ctxId: id, error: e.message });
+    }
+  }
+  // Verify it's clear (except placeholder)
+  const after = await listContexts();
+  record('purge_verify', 'ok', { remaining: after });
+}
+
+async function runPreflight() {
+  // Requires FM creds from config
+  const domain = state.FM_DOMAIN || '';
+  const username = state.FM_USERNAME || '';
+  const password = state.FM_PASSWORD || '';
+  if (!domain || !username || !password) {
+    throw new Error('Missing FM Domain/Username/Password in config for preflight');
+  }
+  const res = await callToolAndWait('preflight_connection', { Domain: domain, Username: username, Password: password });
+  record('preflight_connection', 'ok', res);
+  return res;
+}
+
+async function addConnectionFromPreflight(dbName, scriptName = 'GetLayouts') {
+  const domain = state.FM_DOMAIN || '';
+  const username = state.FM_USERNAME || '';
+  const password = state.FM_PASSWORD || '';
+  if (!domain || !username || !password) throw new Error('Missing FM credentials');
+  if (!dbName) throw new Error('No database selected for add_connection');
+
+  const name = `harness-${Date.now()}`;
+  const params = {
+    Name: name,
+    Domain: domain,
+    Database: dbName,
+    Username: username,
+    Password: password,
+    Scripts: [{ Name: scriptName }],
+    Tables: []
+  };
+  const res = await callToolAndWait('add_connection', params);
+  record('add_connection', 'ok', { params, res });
+  return res;
+}
+
+let workflowGroundUpRunning = false;
+async function runGroundUpWorkflow() {
+  if (workflowGroundUpRunning) { log('Ground-up workflow already running', 'info'); return; }
+  workflowGroundUpRunning = true;
+  try {
+    log('Starting ground-up workflow…', 'info'); record('ground_up_start', 'ok');
+
+    if (!state.MCP_SERVER || !state.AUTH_TOKEN) throw new Error('Missing MCP_SERVER or AUTH_TOKEN');
+
+    // Global SSE
+    await connectGlobalSSE();
+    const gotGlobal = await waitFor(() => !!state.globalSessionId, { timeout: 15000, interval: 300 });
+    if (!gotGlobal) throw new Error('Global sessionId not received');
+    record('global_sse', 'ok', { sessionId: state.globalSessionId });
+
+    // Purge all contexts with IDs
+    await purgeAllContexts();
+
+    // Preflight and add one script tool
+    const pf = await runPreflight();
+    // Extract database list if present
+    let dbName = state.FM_DATABASE || '';
+    try {
+      const content = pf?.result?.content;
+      if (Array.isArray(content)) {
+        const txt = content.find(i => i.type === 'text')?.text || '';
+        const obj = txt ? JSON.parse(txt) : null;
+        const dbs = obj?.Databases?.map(d => d.Name).filter(Boolean) || [];
+        dbName = dbs.includes('Empowered_Agents_MCP') ? 'Empowered_Agents_MCP' : (dbs[0] || dbName);
+      }
+    } catch {}
+    if (!dbName) throw new Error('No database discovered by preflight and none provided');
+
+    await addConnectionFromPreflight(dbName, 'GetLayouts');
+
+    // Pick a context
+    const ctxList = await listContexts();
+    const raw = Array.isArray(ctxList) ? ctxList : (ctxList?.Data || []);
+    const ids = (raw || []).map(c => c?.ID || c?.Id || c?.id).filter(Boolean);
+    if (!ids.length) throw new Error('No contexts found after add_connection');
+    // Prefer implementation, then evaluation, then deployment
+    let picked = null;
+    for (const id of ids) {
+      try {
+        const d = await apiFetch(`/ctx/${id}`, { headers: bearerHeader() });
+        const ph = (d?.Phase || d?.phase || '').toString().toLowerCase();
+        if (ph === 'implementation') { picked = id; break; }
+        if (!picked && ph === 'evaluation') picked = id;
+        if (!picked && ph === 'deployment') picked = id;
+      } catch {}
+    }
+    state.CTX_ID = String(picked || ids[0]);
+    setText('kv-ctx', state.CTX_ID);
+    saveConfig();
+    record('ctx_selected', 'ok', { ctxId: state.CTX_ID });
+
+    // Ensure deployment
+    let ctx = await getContext();
+    let phase = (ctx?.Phase || ctx?.phase || '').toString().toLowerCase();
+    if (phase !== 'deployment') {
+      await transitionContext('evaluation');
+      await sleep(500);
+      await transitionContext('deployment');
+      const deployed = await waitFor(async () => {
+        const d = await getContext();
+        return (d?.Phase || d?.phase || '').toString().toLowerCase() === 'deployment';
+      }, { timeout: 30000, interval: 800 });
+      if (!deployed) throw new Error('Context did not reach deployment');
+    }
+    record('context_deployed', 'ok');
+
+    // Create branch and move to evaluation (to obtain transport/token)
+    await createBranch();
+    await sleep(600);
+    await listBranches();
+    if (!state.branch.id) throw new Error('Branch ID not detected after creation');
+    record('branch_created', 'ok', { branchId: state.branch.id });
+
+    await patchBranchPhase('evaluation');
+    await sleep(1000);
+    ctx = await getContext();
+    let ssePath = ctx?.Transports?.SSE || ctx?.transports?.sse || '';
+    let staticToken = ctx?.StaticToken || ctx?.staticToken || '';
+    if (!ssePath || !staticToken) {
+      await sleep(1500);
+      ctx = await getContext();
+      ssePath = ctx?.Transports?.SSE || ctx?.transports?.sse || '';
+      staticToken = ctx?.StaticToken || ctx?.staticToken || '';
+    }
+    if (ssePath) setText('kv-branch-sse', ssePath);
+    if (staticToken) setText('kv-branch-static', staticToken);
+    record('branch_eval_transport', (ssePath && staticToken) ? 'ok' : 'warn', { ssePath: ssePath || null });
+
+    if (ssePath && staticToken) {
+      await connectBranchSSE();
+      const gotBranch = await waitFor(() => !!state.branch.sessionId, { timeout: 15000, interval: 300 });
+      if (!gotBranch) throw new Error('Branch sessionId not received');
+      await sendBranchToolsList();
+      record('branch_sse', 'ok', { branchSessionId: state.branch.sessionId });
+    }
+
+    // Demote branch to maintenance, edit a tool title, re-promote
+    await patchBranchPhase('maintenance');
+    record('branch_demoted', 'ok', { phase: 'maintenance' });
+    // Get connection tools and update one (e.g., includes "layouts")
+    try {
+      const toolsRes = await callToolAndWait('get_connection_based_tools', {});
+      record('get_connection_based_tools', 'ok');
+      let tools = [];
+      try {
+        const txt = toolsRes?.result?.content?.find(i => i.type === 'text')?.text || '';
+        tools = txt ? JSON.parse(txt) : [];
+      } catch {}
+      const target = tools.find(t => {
+        const nm = (t.Name || t.name || '').toLowerCase();
+        return nm.includes('layout');
+      }) || tools[0];
+      if (target && target.ID) {
+        await callToolAndWait('update_connection_based_tool', { ID: target.ID, Title: 'Updated by Harness' });
+        record('update_tool', 'ok', { toolId: target.ID });
+      } else {
+        record('update_tool', 'skip', { reason: 'No suitable tool found' });
+      }
+    } catch (e) {
+      record('update_tool', 'warn', { error: e.message });
+    }
+
+    // Re-promote branch
+    await patchBranchPhase('evaluation');
+    await sleep(500);
+    await patchBranchPhase('deployment');
+    record('branch_repromoted', 'ok');
+
+    log('Ground-up workflow completed', 'ok'); record('ground_up_done', 'ok');
+
+    // Save log
+    const payload = {
+      at: new Date().toISOString(),
+      config: { MCP_SERVER: state.MCP_SERVER, ORG_ID: state.ORG_ID, CTX_ID: state.CTX_ID },
+      events: harnessEvents
+    };
+    try {
+      localStorage.setItem('mcp-harness-last-run', JSON.stringify(payload));
+      log('Saved workflow log to localStorage (mcp-harness-last-run)', 'ok');
+    } catch (e) {
+      log(`Failed to save workflow log to localStorage: ${e.message}`, 'err');
+    }
+  } catch (e) {
+    log(`Ground-up workflow error: ${e.message}`, 'err'); record('ground_up_error', 'err', { message: e.message });
+  } finally {
+    workflowGroundUpRunning = false;
+  }
+}
+
 function downloadHarnessLog() {
   const payload = {
     at: new Date().toISOString(),
@@ -638,5 +893,6 @@ window.addEventListener('DOMContentLoaded', () => {
 
   // Automation
   document.getElementById('btn-run-workflow').onclick = () => runFullWorkflow().catch(e => log(e.message, 'err'));
+  document.getElementById('btn-run-ground-up').onclick = () => runGroundUpWorkflow().catch(e => log(e.message, 'err'));
   document.getElementById('btn-download-log').onclick = () => downloadHarnessLog();
 });
