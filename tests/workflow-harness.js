@@ -510,7 +510,7 @@ async function connectContextSSE(ssePath, token) {
 }
 
 /* Branch SSE using Static */
-async function connectBranchSSE(authMode = 'static') {
+async function connectBranchSSE(authMode = 'static', opts = {}) {
   const ssePathFromUI = (document.getElementById('kv-branch-sse').textContent || '').trim();
   const staticToken = (document.getElementById('kv-branch-static').textContent || '').trim();
   const useBearer = authMode === 'bearer';
@@ -538,7 +538,7 @@ async function connectBranchSSE(authMode = 'static') {
   let res, reader;
 
   // Retry across candidates with simple backoff to allow server-side readiness
-  const maxAttempts = 10;
+  const maxAttempts = Number.isFinite(opts.maxAttempts) ? opts.maxAttempts : 10;
   for (let attempt = 1; attempt <= maxAttempts && !connected; attempt++) {
     for (const p of candidates) {
       try {
@@ -766,19 +766,20 @@ async function runFullWorkflow() {
     if (chosenToken) setText('kv-branch-static', chosenToken);
     record('branch_eval_transport', (chosenSse && chosenToken) ? 'ok' : 'warn', { ssePath: chosenSse || null });
 
-    // 6) Connect branch SSE with Static, then fall back to Bearer if Static fails
+    // 6) Connect branch SSE with Static (single attempt after 6s), then immediately fall back to Bearer (single attempt)
     if (chosenSse && chosenToken) {
-      await sleep(3000); // brief readiness delay
+      await sleep(6000); // allow server to provision branch route
+      await disconnectGlobal(); // avoid base /sse diverging the context
       let connectedMode = 'static';
       try {
-        await connectBranchSSE('static');
-        const gotBranch = await waitFor(() => !!state.branch.sessionId, { timeout: 30000, interval: 400 });
+        await connectBranchSSE('static', { maxAttempts: 1 }); // single static attempt
+        const gotBranch = await waitFor(() => !!state.branch.sessionId, { timeout: 8000, interval: 400 });
         if (!gotBranch) throw new Error('Branch sessionId not received (Static)');
       } catch (e) {
         record('branch_sse_static', 'err', { error: e.message });
         log('Static branch SSE failed; trying Bearer fallback…', 'info');
-        await connectBranchSSE('bearer');
-        const gotBranch2 = await waitFor(() => !!state.branch.sessionId, { timeout: 30000, interval: 400 });
+        await connectBranchSSE('bearer', { maxAttempts: 1 }); // single bearer attempt
+        const gotBranch2 = await waitFor(() => !!state.branch.sessionId, { timeout: 8000, interval: 400 });
         if (!gotBranch2) throw new Error('Branch sessionId not received (Bearer)');
         connectedMode = 'bearer';
       }
@@ -992,17 +993,18 @@ async function runGroundUpWorkflow() {
     record('branch_eval_transport', (chosenSseG && chosenTokenG) ? 'ok' : 'warn', { ssePath: chosenSseG || null });
 
     if (chosenSseG && chosenTokenG) {
-      await sleep(3000); // brief readiness delay
+      await sleep(6000); // allow server to provision branch route
+      await disconnectGlobal(); // avoid base /sse diverging the context
       let connectedMode = 'static';
       try {
-        await connectBranchSSE('static');
-        const gotBranch = await waitFor(() => !!state.branch.sessionId, { timeout: 30000, interval: 400 });
+        await connectBranchSSE('static', { maxAttempts: 1 }); // single static attempt
+        const gotBranch = await waitFor(() => !!state.branch.sessionId, { timeout: 8000, interval: 400 });
         if (!gotBranch) throw new Error('Branch sessionId not received (Static)');
       } catch (e) {
         record('branch_sse_static', 'err', { error: e.message });
         log('Static branch SSE failed; trying Bearer fallback…', 'info');
-        await connectBranchSSE('bearer');
-        const gotBranch2 = await waitFor(() => !!state.branch.sessionId, { timeout: 30000, interval: 400 });
+        await connectBranchSSE('bearer', { maxAttempts: 1 }); // single bearer attempt
+        const gotBranch2 = await waitFor(() => !!state.branch.sessionId, { timeout: 8000, interval: 400 });
         if (!gotBranch2) throw new Error('Branch sessionId not received (Bearer)');
         connectedMode = 'bearer';
       }
