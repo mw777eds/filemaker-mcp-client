@@ -439,6 +439,19 @@ async function patchBranchPhase(phase) {
   if (!state.CTX_ID || !state.branch.id) { log('CTX_ID or branchId missing', 'err'); return; }
   const data = await apiFetch(`/ctx/${state.CTX_ID}/branch/${state.branch.id}`, { method: 'PATCH', headers: bearerHeader(), body: JSON.stringify({ Phase: phase }) });
   log(`PATCH branch ${state.branch.id} -> ${phase} :: ${JSON.stringify(data)}`, 'ok');
+  // Capture branch path and token if present from PATCH response
+  try {
+    const branchSse = data?.Transports?.SSE || data?.transports?.sse || '';
+    const staticToken = data?.StaticToken || data?.staticToken || '';
+    if (branchSse) {
+      state.branch.ssePath = branchSse;
+      setText('kv-branch-sse', branchSse);
+    }
+    if (staticToken) {
+      state.branch.staticToken = staticToken;
+      setText('kv-branch-static', staticToken);
+    }
+  } catch {}
 }
 
 /* Context SSE using Static (after context transitions off implementation) */
@@ -509,17 +522,14 @@ async function connectBranchSSE() {
   const computedBranch = (state.ORG_ID && state.CTX_ID && state.branch?.id)
     ? `/org/${state.ORG_ID}/ctx/${state.CTX_ID}/branch/${state.branch.id}/sse` : '';
   if (computedBranch && !candidates.includes(computedBranch)) candidates.push(computedBranch);
-  // Also consider context-level SSE path as a fallback candidate
-  const computedContext = (state.ORG_ID && state.CTX_ID)
-    ? `/org/${state.ORG_ID}/ctx/${state.CTX_ID}/sse` : '';
-  if (computedContext && !candidates.includes(computedContext)) candidates.push(computedContext);
+  // Intentionally avoid context-level SSE candidates to prevent diverging contexts
 
   let connected = false;
   let lastStatus = 0;
   let res, reader;
 
   // Retry across candidates with simple backoff to allow server-side readiness
-  const maxAttempts = 6;
+  const maxAttempts = 10;
   for (let attempt = 1; attempt <= maxAttempts && !connected; attempt++) {
     for (const p of candidates) {
       try {
@@ -715,40 +725,30 @@ async function runFullWorkflow() {
       staticToken = ctx?.StaticToken || ctx?.staticToken || '';
     }
 
-    // Prefer branch-level SSE path if captured earlier; fall back to context-level
-    let chosenSse = ssePath;
-    if (state.branch?.ssePath && (!ssePath || !ssePath.includes('/branch/'))) {
-      chosenSse = state.branch.ssePath;
+    // Prefer branch-level SSE first; compute from org/ctx/branch if needed; ignore undefined org paths
+    let chosenSse = state.branch?.ssePath || '';
+    if (!chosenSse) {
+      chosenSse = (ssePath && ssePath.includes('/branch/')) ? ssePath : '';
+    }
+    const computedBranchPath = (state.ORG_ID && state.CTX_ID && state.branch?.id)
+      ? `/org/${state.ORG_ID}/ctx/${state.CTX_ID}/branch/${state.branch.id}/sse` : '';
+    if (!chosenSse || chosenSse.includes('/org/undefined/')) {
+      if (computedBranchPath) chosenSse = computedBranchPath;
     }
     if (chosenSse) setText('kv-branch-sse', chosenSse);
-    // Prefer previously captured Static token if context response omitted it
-    const chosenToken = staticToken || state.branch?.staticToken || '';
+
+    const chosenToken = state.branch?.staticToken || staticToken || '';
     if (chosenToken) setText('kv-branch-static', chosenToken);
     record('branch_eval_transport', (chosenSse && chosenToken) ? 'ok' : 'warn', { ssePath: chosenSse || null });
 
-    // 6) Connect context and branch SSE with Static
+    // 6) Connect branch SSE only (Static)
     if (chosenSse && chosenToken) {
       // Allow a brief readiness delay before first connection attempt
-      await sleep(2000);
-
-      // Connect Context SSE first using Static and disconnect global SSE to avoid starting a new context via /sse
-      try {
-        await connectContextSSE(ssePath, chosenToken);
-        const gotCtx = await waitFor(() => !!state.context.sessionId, { timeout: 15000, interval: 300 });
-        record('context_sse', gotCtx ? 'ok' : 'warn', { contextSessionId: state.context.sessionId || null });
-        if (gotCtx) {
-          await disconnectGlobal();
-        }
-      } catch (e) {
-        record('context_sse', 'err', { error: e.message });
-      }
-
-      // Then connect Branch SSE (Static) and run a test call
+      await sleep(3000);
       await connectBranchSSE();
-      const gotBranch = await waitFor(() => !!state.branch.sessionId, { timeout: 15000, interval: 300 });
+      const gotBranch = await waitFor(() => !!state.branch.sessionId, { timeout: 30000, interval: 400 });
       if (!gotBranch) throw new Error('Branch sessionId not received');
       record('branch_sse', 'ok', { branchSessionId: state.branch.sessionId });
-
       await sendBranchToolsList();
       record('branch_tools_list', 'ok');
     } else {
@@ -940,15 +940,23 @@ async function runGroundUpWorkflow() {
       ssePath = ctx?.Transports?.SSE || ctx?.transports?.sse || '';
       staticToken = ctx?.StaticToken || ctx?.staticToken || '';
     }
-    if (ssePath) setText('kv-branch-sse', ssePath);
-    if (staticToken) setText('kv-branch-static', staticToken);
-    record('branch_eval_transport', (ssePath && staticToken) ? 'ok' : 'warn', { ssePath: ssePath || null });
+    // Choose branch SSE path and token; ignore undefined org paths
+    let chosenSseG = state.branch?.ssePath || (ssePath && ssePath.includes('/branch/') ? ssePath : '');
+    const computedBranchG = (state.ORG_ID && state.CTX_ID && state.branch?.id)
+      ? `/org/${state.ORG_ID}/ctx/${state.CTX_ID}/branch/${state.branch.id}/sse` : '';
+    if (!chosenSseG || chosenSseG.includes('/org/undefined/')) {
+      if (computedBranchG) chosenSseG = computedBranchG;
+    }
+    if (chosenSseG) setText('kv-branch-sse', chosenSseG);
+    const chosenTokenG = state.branch?.staticToken || staticToken || '';
+    if (chosenTokenG) setText('kv-branch-static', chosenTokenG);
+    record('branch_eval_transport', (chosenSseG && chosenTokenG) ? 'ok' : 'warn', { ssePath: chosenSseG || null });
 
-    if (ssePath && staticToken) {
+    if (chosenSseG && chosenTokenG) {
       // Allow a brief readiness delay before first connection attempt
-      await sleep(2000);
+      await sleep(3000);
       await connectBranchSSE();
-      const gotBranch = await waitFor(() => !!state.branch.sessionId, { timeout: 15000, interval: 300 });
+      const gotBranch = await waitFor(() => !!state.branch.sessionId, { timeout: 30000, interval: 400 });
       if (!gotBranch) throw new Error('Branch sessionId not received');
       await sendBranchToolsList();
       record('branch_sse', 'ok', { branchSessionId: state.branch.sessionId });
