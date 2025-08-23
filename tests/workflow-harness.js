@@ -943,10 +943,103 @@ function promptConfig() {
   }
 }
 
+/* Modal card to paste/edit config JSON and save to localStorage */
+function openHarnessConfigModal() {
+  // Remove any existing
+  closeHarnessConfigModal();
+
+  const overlay = document.createElement('div');
+  overlay.id = 'harness-config-overlay';
+  overlay.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.5);z-index:10000;display:flex;align-items:center;justify-content:center;';
+
+  const card = document.createElement('div');
+  card.style.cssText = 'background:#fff;border:1px solid #e9ecef;border-radius:8px;padding:16px;width:min(700px,90vw);max-height:80vh;overflow:auto;box-shadow:0 4px 20px rgba(0,0,0,0.2);';
+
+  // Prefill with saved config or an example
+  let prefill = '';
+  try {
+    const saved = localStorage.getItem('mcp-harness-config');
+    if (saved) prefill = JSON.stringify(JSON.parse(saved), null, 2);
+  } catch {}
+  if (!prefill) {
+    prefill = JSON.stringify({
+      MCP_SERVER: "https://mcp.connect.claris.com/sse",
+      AUTH_TOKEN: "paste_bearer_token_here",
+      ORG_ID: "01",
+      CTX_ID: "",
+      SERVER: "your-filemaker-domain.example.com",
+      USERNAME: "fm-user",
+      PASSWORD: "fm-pass",
+      DATABASE: "Empowered_Agents_MCP"
+    }, null, 2);
+  }
+
+  card.innerHTML = `
+    <h3 style="margin:0 0 8px 0;color:#495057;">Set Config (JSON)</h3>
+    <p style="margin:0 0 12px 0;color:#6c757d;font-size:12px;">
+      Paste the configuration JSON. It will be saved to localStorage and applied immediately.
+    </p>
+    <textarea id="hcfg-json" style="width:100%;height:260px;box-sizing:border-box;font-family:monospace;font-size:12px;border:1px solid #e9ecef;border-radius:4px;background:#f8f9fa;padding:8px;">${prefill}</textarea>
+    <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px;">
+      <button id="hcfg-cancel" class="secondary" type="button" style="background:#6c757d;border:1px solid #6c757d;color:#fff;padding:8px 12px;border-radius:4px;">Cancel</button>
+      <button id="hcfg-load-saved" type="button" style="background:#6c757d;border:1px solid #6c757d;color:#fff;padding:8px 12px;border-radius:4px;">Load Saved</button>
+      <button id="hcfg-apply" type="button" style="background:#495057;border:1px solid #495057;color:#fff;padding:8px 12px;border-radius:4px;">Apply & Save</button>
+    </div>
+  `;
+
+  overlay.appendChild(card);
+  document.body.appendChild(overlay);
+
+  const textarea = card.querySelector('#hcfg-json');
+
+  card.querySelector('#hcfg-cancel').onclick = () => closeHarnessConfigModal();
+  card.querySelector('#hcfg-load-saved').onclick = () => {
+    try {
+      const saved = localStorage.getItem('mcp-harness-config');
+      if (!saved) {
+        log('No saved config found in localStorage', 'info');
+        return;
+      }
+      textarea.value = JSON.stringify(JSON.parse(saved), null, 2);
+      log('Loaded saved config into editor', 'ok');
+    } catch (e) {
+      log(`Failed to load saved config: ${e.message}`, 'err');
+    }
+  };
+  card.querySelector('#hcfg-apply').onclick = () => {
+    try {
+      const cfg = JSON.parse(textarea.value);
+      applyConfig(cfg);
+      saveConfig();
+      log('Config applied and saved', 'ok');
+      closeHarnessConfigModal();
+    } catch (e) {
+      log(`Invalid JSON: ${e.message}`, 'err');
+    }
+  };
+
+  overlay.addEventListener('click', (e) => {
+    if (e.target === overlay) closeHarnessConfigModal();
+  });
+  document.addEventListener('keydown', function onKey(e) {
+    if (e.key === 'Escape') {
+      document.removeEventListener('keydown', onKey);
+      closeHarnessConfigModal();
+    }
+  });
+}
+
+function closeHarnessConfigModal() {
+  const el = document.getElementById('harness-config-overlay');
+  if (el) el.remove();
+}
+
 window.addEventListener('DOMContentLoaded', () => {
   renderConfig();
+  // Auto-load saved config if present so automation buttons work without manual steps
+  loadConfig();
 
-  document.getElementById('btn-set-config').onclick = promptConfig;
+  document.getElementById('btn-set-config').onclick = () => openHarnessConfigModal();
   document.getElementById('btn-load-config').onclick = loadConfig;
   document.getElementById('btn-save-config').onclick = saveConfig;
 
