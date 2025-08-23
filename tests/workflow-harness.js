@@ -1055,9 +1055,7 @@ async function runGroundUpWorkflow() {
     };
 
     record('phase_matrix_start', 'ok', { ctxId: state.CTX_ID, branchId: state.branch.id });
-    // Disconnect any branch SSE before phase churn to avoid interference, then brief pause
-    try { await disconnectBranch(); } catch {}
-    await sleep(800);
+    // Keep branch SSE connected during phase changes to avoid losing server-side context
 
     // Move the current branch evaluation -> implementation
     try {
