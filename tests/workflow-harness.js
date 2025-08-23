@@ -388,6 +388,21 @@ async function createBranch() {
   // Guess id from response if present
   const id = data?.ID || data?.Id || data?.id || data?.Branch?.ID || data?.branch?.id;
   if (id) { state.branch.id = String(id); setText('kv-branch-id', state.branch.id); }
+  // Prefer branch-scoped SSE path and Static token from the creation response if present
+  try {
+    const branchSse = data?.Transports?.SSE || data?.transports?.sse || '';
+    const staticToken = data?.StaticToken || data?.staticToken || '';
+    if (branchSse) {
+      state.branch.ssePath = branchSse;
+      setText('kv-branch-sse', branchSse);
+      log(`Captured branch SSE path from create response: ${branchSse}`, 'ok');
+    }
+    if (staticToken) {
+      state.branch.staticToken = staticToken;
+      setText('kv-branch-static', staticToken);
+      log(`Captured Static token from create response`, 'ok');
+    }
+  } catch {}
 }
 
 async function listBranches() {
@@ -411,13 +426,51 @@ async function patchBranchPhase(phase) {
 
 /* Branch SSE using Static */
 async function connectBranchSSE() {
-  const ssePath = document.getElementById('kv-branch-sse').textContent.trim();
-  const token = document.getElementById('kv-branch-static').textContent.trim();
-  if (!ssePath || !token) { log('Missing branch SSE path or Static token. Promote a branch and refresh context details.', 'err'); return; }
-  const url = `${MCP_BASE()}${ssePath}`;
-  const res = await fetch(url, { headers: { Accept: 'text/event-stream', ...staticHeader(token), 'Cache-Control': 'no-cache' } });
-  if (!res.ok) throw new Error(`Branch SSE failed: HTTP ${res.status}`);
-  const reader = res.body.getReader();
+  const ssePathFromUI = (document.getElementById('kv-branch-sse').textContent || '').trim();
+  const token = (document.getElementById('kv-branch-static').textContent || '').trim();
+  if (!token) { log('Missing Static token. Promote a branch to obtain StaticToken.', 'err'); return; }
+
+  // Build candidate SSE paths: prefer branch-level path
+  const candidates = [];
+  if (state.branch?.ssePath) candidates.push(state.branch.ssePath);
+  if (ssePathFromUI) candidates.push(ssePathFromUI);
+  const computedBranch = (state.ORG_ID && state.CTX_ID && state.branch?.id)
+    ? `/org/${state.ORG_ID}/ctx/${state.CTX_ID}/branch/${state.branch.id}/sse` : '';
+  if (computedBranch && !candidates.includes(computedBranch)) candidates.push(computedBranch);
+
+  let connected = false;
+  let lastStatus = 0;
+  let res, reader;
+
+  for (const p of candidates) {
+    try {
+      const url = `${MCP_BASE()}${p}`;
+      log(`Attempting Branch SSE at ${p}`, 'info');
+      res = await fetch(url, { headers: { Accept: 'text/event-stream', ...staticHeader(token), 'Cache-Control': 'no-cache' } });
+      lastStatus = res.status;
+      if (!res.ok) {
+        log(`Branch SSE attempt failed at ${p}: HTTP ${res.status}`, 'err');
+        continue;
+      }
+      // Success
+      connected = true;
+      setText('kv-branch-sse', p);
+      reader = res.body.getReader();
+      break;
+    } catch (e) {
+      log(`Branch SSE attempt error for candidate: ${p} :: ${e.message}`, 'err');
+      continue;
+    }
+  }
+
+  if (!connected) throw new Error(`Branch SSE failed: HTTP ${lastStatus || 'unknown'}`);
+
+  state.branch.reader = reader;
+  setPill('branch-status', 'Branch: Connected', true);
+  log('Branch SSE connected', 'ok');
+
+  const decoder = new TextDecoder();
+  let buffer = '';
   state.branch.reader = reader;
   setPill('branch-status', 'Branch: Connected', true);
   log('Branch SSE connected', 'ok');
@@ -565,9 +618,16 @@ async function runFullWorkflow() {
       staticToken = ctx?.StaticToken || ctx?.staticToken || '';
     }
 
-    if (ssePath) setText('kv-branch-sse', ssePath);
-    if (staticToken) setText('kv-branch-static', staticToken);
-    record('branch_eval_transport', (ssePath && staticToken) ? 'ok' : 'warn', { ssePath: ssePath || null });
+    // Prefer branch-level SSE path if captured earlier; fall back to context-level
+    let chosenSse = ssePath;
+    if (state.branch?.ssePath && (!ssePath || !ssePath.includes('/branch/'))) {
+      chosenSse = state.branch.ssePath;
+    }
+    if (chosenSse) setText('kv-branch-sse', chosenSse);
+    // Prefer previously captured Static token if context response omitted it
+    const chosenToken = staticToken || state.branch?.staticToken || '';
+    if (chosenToken) setText('kv-branch-static', chosenToken);
+    record('branch_eval_transport', (chosenSse && chosenToken) ? 'ok' : 'warn', { ssePath: chosenSse || null });
 
     // 6) Connect branch SSE and send tools/list with Static
     if (ssePath && staticToken) {
