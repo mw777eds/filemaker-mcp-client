@@ -2475,13 +2475,28 @@ function showToolSchema(toolName) {
 
 // Utility function for logging
 function logMessage(message, type = "info") {
-  const logDiv = document.getElementById('messages');
+  // Lazy-create a hidden log container if the Activity Log is not rendered
+  let logDiv = document.getElementById('messages');
+  if (!logDiv) {
+    try {
+      logDiv = document.createElement('div');
+      logDiv.id = 'messages';
+      logDiv.className = 'log-container';
+      logDiv.style.display = 'none'; // stays hidden when the full management panel isn't mounted
+      document.body.appendChild(logDiv);
+    } catch (e) {
+      // As a last resort, write to console and bail out
+      try { console[type === 'error' ? 'error' : (type === 'success' ? 'log' : 'info')](message); } catch {}
+      return;
+    }
+  }
+
   const timestamp = new Date().toLocaleTimeString();
   const logId = `log-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
-  
+
   // Truncate message for header display
   const shortMessage = message.length > 60 ? message.substring(0, 60) + '...' : message;
-  
+
   // Determine type styling
   let typeClass = 'info';
   let typeLabel = 'INFO';
@@ -2492,7 +2507,7 @@ function logMessage(message, type = "info") {
     typeClass = 'success';
     typeLabel = 'SUCCESS';
   }
-  
+
   const logEntry = `
     <div class="log-entry ${typeClass}" onclick="toggleLogEntry('${logId}', event)" oncontextmenu="copyLogEntry('${logId}', event)">
       <div class="log-header">
@@ -2506,13 +2521,14 @@ function logMessage(message, type = "info") {
       </div>
     </div>
   `;
-  
+
   logDiv.insertAdjacentHTML('afterbegin', logEntry);
 }
 
 // Clear log
 function clearLog() {
-  document.getElementById('messages').innerHTML = '';
+  const el = document.getElementById('messages');
+  if (el) el.innerHTML = '';
 }
 
 // FileMaker-callable function to execute tools
