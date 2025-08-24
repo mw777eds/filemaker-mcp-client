@@ -1641,27 +1641,39 @@ button.secondary:hover {
 .overview-grid {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
-  gap: 12px;
+  gap: 0;
 }
 .overview-head .phase-head {
   font-weight: 600;
-  color: #fff;
-  background: #6c8ea3;
-  border-radius: 6px;
-  padding: 8px 10px;
+  border-radius: 6px 6px 0 0;
+  padding: 10px 12px;
+  text-align: left;
 }
+.overview-head .phase-head:nth-child(1) { background: #e3ebf2; color: #88a9c3; }
+.overview-head .phase-head:nth-child(2) { background: #88a9c3; color: #ffffff; }
+.overview-head .phase-head:nth-child(3) { background: #345e7d; color: #ffffff; }
+.overview-head .phase-head:nth-child(4) { background: #2b4257; color: #ffffff; }
+
 .overview-body .phase-cell {
-  /* No gutters/borders between phases; cells are transparent containers */
   background: transparent;
   border: none;
-  padding: 6px;
-  min-height: 100px;
+  padding: 10px 12px;
+  min-height: 120px;
 }
+
 .ctx-card, .branch-card {
   border: 1px solid #e9ecef;
   border-radius: 6px;
   background: #fafafa;
   padding: 10px;
+}
+.ctx-card-head {
+  background: #345e7d;
+  color: #ffffff;
+  padding: 8px 10px;
+  border-radius: 6px 6px 0 0;
+  margin: -10px -10px 8px -10px;
+  font-weight: 600;
 }
 .ctx-title, .branch-title {
   font-weight: 600;
@@ -1673,6 +1685,16 @@ button.secondary:hover {
   color: #6c757d;
   margin-bottom: 8px;
 }
+.id-pill {
+  display: inline-block;
+  padding: 6px 12px;
+  border-radius: 18px;
+  background: #2b4257;
+  color: #ffffff;
+  font-family: monospace;
+  font-size: 12px;
+  margin-top: 8px;
+}
 .ctx-actions, .branch-actions {
   display: flex;
   gap: 8px;
@@ -1683,7 +1705,34 @@ button.secondary:hover {
   width: auto;
   padding: 6px 10px;
   font-size: 12px;
+  background: #e3ebf2;
+  color: #2b4257;
+  border: 1px solid #d0d7df;
+}
+.ctx-actions button:hover, .branch-actions button:hover {
+  background: #d8e3ec;
 }
 .branch-actions select {
   width: auto;
+}
+
+/* Mode switcher */
+.mode-switcher {
+  display: flex;
+  gap: 6px;
+}
+.mode-btn {
+  width: auto;
+  padding: 4px 10px;
+  font-size: 12px;
+  background: #e9ecef;
+  color: #495057;
+  border: 1px solid #ced4da;
+  border-radius: 16px;
+  cursor: pointer;
+}
+.mode-btn.active {
+  background: #495057;
+  color: #ffffff;
+  border-color: #495057;
 }

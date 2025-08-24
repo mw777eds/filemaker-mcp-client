@@ -118,20 +118,29 @@ async function renderOverviewMatrix() {
     const ctxId = ctx?.ID || ctx?.Id || ctx?.id;
     const phase = (ctx?.Phase || ctx?.phase || '').toString().toLowerCase() || 'unknown';
     const name = ctx?.Name || 'Context';
-    const inDeployment = phase === 'deployment';
-    const inEvaluation = phase === 'evaluation';
+
+    // Normalize this context’s branches
+    const rawBranches = Array.isArray(branches[idx]) ? branches[idx] : (branches[idx]?.Data || []);
+    const ctxBranches = Array.isArray(rawBranches) ? rawBranches : [];
+    const hasImplBranch = ctxBranches.some(b => String(b?.Phase || b?.phase || '').toLowerCase() === 'implementation');
+
+    // Context actions: show only what makes sense
+    const actions = [];
+    if (phase === 'implementation') {
+      actions.push(`<button onclick="onPromoteContext('${ctxId}','evaluation')">Move to Evaluation</button>`);
+    }
+    if (phase === 'evaluation') {
+      actions.push(`<button onclick="onPromoteContext('${ctxId}','deployment')">Move to Deployment</button>`);
+    }
+    if (phase === 'deployment' && !hasImplBranch) {
+      actions.push(`<button onclick="onCreateBranch('${ctxId}')">Create Branch</button>`);
+    }
 
     const cardHtml = `
       <div class="ctx-card">
-        <div class="ctx-title">${name}</div>
-        <div class="ctx-sub">ID: <code>${ctxId}</code></div>
-        <div class="ctx-actions">
-          <button ${inEvaluation ? 'disabled' : ''} onclick="onPromoteContext('${ctxId}','evaluation')">Move to Evaluation</button>
-          <button ${inDeployment ? 'disabled' : ''} onclick="onPromoteContext('${ctxId}','deployment')">Move to Deployment</button>
-        </div>
-        <div class="ctx-actions">
-          <button ${inDeployment ? '' : 'disabled'} onclick="onCreateBranch('${ctxId}')">Create Branch</button>
-        </div>
+        <div class="ctx-card-head">${name}</div>
+        ${actions.length ? `<div class="ctx-actions">${actions.join('')}</div>` : ''}
+        <div class="ctx-id-pill id-pill">${ctxId}</div>
       </div>
       ${renderBranchLine(ctxId, branches[idx])}
     `;
@@ -169,6 +178,33 @@ function renderBranchLine(ctxId, branchPayload) {
       </div>
     </div>
   `;
+}
+
+function ensureModeSwitcher() {
+  const bar = document.querySelector('.status-bar');
+  if (!bar || document.getElementById('mode-switcher')) return;
+  const ctr = document.createElement('div');
+  ctr.id = 'mode-switcher';
+  ctr.className = 'mode-switcher';
+  ctr.innerHTML = `
+    <button id="btn-mode-overview" class="mode-btn active">Overview</button>
+    <button id="btn-mode-tools" class="mode-btn">Tools</button>
+  `;
+  bar.appendChild(ctr);
+  const btnOv = document.getElementById('btn-mode-overview');
+  const btnTl = document.getElementById('btn-mode-tools');
+  btnOv.onclick = () => {
+    APP_VIEW = 'overview';
+    btnOv.classList.add('active');
+    btnTl.classList.remove('active');
+    renderApp();
+  };
+  btnTl.onclick = () => {
+    APP_VIEW = 'tools';
+    btnTl.classList.add('active');
+    btnOv.classList.remove('active');
+    initializeUI(); // re-render using existing management panel
+  };
 }
 
 /* UI actions exposed */
@@ -985,10 +1021,13 @@ function initializeUI() {
       debugLog('ERROR: content-area element not found');
       return;
     }
-    // New Overview Matrix UI
-    renderApp();
-    updateContextUIIndicators();
-    return;
+    // New Overview Matrix UI or Tools panel
+    ensureModeSwitcher();
+    if (APP_VIEW !== 'tools') {
+      renderApp();
+      updateContextUIIndicators();
+      return;
+    }
     contentArea.innerHTML = `
       <div class="management-panel" id="management-panel">
         <div class="tools-section">
