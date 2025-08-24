@@ -1645,14 +1645,14 @@ button.secondary:hover {
 }
 .overview-head .phase-head {
   font-weight: 600;
-  border-radius: 6px 6px 0 0;
+  border-radius: 0;
   padding: 10px 12px;
   text-align: left;
 }
-.overview-head .phase-head:nth-child(1) { background: #e3ebf2; color: #88a9c3; }
+.overview-head .phase-head:nth-child(1) { background: #e3ebf2; color: #88a9c3; border-top-left-radius: 6px; }
 .overview-head .phase-head:nth-child(2) { background: #88a9c3; color: #ffffff; }
 .overview-head .phase-head:nth-child(3) { background: #345e7d; color: #ffffff; }
-.overview-head .phase-head:nth-child(4) { background: #2b4257; color: #ffffff; }
+.overview-head .phase-head:nth-child(4) { background: #2b4257; color: #ffffff; border-top-right-radius: 6px; }
 
 .overview-body .phase-cell {
   background: transparent;
@@ -1660,12 +1660,16 @@ button.secondary:hover {
   padding: 10px 12px;
   min-height: 120px;
 }
+.overview-body .phase-cell:nth-child(n+5) {
+  border-top: 1px solid #cbd3da; /* row separator between contexts */
+}
 
 .ctx-card, .branch-card {
   border: 1px solid #e9ecef;
   border-radius: 6px;
   background: #fafafa;
   padding: 10px;
+  position: relative; /* for trash button positioning */
 }
 .ctx-card-head {
   background: #345e7d;
@@ -1714,6 +1718,26 @@ button.secondary:hover {
 }
 .branch-actions select {
   width: auto;
+}
+
+/* Trash button */
+.trash-btn {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  background: #e3ebf2;
+  color: #2b4257;
+  border: 1px solid #d0d7df;
+  border-radius: 4px;
+  padding: 4px 6px;
+  line-height: 1;
+  cursor: pointer;
+}
+.trash-btn:hover {
+  background: #d8e3ec;
+}
+.trash-icon {
+  font-size: 14px;
 }
 
 /* Mode switcher */

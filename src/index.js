@@ -141,6 +141,9 @@ async function renderOverviewMatrix() {
         <div class="ctx-card-head">${name}</div>
         ${actions.length ? `<div class="ctx-actions">${actions.join('')}</div>` : ''}
         <div class="ctx-id-pill id-pill">${ctxId}</div>
+        <button class="trash-btn" title="Delete context" onclick="onDeleteContext('${ctxId}')">
+          <span class="trash-icon" aria-hidden="true">🗑</span>
+        </button>
       </div>
       ${renderBranchLine(ctxId, branches[idx])}
     `;
@@ -176,6 +179,9 @@ function renderBranchLine(ctxId, branchPayload) {
         </select>
         <button onclick="onChangeBranchPhase('${ctxId}','${bId}')">Save</button>
       </div>
+      <button class="trash-btn" title="Delete branch" onclick="onDeleteBranch('${ctxId}','${bId}')">
+        <span class="trash-icon" aria-hidden="true">🗑</span>
+      </button>
     </div>
   `;
 }
@@ -206,6 +212,71 @@ function ensureModeSwitcher() {
     initializeUI(); // re-render using existing management panel
   };
 }
+
+/* Delete confirm modal and REST deletes */
+function openConfirmDeleteModal(kind, ctxId, branchId = '') {
+  // Remove any existing
+  const existing = document.getElementById('confirm-delete-overlay');
+  if (existing) existing.remove();
+
+  const overlay = document.createElement('div');
+  overlay.id = 'confirm-delete-overlay';
+  overlay.className = 'modal-overlay';
+
+  const title = kind === 'context' ? 'Delete Context' : 'Delete Branch';
+  const desc = kind === 'context'
+    ? `This will permanently delete context ${ctxId}.`
+    : `This will permanently delete branch ${branchId} from context ${ctxId}.`;
+
+  const card = document.createElement('div');
+  card.className = 'modal-card';
+  card.innerHTML = `
+    <h3 style="margin:0 0 8px 0;color:#495057;">${title}</h3>
+    <p style="margin:0 0 12px 0;color:#6c757d;font-size:12px;">${desc}</p>
+    <p style="margin:0 0 8px 0;color:#6c757d;font-size:12px;">Type <code>delete</code> to confirm.</p>
+    <input id="confirm-delete-input" type="text" placeholder="delete" style="width:100%;padding:8px;border:1px solid #ced4da;border-radius:4px;margin-bottom:12px;">
+    <div class="modal-actions">
+      <button id="confirm-delete-cancel" class="secondary" type="button">Cancel</button>
+      <button id="confirm-delete-apply" type="button" disabled>Delete</button>
+    </div>
+  `;
+  overlay.appendChild(card);
+  document.body.appendChild(overlay);
+
+  const input = card.querySelector('#confirm-delete-input');
+  const btnApply = card.querySelector('#confirm-delete-apply');
+  const btnCancel = card.querySelector('#confirm-delete-cancel');
+
+  const updateBtn = () => { btnApply.disabled = (input.value.trim().toLowerCase() !== 'delete'); };
+  input.addEventListener('input', updateBtn);
+  updateBtn();
+
+  btnCancel.onclick = () => overlay.remove();
+  btnApply.onclick = async () => {
+    btnApply.disabled = true;
+    try {
+      if (kind === 'context') {
+        await apiFetch(`/ctx/${ctxId}`, { method: 'DELETE' });
+        showToast(`Context ${ctxId} deleted`, 'success', 1800);
+      } else {
+        await apiFetch(`/ctx/${ctxId}/branch/${branchId}`, { method: 'DELETE' });
+        showToast(`Branch ${branchId} deleted`, 'success', 1800);
+      }
+      overlay.remove();
+      renderApp();
+    } catch (e) {
+      showToast(`Delete failed: ${e.message}`, 'error', 3000);
+      btnApply.disabled = false;
+    }
+  };
+
+  overlay.addEventListener('click', (e) => {
+    if (e.target === overlay) overlay.remove();
+  });
+}
+
+window.onDeleteContext = (ctxId) => openConfirmDeleteModal('context', ctxId);
+window.onDeleteBranch = (ctxId, branchId) => openConfirmDeleteModal('branch', ctxId, branchId);
 
 /* UI actions exposed */
 window.onPromoteContext = async (ctxId, targetPhase) => {
