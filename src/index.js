@@ -256,7 +256,19 @@ function openConfirmDeleteModal(kind, ctxId, branchId = '') {
     btnApply.disabled = true;
     try {
       if (kind === 'context') {
-        await apiFetch(`/ctx/${ctxId}`, { method: 'DELETE' });
+        // Read current phase to aid diagnostics, and prefer org-scoped delete when available
+        let ctxDetails = null;
+        try { ctxDetails = await apiFetch(`/ctx/${ctxId}`); } catch {}
+        const phase = (ctxDetails?.Phase || ctxDetails?.phase || '').toString().toLowerCase();
+        if (phase === 'deployment') {
+          console.log(`[Delete] Context ${ctxId} is in deployment; using org-scoped DELETE to avoid recreation on base path.`);
+          logMessage(`Deleting deployed context ${ctxId} via org-scoped path`, 'info');
+        } else {
+          console.log(`[Delete] Context ${ctxId} phase=${phase || 'unknown'}; proceeding with DELETE`);
+          logMessage(`Deleting context ${ctxId} (phase=${phase || 'unknown'})`, 'info');
+        }
+        const path = (typeof ORG_ID === 'string' && ORG_ID) ? `/org/${ORG_ID}/ctx/${ctxId}` : `/ctx/${ctxId}`;
+        await apiFetch(path, { method: 'DELETE' });
         showToast(`Context ${ctxId} deleted`, 'success', 1800);
       } else {
         await apiFetch(`/ctx/${ctxId}/branch/${branchId}`, { method: 'DELETE' });
