@@ -223,6 +223,10 @@ Automated tests implemented
   - Purpose: Confirm only one Deployment branch can be active per context and that deploying a second branch replaces the first.
   - Method: With context in deployment, create A and B (move both to evaluation), deploy A, then deploy B; list branches after each deploy.
   - Pass criteria: After deploying A, exactly one branch (A) is in deployment; after deploying B, exactly one branch (B) is in deployment.
+- Tools by Phase Survey
+  - Purpose: Document which tools are exposed in each phase/session type (Global in deployment, Branch in evaluation, Branch in deployment), especially developer tools like get_connection_based_tools.
+  - Method: Connect Global SSE (context=deployment) and record tools/list; create a branch and move to evaluation, connect branch SSE and record tools/list; promote the same branch to deployment, reconnect and record tools/list again.
+  - Output: Harness records per-phase tool name lists and a presence summary for key developer tools.
 
 How to run in the harness
 - Open tests/workflow-harness.html

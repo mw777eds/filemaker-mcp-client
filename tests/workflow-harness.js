@@ -29,7 +29,8 @@ const state = {
     sessionId: '',
     reader: null
   },
-  branchSessions: {}
+  branchSessions: {},
+  globalEvents: []
 };
 
 const harnessEvents = [];
@@ -282,6 +283,9 @@ async function connectGlobalSSE() {
                 pendingToolCalls.delete(obj.id);
                 resolver(obj);
                 handled = true;
+              } else {
+                // Capture non-tools/call JSON events (e.g., tools/list) for later predicates
+                state.globalEvents.push(obj);
               }
             } catch {}
             if (!handled && shouldLogSSE(data)) { log(`SSE: ${data}`, 'info'); }
@@ -1958,6 +1962,40 @@ async function awaitBranchEvent(branchId, predicate, { timeout = 10000, interval
   return null;
 }
 
+/* Await next global SSE JSON event that matches a predicate */
+async function awaitGlobalEvent(predicate, { timeout = 10000, interval = 200 } = {}) {
+  const start = Date.now();
+  while (Date.now() - start < timeout) {
+    try {
+      for (let i = 0; i < state.globalEvents.length; i++) {
+        const ev = state.globalEvents[i];
+        if (predicate(ev)) {
+          state.globalEvents.splice(i, 1);
+          return ev;
+        }
+      }
+    } catch {}
+    await sleep(interval);
+  }
+  return null;
+}
+
+/* Send tools/list on Global SSE and await result.tools */
+async function getGlobalToolsList({ timeout = 15000 } = {}) {
+  await sendGlobalToolsList();
+  const ev = await awaitGlobalEvent(obj => Array.isArray(obj?.result?.tools), { timeout, interval: 250 });
+  if (!ev) throw new Error('Timed out waiting for global tools/list result');
+  return ev.result.tools || [];
+}
+
+/* Send tools/list on Branch SSE and await result.tools */
+async function getBranchToolsListViaToolsList(branchId, { timeout = 15000 } = {}) {
+  await sendToolsListForBranch(branchId);
+  const ev = await awaitBranchEvent(branchId, (obj) => Array.isArray(obj?.result?.tools), { timeout, interval: 250 });
+  if (!ev) throw new Error(`Timed out waiting for tools/list on branch ${branchId}`);
+  return ev.result.tools || [];
+}
+
 /* Parse tools array from a JSON-RPC SSE event produced by get_connection_based_tools */
 function parseToolsFromEvent(ev) {
   try {
@@ -2346,6 +2384,117 @@ async function runImplementationSlotTest() {
   }
 }
 
+async function runToolsByPhaseSurveyTest() {
+  record('tools_phase_start', 'ok');
+  try {
+    if (!state.MCP_SERVER || !state.AUTH_TOKEN) throw new Error('Missing MCP_SERVER or AUTH_TOKEN');
+
+    // 0) Global SSE and ensure CTX_ID
+    await connectGlobalSSE();
+    const gotGlobal = await waitFor(() => !!state.globalSessionId, { timeout: 15000, interval: 300 });
+    if (!gotGlobal) throw new Error('Global sessionId not received');
+
+    if (!state.CTX_ID) {
+      const data = await apiFetch('/ctx', { headers: bearerHeader() });
+      const arr = Array.isArray(data) ? data : (data?.Data || []);
+      const ids = (arr || []).map(x => x?.ID || x?.Id || x?.id).filter(Boolean);
+      if (!ids.length) throw new Error('No contexts found');
+      state.CTX_ID = String(ids[0]);
+      setText('kv-ctx', state.CTX_ID);
+      saveConfig();
+    }
+
+    // 1) Ensure Context in deployment (branching requires deployment)
+    let ctx = await getContext();
+    let phase = String((ctx?.Phase || ctx?.phase || '')).toLowerCase();
+    if (phase !== 'deployment') {
+      await transitionContext('evaluation'); await sleep(400);
+      await transitionContext('deployment');
+      const ok = await waitFor(async () => String((await getContext())?.Phase || '').toLowerCase() === 'deployment', { timeout: 30000, interval: 800 });
+      if (!ok) throw new Error('Context did not reach deployment');
+    }
+
+    // 2) Global tools (Context = deployment)
+    const globalTools = await getGlobalToolsList({ timeout: 20000 });
+    const globalToolNames = (globalTools || []).map(t => t.name || t.Name).filter(Boolean).sort();
+    record('tools_phase_global', 'ok', { phase: 'deployment', tools: globalToolNames });
+    log(`Global tools (context=deployment): ${globalToolNames.length} tools`, 'ok');
+
+    // Helper funcs
+    async function ensureBranchIdFromCreate(resp) {
+      let id = resp?.ID || resp?.Id || resp?.id || resp?.Branch?.ID || resp?.branch?.id || '';
+      if (id) return String(id);
+      const list = await apiFetch(`/ctx/${state.CTX_ID}/branch`, { headers: bearerHeader() });
+      const arr = Array.isArray(list) ? list : (list?.Data || []);
+      const items = Array.isArray(arr) ? arr : [];
+      if (!items.length) return '';
+      const scored = items.map(b => {
+        const u = Date.parse(b.UpdatedAt || b.updatedAt || b.Updated || b.updated || '') || 0;
+        const c = Date.parse(b.CreatedAt || b.createdAt || b.Created || b.created || '') || 0;
+        return { id: String(b.ID || b.Id || b.id || ''), score: Math.max(u, c) };
+      }).filter(x => x.id);
+      scored.sort((a, b) => b.score - a.score);
+      return scored[0]?.id || '';
+    }
+    async function waitBranchPhase(id, phaseName, timeout = 20000) {
+      const ok = await waitFor(async () => {
+        const list = await apiFetch(`/ctx/${state.CTX_ID}/branch`, { headers: bearerHeader() });
+        const arr = Array.isArray(list) ? list : (list?.Data || []);
+        const found = (arr || []).find(b => String(b?.ID || b?.Id || b?.id || '') === id);
+        const ph = String((found?.Phase || found?.phase || '')).toLowerCase();
+        return ph === phaseName.toLowerCase();
+      }, { timeout, interval: 500 });
+      if (!ok) throw new Error(`Branch ${id} did not reach phase ${phaseName}`);
+    }
+
+    // 3) Create Branch -> evaluation
+    const create = await apiFetch(`/ctx/${state.CTX_ID}/branch`, { method: 'POST', headers: bearerHeader(), body: JSON.stringify({}) });
+    const branchId = await ensureBranchIdFromCreate(create);
+    if (!branchId) throw new Error('Failed to determine Branch ID');
+    await apiFetch(`/ctx/${state.CTX_ID}/branch/${branchId}`, { method: 'PATCH', headers: bearerHeader(), body: JSON.stringify({ Phase: 'evaluation' }) });
+    await waitBranchPhase(branchId, 'evaluation', 25000);
+
+    // 4) Connect branch SSE (evaluation) and collect tools
+    await disconnectGlobal();
+    await connectBranchSSEForId(branchId);
+    const gotBranchEval = await waitFor(() => !!(state.branchSessions?.[branchId]?.sessionId), { timeout: 15000 });
+    if (!gotBranchEval) throw new Error('Branch sessionId not received (evaluation)');
+    const evalTools = await getBranchToolsListViaToolsList(branchId, { timeout: 20000 });
+    const evalToolNames = (evalTools || []).map(t => t.name || t.Name).filter(Boolean).sort();
+    record('tools_phase_branch_eval', 'ok', { branchId, phase: 'evaluation', tools: evalToolNames });
+    log(`Branch tools (evaluation): ${evalToolNames.length} tools`, 'ok');
+
+    // 5) Promote branch -> deployment, reconnect, and collect tools
+    await apiFetch(`/ctx/${state.CTX_ID}/branch/${branchId}`, { method: 'PATCH', headers: bearerHeader(), body: JSON.stringify({ Phase: 'deployment' }) });
+    await waitBranchPhase(branchId, 'deployment', 30000);
+
+    await disconnectBranchSession(branchId);
+    await connectBranchSSEForId(branchId);
+    const gotBranchDep = await waitFor(() => !!(state.branchSessions?.[branchId]?.sessionId), { timeout: 15000 });
+    if (!gotBranchDep) throw new Error('Branch sessionId not received (deployment)');
+    const depTools = await getBranchToolsListViaToolsList(branchId, { timeout: 20000 });
+    const depToolNames = (depTools || []).map(t => t.name || t.Name).filter(Boolean).sort();
+    record('tools_phase_branch_deploy', 'ok', { branchId, phase: 'deployment', tools: depToolNames });
+    log(`Branch tools (deployment): ${depToolNames.length} tools`, 'ok');
+
+    // 6) Summarize notable developer tool presence
+    const focus = ['get_connection_based_tools','update_connection_based_tool','get_connections','add_connection'];
+    const summary = {
+      global: Object.fromEntries(focus.map(n => [n, globalToolNames.includes(n)])),
+      evaluation: Object.fromEntries(focus.map(n => [n, evalToolNames.includes(n)])),
+      deployment: Object.fromEntries(focus.map(n => [n, depToolNames.includes(n)]))
+    };
+    record('tools_phase_summary', 'ok', summary);
+    log(`Presence summary: ${JSON.stringify(summary)}`, 'ok');
+  } catch (e) {
+    record('tools_phase_error', 'err', { message: e.message });
+    log(`Tools-by-phase survey error: ${e.message}`, 'err');
+  } finally {
+    try { await disconnectBranch(); } catch {}
+    try { await disconnectGlobal(); } catch {}
+  }
+}
+
 function downloadHarnessLog() {
   const payload = {
     at: new Date().toISOString(),
@@ -2538,5 +2687,6 @@ window.addEventListener('DOMContentLoaded', () => {
   document.getElementById('btn-run-stale-session').onclick = () => runStaleSessionInvalidationTest().catch(e => log(e.message, 'err'));
   document.getElementById('btn-run-branch-delete').onclick = () => runBranchDeleteTeardownTest().catch(e => log(e.message, 'err'));
   document.getElementById('btn-run-impl-slot').onclick = () => runImplementationSlotTest().catch(e => log(e.message, 'err'));
+  document.getElementById('btn-run-tools-by-phase').onclick = () => runToolsByPhaseSurveyTest().catch(e => log(e.message, 'err'));
   document.getElementById('btn-download-log').onclick = () => downloadHarnessLog();
 });

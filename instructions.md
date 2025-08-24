@@ -221,6 +221,9 @@ Testing Harness (Stand-alone)
     - Ensures context is in deployment; creates Branch A and Branch B
     - Deploys A, records deployed set; deploys B, records deployed set again
     - Asserts only one branch is in deployment at a time and that the second deploy replaces the first (“last man wins”)
+  - Run Tools by Phase Survey:
+    - Records tools/list from the Global session (context in deployment), from a Branch in evaluation, and from the same Branch after promotion to deployment.
+    - Outputs per-phase tool name lists and a summary indicating presence of get_connection_based_tools, update_connection_based_tool, get_connections, and add_connection.
 - Why: This gathers concrete evidence about multiple deployments per context, transport/token timing, lifecycle constraints, and end-to-end tool editability to inform a clean, minimal UI/UX. The harness uses Bearer for branch SSE (Static is not used in developer workflow). It avoids context-level SSE after promotion, computes the branch SSE path from Org/Context/Branch when needed, and never returns to base /sse during branch-scoped operations.
 
 ⸻
