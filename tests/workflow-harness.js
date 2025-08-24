@@ -164,6 +164,70 @@ async function apiFetch(path, opts = {}) {
   try { return text ? JSON.parse(text) : null; } catch { return text; }
 }
 
+/* Branch helpers: single-branch environments */
+function normalizePhaseStr(p) {
+  return (p || '').toString().toLowerCase();
+}
+
+async function listBranchesNormSimple() {
+  if (!state.CTX_ID) throw new Error('CTX_ID not set');
+  const data = await apiFetch(`/ctx/${state.CTX_ID}/branch`, { headers: bearerHeader() });
+  const arr = Array.isArray(data) ? data : (data?.Data || []);
+  const items = Array.isArray(arr) ? arr : [];
+  return items.map(b => ({
+    id: String(b?.ID || b?.Id || b?.id || ''),
+    phase: normalizePhaseStr(b?.Phase || b?.phase || '')
+  })).filter(x => x.id);
+}
+
+async function getOrCreateSingleBranchId() {
+  const items = await listBranchesNormSimple();
+  if (items.length > 0) return items[0].id;
+  // Create, then re-list to get authoritative ID
+  const created = await apiFetch(`/ctx/${state.CTX_ID}/branch`, { method: 'POST', headers: bearerHeader(), body: JSON.stringify({}) });
+  let id = created?.ID || created?.Id || created?.id || created?.Branch?.ID || created?.branch?.id || '';
+  if (!id) {
+    await sleep(600);
+    const items2 = await listBranchesNormSimple();
+    id = items2[0]?.id || '';
+  }
+  if (!id) throw new Error('Failed to create or detect branch ID');
+  return String(id);
+}
+
+async function ensureBranchPhase(branchId, desiredPhase) {
+  const target = normalizePhaseStr(desiredPhase);
+  if (!target) throw new Error('Invalid desired phase');
+  // Read current
+  let current = '';
+  try {
+    const items = await listBranchesNormSimple();
+    current = items.find(b => b.id === branchId)?.phase || '';
+  } catch {}
+  if (current === target) {
+    record('ensure_phase_skip', 'skip', { branchId, phase: target });
+    return { skipped: true };
+  }
+  // Small backoff to avoid race after creation
+  await sleep(500);
+  try {
+    await apiFetch(`/ctx/${state.CTX_ID}/branch/${branchId}`, {
+      method: 'PATCH',
+      headers: bearerHeader(),
+      body: JSON.stringify({ Phase: desiredPhase })
+    });
+    return { updated: true };
+  } catch (e) {
+    const msg = (e && e.message ? e.message : '').toLowerCase();
+    if (msg.includes('http 400') && msg.includes('already in requested phase')) {
+      // Treat as no-op
+      record('ensure_phase_already', 'ok', { branchId, phase: desiredPhase });
+      return { already: true };
+    }
+    throw e;
+  }
+}
+
 function log(msg, lvl = 'info') {
   const el = document.getElementById('log');
   const ts = new Date().toLocaleTimeString();
@@ -2192,18 +2256,9 @@ async function runStaleSessionInvalidationTest() {
       if (!ok) throw new Error('Context did not reach deployment');
     }
 
-    // Ensure a single branch exists -> evaluation
-    const list0 = await apiFetch(`/ctx/${state.CTX_ID}/branch`, { headers: bearerHeader() });
-    const arr0 = Array.isArray(list0) ? list0 : (list0?.Data || []);
-    let aId = '';
-    if (Array.isArray(arr0) && arr0.length > 0) {
-      aId = String(arr0[0].ID || arr0[0].Id || arr0[0].id || '');
-    } else {
-      const createA = await apiFetch(`/ctx/${state.CTX_ID}/branch`, { method: 'POST', headers: bearerHeader(), body: JSON.stringify({}) });
-      aId = String(createA?.ID || createA?.Id || createA?.id || createA?.Branch?.ID || createA?.branch?.id || '');
-    }
-    if (!aId) throw new Error('No Branch ID');
-    await apiFetch(`/ctx/${state.CTX_ID}/branch/${aId}`, { method: 'PATCH', headers: bearerHeader(), body: JSON.stringify({ Phase: 'evaluation' }) });
+    // Ensure a single branch exists and is in evaluation
+    const aId = await getOrCreateSingleBranchId();
+    await ensureBranchPhase(aId, 'evaluation');
 
     // Connect A SSE
     await disconnectGlobal();
@@ -2454,18 +2509,9 @@ async function runToolsByPhaseSurveyTest() {
       if (!ok) throw new Error(`Branch ${id} did not reach phase ${phaseName}`);
     }
 
-    // 3) Ensure single branch exists -> evaluation
-    const list0 = await apiFetch(`/ctx/${state.CTX_ID}/branch`, { headers: bearerHeader() });
-    const arr0 = Array.isArray(list0) ? list0 : (list0?.Data || []);
-    let branchId = '';
-    if (Array.isArray(arr0) && arr0.length > 0) {
-      branchId = String(arr0[0].ID || arr0[0].Id || arr0[0].id || '');
-    } else {
-      const create = await apiFetch(`/ctx/${state.CTX_ID}/branch`, { method: 'POST', headers: bearerHeader(), body: JSON.stringify({}) });
-      branchId = String(create?.ID || create?.Id || create?.id || create?.Branch?.ID || create?.branch?.id || '');
-    }
-    if (!branchId) throw new Error('Failed to determine Branch ID');
-    await apiFetch(`/ctx/${state.CTX_ID}/branch/${branchId}`, { method: 'PATCH', headers: bearerHeader(), body: JSON.stringify({ Phase: 'evaluation' }) });
+    // 3) Ensure single branch exists and is in evaluation
+    const branchId = await getOrCreateSingleBranchId();
+    await ensureBranchPhase(branchId, 'evaluation');
     await waitBranchPhase(branchId, 'evaluation', 25000);
 
     // 4) Connect branch SSE (evaluation) and collect tools
