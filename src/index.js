@@ -93,7 +93,7 @@ async function renderOverviewMatrix() {
   const host = document.getElementById('content-area');
   if (!host) return;
 
-  // Fetch list of contexts
+  // Fetch normalized list of contexts
   const ctxList = await listContexts();
   const items = Array.isArray(ctxList) ? ctxList : (ctxList?.Data || []);
   const ids = (items || []).map(c => c?.id || c?.ID || c?.Id).filter(Boolean);
@@ -102,13 +102,17 @@ async function renderOverviewMatrix() {
   const details = await Promise.all(ids.map(id => apiFetch(`/ctx/${id}`)));
   const branches = await Promise.all(ids.map(id => apiFetch(`/ctx/${id}/branch`)));
 
-  const cols = ['implementation', 'evaluation', 'maintenance', 'deployment'];
-  const grid = `
-    <div class="overview-grid">
-      ${cols.map(c => `<div class="phase-col"><div class="phase-header">${c.charAt(0).toUpperCase()+c.slice(1)}</div><div class="phase-body" id="col-${c}"></div></div>`).join('')}
+  const phases = ['implementation', 'evaluation', 'maintenance', 'deployment'];
+
+  // Header row (phase labels)
+  const header = `
+    <div class="overview-grid overview-head">
+      ${phases.map(p => `<div class="phase-head">${p.charAt(0).toUpperCase() + p.slice(1)}</div>`).join('')}
     </div>
   `;
-  host.innerHTML = grid;
+
+  // Body rows (one row per context, four cells)
+  let body = `<div class="overview-grid overview-body">`;
 
   details.forEach((ctx, idx) => {
     const ctxId = ctx?.ID || ctx?.Id || ctx?.id;
@@ -117,7 +121,7 @@ async function renderOverviewMatrix() {
     const inDeployment = phase === 'deployment';
     const inEvaluation = phase === 'evaluation';
 
-    const card = `
+    const cardHtml = `
       <div class="ctx-card">
         <div class="ctx-title">${name}</div>
         <div class="ctx-sub">ID: <code>${ctxId}</code></div>
@@ -131,9 +135,16 @@ async function renderOverviewMatrix() {
       </div>
       ${renderBranchLine(ctxId, branches[idx])}
     `;
-    const col = document.getElementById(`col-${phase}`) || document.getElementById('col-implementation');
-    col.insertAdjacentHTML('beforeend', card);
+
+    // Build four cells for this context row; only the active phase cell gets the card
+    phases.forEach(p => {
+      body += `<div class="phase-cell">${p === phase ? cardHtml : ''}</div>`;
+    });
   });
+
+  body += `</div>`;
+
+  host.innerHTML = header + body;
 }
 
 function renderBranchLine(ctxId, branchPayload) {
