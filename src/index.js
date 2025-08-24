@@ -650,10 +650,13 @@ async function createBranch() {
         return;
       }
       try {
-        await callToolAndWait('transition_context', { Phase: 'deployment' });
-        logMessage('Requested context transition to deployment', 'info');
+        await apiFetch(`/ctx/${CTX_ID}`, {
+          method: 'PATCH',
+          body: JSON.stringify({ Phase: 'deployment' })
+        });
+        logMessage('REST: Context transitioned to deployment', 'info');
       } catch (e) {
-        logMessage('transition_context to deployment failed (see Activity Log for details)', 'error');
+        logMessage(`REST context PATCH to deployment failed: ${e.message}`, 'error');
       }
       // Re-sync context phase and UI indicators
       await loadContextDetails(CTX_ID);

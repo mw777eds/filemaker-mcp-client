@@ -482,12 +482,28 @@ function closeHarnessContextSelectModal() {
 }
 
 async function transitionContext(phase) {
-  if (!state.globalSessionId) { log('No global sessionId', 'err'); return; }
-  const url = `${MCP_BASE()}/messages?sessionId=${state.globalSessionId}`;
-  const body = JSON.stringify({ jsonrpc: '2.0', id: Date.now(), method: 'tools/call', params: { name: 'transition_context', arguments: { Phase: phase } } });
-  const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', ...bearerHeader() }, body });
-  const txt = await res.text();
-  log(`transition_context ${phase} -> ${res.status} ${txt}`, res.ok ? 'ok' : 'err');
+  if (!state.CTX_ID) { log('CTX_ID not set', 'err'); return; }
+  const desired = (phase || '').toString().toLowerCase();
+  if (desired === 'deployment') {
+    try {
+      await apiFetch(`/ctx/${state.CTX_ID}`, {
+        method: 'PATCH',
+        headers: bearerHeader(),
+        body: JSON.stringify({ Phase: 'deployment' })
+      });
+      log('REST PATCH context -> deployment OK', 'ok');
+    } catch (e) {
+      log(`REST PATCH context -> deployment failed: ${e.message}`, 'err');
+      throw e;
+    }
+  } else {
+    if (!state.globalSessionId) { log('No global sessionId', 'err'); return; }
+    const url = `${MCP_BASE()}/messages?sessionId=${state.globalSessionId}`;
+    const body = JSON.stringify({ jsonrpc: '2.0', id: Date.now(), method: 'tools/call', params: { name: 'transition_context', arguments: { Phase: phase } } });
+    const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', ...bearerHeader() }, body });
+    const txt = await res.text();
+    log(`transition_context ${phase} -> ${res.status} ${txt}`, res.ok ? 'ok' : 'err');
+  }
 }
 
 /* Branch REST */
