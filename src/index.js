@@ -256,19 +256,44 @@ function openConfirmDeleteModal(kind, ctxId, branchId = '') {
     btnApply.disabled = true;
     try {
       if (kind === 'context') {
-        // Read current phase to aid diagnostics, and prefer org-scoped delete when available
+        // Read details to derive a context-scoped base path from Transports.SSE when available
         let ctxDetails = null;
         try { ctxDetails = await apiFetch(`/ctx/${ctxId}`); } catch {}
         const phase = (ctxDetails?.Phase || ctxDetails?.phase || '').toString().toLowerCase();
+
+        // Preferred: derive /org/{orgId}/ctx/{ctxId} from Transports.SSE
+        let preferredPath = '';
+        const ssePath = (ctxDetails && (ctxDetails.Transports?.SSE || ctxDetails.transports?.sse)) || '';
+        if (ssePath && ssePath.endsWith('/sse')) {
+          preferredPath = ssePath.slice(0, -4); // drop trailing /sse
+        } else if (ORG_ID != null && String(ORG_ID)) {
+          preferredPath = `/org/${String(ORG_ID)}/ctx/${ctxId}`;
+        }
+
         if (phase === 'deployment') {
-          console.log(`[Delete] Context ${ctxId} is in deployment; using org-scoped DELETE to avoid recreation on base path.`);
-          logMessage(`Deleting deployed context ${ctxId} via org-scoped path`, 'info');
+          console.log(`[Delete] Context ${ctxId} is in deployment; trying context-scoped DELETE first (${preferredPath || '/ctx/'+ctxId}).`);
+          logMessage(`Deleting deployed context ${ctxId} via ${preferredPath ? 'context-scoped path' : 'global /ctx path'}`, 'info');
         } else {
-          console.log(`[Delete] Context ${ctxId} phase=${phase || 'unknown'}; proceeding with DELETE`);
+          console.log(`[Delete] Context ${ctxId} phase=${phase || 'unknown'}; attempting DELETE`);
           logMessage(`Deleting context ${ctxId} (phase=${phase || 'unknown'})`, 'info');
         }
-        const path = (typeof ORG_ID === 'string' && ORG_ID) ? `/org/${ORG_ID}/ctx/${ctxId}` : `/ctx/${ctxId}`;
-        await apiFetch(path, { method: 'DELETE' });
+
+        // Try preferred (context-scoped) path first, then fall back to global /ctx/{id}
+        let deleted = false;
+        let lastErr = null;
+        if (preferredPath) {
+          try {
+            await apiFetch(preferredPath, { method: 'DELETE' });
+            deleted = true;
+          } catch (e1) {
+            lastErr = e1;
+            console.log(`[Delete] Preferred path failed (${preferredPath}): ${e1.message}. Falling back to /ctx/${ctxId}`);
+          }
+        }
+        if (!deleted) {
+          await apiFetch(`/ctx/${ctxId}`, { method: 'DELETE' });
+        }
+
         showToast(`Context ${ctxId} deleted`, 'success', 1800);
       } else {
         await apiFetch(`/ctx/${ctxId}/branch/${branchId}`, { method: 'DELETE' });
