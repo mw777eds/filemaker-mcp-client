@@ -63,6 +63,142 @@ async function apiFetch(path, opts = {}) {
 window.apiFetch = apiFetch;
 window.MCP_BASE = MCP_BASE;
 
+/* Overview Matrix helpers (REST-by-id, no reliance on CTX_ID global) */
+function patchContextPhase(ctxId, phase) {
+  return apiFetch(`/ctx/${ctxId}`, { method: 'PATCH', body: JSON.stringify({ Phase: String(phase) }) });
+}
+function createBranchForContext(ctxId) {
+  return apiFetch(`/ctx/${ctxId}/branch`, { method: 'POST', body: JSON.stringify({}) });
+}
+function patchBranchPhaseForContext(ctxId, branchId, phase) {
+  return apiFetch(`/ctx/${ctxId}/branch/${branchId}`, { method: 'PATCH', body: JSON.stringify({ Phase: String(phase) }) });
+}
+
+/* Simple view router */
+let APP_VIEW = 'overview'; // future: 'context', 'branch'
+async function renderApp() {
+  try {
+    if (APP_VIEW === 'overview') {
+      await renderOverviewMatrix();
+    } else {
+      await renderOverviewMatrix();
+    }
+  } catch (e) {
+    logMessage(`Render error: ${e.message}`, 'error');
+  }
+}
+
+/* Overview Matrix (4 columns: Implementation, Evaluation, Maintenance, Deployment) */
+async function renderOverviewMatrix() {
+  const host = document.getElementById('content-area');
+  if (!host) return;
+
+  // Fetch list of contexts
+  const ctxList = await listContexts();
+  const items = Array.isArray(ctxList) ? ctxList : (ctxList?.Data || []);
+  const ids = (items || []).map(c => c?.id || c?.ID || c?.Id).filter(Boolean);
+
+  // Fetch details and branches for each context
+  const details = await Promise.all(ids.map(id => apiFetch(`/ctx/${id}`)));
+  const branches = await Promise.all(ids.map(id => apiFetch(`/ctx/${id}/branch`)));
+
+  const cols = ['implementation', 'evaluation', 'maintenance', 'deployment'];
+  const grid = `
+    <div class="overview-grid">
+      ${cols.map(c => `<div class="phase-col"><div class="phase-header">${c.charAt(0).toUpperCase()+c.slice(1)}</div><div class="phase-body" id="col-${c}"></div></div>`).join('')}
+    </div>
+  `;
+  host.innerHTML = grid;
+
+  details.forEach((ctx, idx) => {
+    const ctxId = ctx?.ID || ctx?.Id || ctx?.id;
+    const phase = (ctx?.Phase || ctx?.phase || '').toString().toLowerCase() || 'unknown';
+    const name = ctx?.Name || 'Context';
+    const inDeployment = phase === 'deployment';
+    const inEvaluation = phase === 'evaluation';
+
+    const card = `
+      <div class="ctx-card">
+        <div class="ctx-title">${name}</div>
+        <div class="ctx-sub">ID: <code>${ctxId}</code></div>
+        <div class="ctx-actions">
+          <button ${inEvaluation ? 'disabled' : ''} onclick="onPromoteContext('${ctxId}','evaluation')">Move to Evaluation</button>
+          <button ${inDeployment ? 'disabled' : ''} onclick="onPromoteContext('${ctxId}','deployment')">Move to Deployment</button>
+        </div>
+        <div class="ctx-actions">
+          <button ${inDeployment ? '' : 'disabled'} onclick="onCreateBranch('${ctxId}')">Create Branch</button>
+        </div>
+      </div>
+      ${renderBranchLine(ctxId, branches[idx])}
+    `;
+    const col = document.getElementById(`col-${phase}`) || document.getElementById('col-implementation');
+    col.insertAdjacentHTML('beforeend', card);
+  });
+}
+
+function renderBranchLine(ctxId, branchPayload) {
+  const arr = Array.isArray(branchPayload) ? branchPayload : (branchPayload?.Data || []);
+  if (!Array.isArray(arr) || !arr.length) return '';
+  // Render first branch for now
+  const b = arr[0];
+  const bId = b?.ID || b?.Id || b?.id;
+  const phase = (b?.Phase || b?.phase || '').toString().toLowerCase();
+  const selId = `branch-phase-${ctxId}-${bId}`;
+  return `
+    <div class="branch-card">
+      <div class="branch-title">Branch</div>
+      <div class="branch-sub">ID: <code>${bId}</code> • <span class="phase-pill phase-${phase}">${phase}</span></div>
+      <div class="branch-actions">
+        <label for="${selId}">Phase</label>
+        <select id="${selId}">
+          <option value="implementation" ${phase==='implementation'?'selected':''}>implementation</option>
+          <option value="evaluation" ${phase==='evaluation'?'selected':''}>evaluation</option>
+        </select>
+        <button onclick="onChangeBranchPhase('${ctxId}','${bId}')">Save</button>
+      </div>
+    </div>
+  `;
+}
+
+/* UI actions exposed */
+window.onPromoteContext = async (ctxId, targetPhase) => {
+  try {
+    await patchContextPhase(ctxId, targetPhase);
+    showToast(`Context ${ctxId} → ${targetPhase}`, 'success', 1500);
+  } catch (e) {
+    showToast(`Failed to move context: ${e.message}`, 'error');
+  } finally {
+    renderApp();
+  }
+};
+window.onCreateBranch = async (ctxId) => {
+  try {
+    const created = await createBranchForContext(ctxId);
+    const newId = created?.ID || created?.Id || created?.id || created?.Branch?.ID || created?.branch?.id;
+    if (newId) {
+      await patchBranchPhaseForContext(ctxId, newId, 'evaluation');
+    }
+    showToast(`Branch created in ${ctxId}`, 'success', 1500);
+  } catch (e) {
+    showToast(`Failed to create branch: ${e.message}`, 'error');
+  } finally {
+    renderApp();
+  }
+};
+window.onChangeBranchPhase = async (ctxId, branchId) => {
+  const sel = document.getElementById(`branch-phase-${ctxId}-${branchId}`);
+  if (!sel) return;
+  const phase = sel.value;
+  try {
+    await patchBranchPhaseForContext(ctxId, branchId, phase);
+    showToast(`Branch ${branchId} → ${phase}`, 'success', 1500);
+  } catch (e) {
+    showToast(`Failed to change branch phase: ${e.message}`, 'error');
+  } finally {
+    renderApp();
+  }
+};
+
 // Global fetch logger — surface 4xx/5xx with URL and body to the Activity Log
 if (!window.__mcpClientFetchWrapped) {
   const __origFetch = window.fetch.bind(window);
@@ -838,6 +974,10 @@ function initializeUI() {
       debugLog('ERROR: content-area element not found');
       return;
     }
+    // New Overview Matrix UI
+    renderApp();
+    updateContextUIIndicators();
+    return;
     contentArea.innerHTML = `
       <div class="management-panel" id="management-panel">
         <div class="tools-section">
