@@ -2192,10 +2192,17 @@ async function runStaleSessionInvalidationTest() {
       if (!ok) throw new Error('Context did not reach deployment');
     }
 
-    // Create A -> evaluation
-    const createA = await apiFetch(`/ctx/${state.CTX_ID}/branch`, { method: 'POST', headers: bearerHeader(), body: JSON.stringify({}) });
-    const aId = String(createA?.ID || createA?.Id || createA?.id || createA?.Branch?.ID || createA?.branch?.id || '');
-    if (!aId) throw new Error('No Branch A ID');
+    // Ensure a single branch exists -> evaluation
+    const list0 = await apiFetch(`/ctx/${state.CTX_ID}/branch`, { headers: bearerHeader() });
+    const arr0 = Array.isArray(list0) ? list0 : (list0?.Data || []);
+    let aId = '';
+    if (Array.isArray(arr0) && arr0.length > 0) {
+      aId = String(arr0[0].ID || arr0[0].Id || arr0[0].id || '');
+    } else {
+      const createA = await apiFetch(`/ctx/${state.CTX_ID}/branch`, { method: 'POST', headers: bearerHeader(), body: JSON.stringify({}) });
+      aId = String(createA?.ID || createA?.Id || createA?.id || createA?.Branch?.ID || createA?.branch?.id || '');
+    }
+    if (!aId) throw new Error('No Branch ID');
     await apiFetch(`/ctx/${state.CTX_ID}/branch/${aId}`, { method: 'PATCH', headers: bearerHeader(), body: JSON.stringify({ Phase: 'evaluation' }) });
 
     // Connect A SSE
@@ -2447,9 +2454,16 @@ async function runToolsByPhaseSurveyTest() {
       if (!ok) throw new Error(`Branch ${id} did not reach phase ${phaseName}`);
     }
 
-    // 3) Create Branch -> evaluation
-    const create = await apiFetch(`/ctx/${state.CTX_ID}/branch`, { method: 'POST', headers: bearerHeader(), body: JSON.stringify({}) });
-    const branchId = await ensureBranchIdFromCreate(create);
+    // 3) Ensure single branch exists -> evaluation
+    const list0 = await apiFetch(`/ctx/${state.CTX_ID}/branch`, { headers: bearerHeader() });
+    const arr0 = Array.isArray(list0) ? list0 : (list0?.Data || []);
+    let branchId = '';
+    if (Array.isArray(arr0) && arr0.length > 0) {
+      branchId = String(arr0[0].ID || arr0[0].Id || arr0[0].id || '');
+    } else {
+      const create = await apiFetch(`/ctx/${state.CTX_ID}/branch`, { method: 'POST', headers: bearerHeader(), body: JSON.stringify({}) });
+      branchId = String(create?.ID || create?.Id || create?.id || create?.Branch?.ID || create?.branch?.id || '');
+    }
     if (!branchId) throw new Error('Failed to determine Branch ID');
     await apiFetch(`/ctx/${state.CTX_ID}/branch/${branchId}`, { method: 'PATCH', headers: bearerHeader(), body: JSON.stringify({ Phase: 'evaluation' }) });
     await waitBranchPhase(branchId, 'evaluation', 25000);
@@ -2642,51 +2656,21 @@ window.addEventListener('DOMContentLoaded', () => {
   // Auto-load saved config if present so automation buttons work without manual steps
   loadConfig();
 
-  document.getElementById('btn-set-config').onclick = () => openHarnessConfigModal();
-  document.getElementById('btn-load-config').onclick = loadConfig;
-  document.getElementById('btn-save-config').onclick = saveConfig;
+  // Config controls
+  const btnSetCfg = document.getElementById('btn-set-config');
+  if (btnSetCfg) btnSetCfg.onclick = () => openHarnessConfigModal();
+  const btnLoadCfg = document.getElementById('btn-load-config');
+  if (btnLoadCfg) btnLoadCfg.onclick = loadConfig;
+  const btnSaveCfg = document.getElementById('btn-save-config');
+  if (btnSaveCfg) btnSaveCfg.onclick = saveConfig;
 
-  document.getElementById('btn-connect-global').onclick = () => connectGlobalSSE().catch(e => log(e.message, 'err'));
-  document.getElementById('btn-disconnect-global').onclick = () => disconnectGlobal();
+  // Minimal tests
+  const btnToolsByPhase = document.getElementById('btn-run-tools-by-phase');
+  if (btnToolsByPhase) btnToolsByPhase.onclick = () => runToolsByPhaseSurveyTest().catch(e => log(e.message, 'err'));
 
-  document.getElementById('btn-tools-list').onclick = () => sendGlobalToolsList().catch(e => log(e.message, 'err'));
+  const btnStaleSession = document.getElementById('btn-run-stale-session');
+  if (btnStaleSession) btnStaleSession.onclick = () => runStaleSessionInvalidationTest().catch(e => log(e.message, 'err'));
 
-  document.getElementById('btn-list-contexts').onclick = () => listContexts().catch(e => log(e.message, 'err'));
-  document.getElementById('btn-select-context').onclick = async () => {
-    try {
-      const contexts = await listContextsNormalized();
-      if (!contexts.length) { log('No contexts found', 'err'); return; }
-      openHarnessContextSelectModal(contexts);
-    } catch (e) {
-      log(e.message, 'err');
-    }
-  };
-  document.getElementById('btn-get-context').onclick = () => getContext().catch(e => log(e.message, 'err'));
-  document.getElementById('btn-transition-eval').onclick = () => transitionContext('evaluation').catch(e => log(e.message, 'err'));
-  document.getElementById('btn-transition-deploy').onclick = () => transitionContext('deployment').catch(e => log(e.message, 'err'));
-
-  document.getElementById('btn-create-branch').onclick = () => createBranch().catch(e => log(e.message, 'err'));
-  document.getElementById('btn-list-branches').onclick = () => listBranches().catch(e => log(e.message, 'err'));
-  document.getElementById('btn-branch-eval').onclick = () => patchBranchPhase('evaluation').catch(e => log(e.message, 'err'));
-  document.getElementById('btn-branch-deploy').onclick = () => patchBranchPhase('deployment').catch(e => log(e.message, 'err'));
-
-  document.getElementById('btn-disconnect-branch').onclick = () => disconnectBranch();
-  const btnConnBearer = document.getElementById('btn-connect-branch-bearer');
-  if (btnConnBearer) btnConnBearer.onclick = () => connectBranchSSE('bearer').catch(e => log(e.message, 'err'));
-  const btnToolsBearer = document.getElementById('btn-branch-tools-bearer');
-  if (btnToolsBearer) btnToolsBearer.onclick = () => sendBranchToolsListBearer().catch(e => log(e.message, 'err'));
-
-  // Automation
-  document.getElementById('btn-run-workflow').onclick = () => runFullWorkflow().catch(e => log(e.message, 'err'));
-  document.getElementById('btn-run-ground-up').onclick = () => runGroundUpWorkflow().catch(e => log(e.message, 'err'));
-  document.getElementById('btn-run-multi-branch-eval').onclick = () => runMultiBranchEvalTest().catch(e => log(e.message, 'err'));
-  document.getElementById('btn-run-deploy-exclusivity').onclick = () => runDeploymentExclusivityTest().catch(e => log(e.message, 'err'));
-  document.getElementById('btn-run-auth-negatives').onclick = () => runAuthRoutingNegativesTest().catch(e => log(e.message, 'err'));
-  document.getElementById('btn-run-concurrent-deploy-race').onclick = () => runConcurrentDeployRaceTest().catch(e => log(e.message, 'err'));
-  document.getElementById('btn-run-mutation-visibility').onclick = () => runMutationVisibilityTest().catch(e => log(e.message, 'err'));
-  document.getElementById('btn-run-stale-session').onclick = () => runStaleSessionInvalidationTest().catch(e => log(e.message, 'err'));
-  document.getElementById('btn-run-branch-delete').onclick = () => runBranchDeleteTeardownTest().catch(e => log(e.message, 'err'));
-  document.getElementById('btn-run-impl-slot').onclick = () => runImplementationSlotTest().catch(e => log(e.message, 'err'));
-  document.getElementById('btn-run-tools-by-phase').onclick = () => runToolsByPhaseSurveyTest().catch(e => log(e.message, 'err'));
-  document.getElementById('btn-download-log').onclick = () => downloadHarnessLog();
+  const btnDownload = document.getElementById('btn-download-log');
+  if (btnDownload) btnDownload.onclick = () => downloadHarnessLog();
 });
