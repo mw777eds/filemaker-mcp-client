@@ -16,7 +16,7 @@ let CTX_ID = null;
 let dragState = { type: null, ctxId: null, branchId: null, phase: null, hasBranch: false };
 
 // DnD debug switch and logger
-const DEBUG_DND = true;
+const DEBUG_DND = false;
 function dndLog(...args) {
   if (DEBUG_DND) console.log('[DND]', ...args);
 }
@@ -536,30 +536,7 @@ async function onDropPhaseCell(event) {
 }
 
 function ensureModeSwitcher() {
-  const bar = document.querySelector('.status-bar');
-  if (!bar || document.getElementById('mode-switcher')) return;
-  const ctr = document.createElement('div');
-  ctr.id = 'mode-switcher';
-  ctr.className = 'mode-switcher';
-  ctr.innerHTML = `
-    <button id="btn-mode-overview" class="mode-btn active">Overview</button>
-    <button id="btn-mode-tools" class="mode-btn">Tools</button>
-  `;
-  bar.appendChild(ctr);
-  const btnOv = document.getElementById('btn-mode-overview');
-  const btnTl = document.getElementById('btn-mode-tools');
-  btnOv.onclick = () => {
-    APP_VIEW = 'overview';
-    btnOv.classList.add('active');
-    btnTl.classList.remove('active');
-    renderApp();
-  };
-  btnTl.onclick = () => {
-    APP_VIEW = 'tools';
-    btnTl.classList.add('active');
-    btnOv.classList.remove('active');
-    initializeUI(); // re-render using existing management panel
-  };
+  // deprecated: top-right Overview/Tools toggle removed
 }
 
 /* Delete confirm modal and REST deletes */
@@ -613,7 +590,7 @@ function openConfirmDeleteModal(kind, ctxId, branchId = '') {
         const phase = (ctxDetails?.Phase || ctxDetails?.phase || '').toString().toLowerCase();
 
         // Always use the global /ctx/{id} DELETE (Bearer auth) — matches Postman behavior
-        console.log(`[Delete] Deleting context ${ctxId} via global /ctx path (phase=${phase || 'unknown'})`);
+        // Deleting context via global /ctx path
         logMessage(`Deleting context ${ctxId} via /ctx/${ctxId}`, 'info');
         await apiFetch(`/ctx/${ctxId}`, { method: 'DELETE' });
 
@@ -1469,8 +1446,8 @@ function initializeUI() {
       debugLog('ERROR: content-area element not found');
       return;
     }
-    // New Overview Matrix UI or Tools panel
-    ensureModeSwitcher();
+    // New Overview Matrix UI or Tools panel (mode switcher removed)
+    // ensureModeSwitcher();
     if (APP_VIEW !== 'tools') {
       renderApp();
       updateContextUIIndicators();
@@ -2209,7 +2186,13 @@ function processToolsResponse(result) {
     // Update tools list UI
     const toolsList = document.getElementById('tools-list');
     if (!toolsList) {
-      logMessage("Error: tools-list element not found in DOM", "error");
+      // Legacy tools panel not mounted; refresh drawer lists if open and exit quietly
+      try {
+        const drawer = document.getElementById('tools-drawer');
+        if (drawer && drawer.classList.contains('open')) {
+          renderToolsListsInDrawer();
+        }
+      } catch {}
       return;
     }
     
@@ -3920,7 +3903,7 @@ window.updateToolFromEditor = updateToolFromEditor;
 window.toggleJSON = toggleJSON;
 window.copyJSON = copyJSON;
 window.filterToolList = filterToolList;
-window.toggleActivityLog = toggleActivityLog;
+/* window.toggleActivityLog = toggleActivityLog; // deprecated: legacy management panel removed */
 window.startContextDrag = startContextDrag;
 window.startBranchDrag = startBranchDrag;
 window.onDragOverPhaseCell = onDragOverPhaseCell;

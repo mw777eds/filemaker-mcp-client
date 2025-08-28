@@ -1847,26 +1847,7 @@ button.secondary:hover {
   margin-top: 8px;
 }
 
-/* Mode switcher */
-.mode-switcher {
-  display: flex;
-  gap: 6px;
-}
-.mode-btn {
-  width: auto;
-  padding: 4px 10px;
-  font-size: 12px;
-  background: #e9ecef;
-  color: #495057;
-  border: 1px solid #ced4da;
-  border-radius: 16px;
-  cursor: pointer;
-}
-.mode-btn.active {
-  background: #495057;
-  color: #ffffff;
-  border-color: #495057;
-}
+/* Mode switcher removed */
 
 /* -------------------- Tools Bottom Drawer (Workspace) -------------------- */
 .tools-drawer {
