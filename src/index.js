@@ -2230,6 +2230,10 @@ function processToolsResponse(result) {
         <div class="category-tools" id="connection-tools">
       `;
       connectionTools.forEach(tool => {
+        const isEnabled = (tool.Enabled !== false);
+        const toggleAttr = tool.ID
+          ? ` oncontextmenu="toggleToolEnabled(event, '${tool.ID}', '${tool.name}', ${isEnabled})" title="Right-click to toggle enabled/disabled"`
+          : '';
         toolsHTML += `
           <div class="tool-item" onclick="showTool('${tool.name}')">
             <div class="tool-header">
@@ -2237,8 +2241,8 @@ function processToolsResponse(result) {
             </div>
             <div class="tool-description">${tool.description || 'No description available'}</div>
             <div class="tool-meta">
-              <span class="tool-enabled ${(tool.Enabled !== false) ? 'enabled' : 'disabled'}">
-                ${(tool.Enabled !== false) ? 'Enabled' : 'Disabled'}
+              <span class="tool-enabled ${isEnabled ? 'enabled' : 'disabled'}"${toggleAttr}>
+                ${isEnabled ? 'Enabled' : 'Disabled'}
               </span>
             </div>
           </div>
