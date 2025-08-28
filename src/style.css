@@ -1459,11 +1459,13 @@ button.secondary:hover {
 /* Toast Notification Styles */
 .toast-container {
   position: fixed;
-  top: 20px;
   right: 20px;
+  bottom: 20px;
   z-index: 10000;
   display: flex;
   flex-direction: column;
+  justify-content: flex-end; /* stack from bottom upward */
+  align-items: flex-end;     /* align toasts to the right edge */
   gap: 8px;
   pointer-events: none;
 }
