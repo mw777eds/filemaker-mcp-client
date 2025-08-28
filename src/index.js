@@ -273,8 +273,8 @@ function drawOverviewGraphs() {
         const br = branchEl.getBoundingClientRect();
         yBranch = (br.top - rowRect.top) + (br.height / 2);
       } else {
-        // Fallback: a reasonable offset below the main line
-        yBranch = Math.min(height - 16, yMain + Math.min(48, height * 0.35));
+        // Fallback: place branch line clearly below main line
+        yBranch = Math.min(height - 16, yMain + 72);
       }
 
       // Path: drop from main to branch Y, travel across phases, then curl back to the main line
