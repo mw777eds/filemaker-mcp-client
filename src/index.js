@@ -123,6 +123,7 @@ async function renderOverviewMatrix() {
     // Normalize this context’s branches
     const rawBranches = Array.isArray(branches[idx]) ? branches[idx] : (branches[idx]?.Data || []);
     const ctxBranches = Array.isArray(rawBranches) ? rawBranches : [];
+    const hasAnyBranch = ctxBranches.length > 0;
     const hasImplBranch = ctxBranches.some(b => String(b?.Phase || b?.phase || '').toLowerCase() === 'implementation');
 
     // Context actions: show only what makes sense
@@ -146,7 +147,6 @@ async function renderOverviewMatrix() {
           <span class="trash-icon" aria-hidden="true">🗑</span>
         </button>
       </div>
-      ${renderBranchLine(ctxId, branches[idx])}
     `;
 
     // Build a per-row grid; only the active phase cell gets the card
@@ -157,7 +157,7 @@ async function renderOverviewMatrix() {
     rowGrid += `</div>`;
 
     body += `
-      <div class="overview-row" data-ctx="${ctxId}" data-phase="${phase}">
+      <div class="overview-row" data-ctx="${ctxId}" data-phase="${phase}" data-has-branch="${hasAnyBranch ? '1' : '0'}">
         <svg class="row-graph" aria-hidden="true"></svg>
         ${rowGrid}
       </div>
@@ -227,32 +227,39 @@ function drawOverviewGraphs() {
       svg.appendChild(dot);
     });
 
-    // Branch connector and track (Git-like) if a branch card exists in this row
-    const branchEl = row.querySelector('.branch-card');
-    if (branchEl) {
-      const br = branchEl.getBoundingClientRect();
-      const branchMidY = (br.top - rowRect.top) + (br.height / 2);
-
+    // Branch track (Git-like) if any branch exists for this context
+    const hasBranch = row.getAttribute('data-has-branch') === '1';
+    if (hasBranch) {
       // Start at the beginning node (Implementation) on the main line
       const xStart = centersX[0]; // Implementation column center
       // Join back at Deployment node on the main line
       const xJoin = centersX[centersX.length - 1]; // Deployment column center
 
-      // Curve radius for smooth 90° corners
+      // Choose a branch Y that sits below the main line and stays inside the row
       const rCurve = 28;
+      const yBranch = Math.min(height - 16, yMain + Math.min(48, height * 0.35));
 
       // Path: down from main to branch Y, then across to join X, then curl up to main
-      // Quarter-curve down at start, horizontal branch track, quarter-curve up at join
       const d =
         `M ${xStart} ${yMain}` +
-        ` C ${xStart} ${yMain + rCurve}, ${xStart} ${branchMidY - rCurve}, ${xStart} ${branchMidY}` +
-        ` L ${xJoin} ${branchMidY}` +
-        ` C ${xJoin} ${branchMidY - rCurve}, ${xJoin} ${yMain + rCurve}, ${xJoin} ${yMain}`;
+        ` C ${xStart} ${yMain + rCurve}, ${xStart} ${yBranch - rCurve}, ${xStart} ${yBranch}` +
+        ` L ${xJoin} ${yBranch}` +
+        ` C ${xJoin} ${yBranch - rCurve}, ${xJoin} ${yMain + rCurve}, ${xJoin} ${yMain}`;
 
       const branchPath = document.createElementNS(ns, 'path');
       branchPath.setAttribute('d', d);
       branchPath.setAttribute('class', 'graph-line-branch');
       svg.appendChild(branchPath);
+
+      // Draw branch nodes at each phase along the branch track
+      centersX.forEach(x => {
+        const n = document.createElementNS(ns, 'circle');
+        n.setAttribute('cx', x);
+        n.setAttribute('cy', yBranch);
+        n.setAttribute('r', 6);
+        n.setAttribute('class', 'graph-node-branch');
+        svg.appendChild(n);
+      });
     }
   });
 
@@ -268,34 +275,8 @@ function drawOverviewGraphs() {
 }
 
 function renderBranchLine(ctxId, branchPayload) {
-  const arr = Array.isArray(branchPayload) ? branchPayload : (branchPayload?.Data || []);
-  if (!Array.isArray(arr) || !arr.length) return '';
-  // Render first branch for now
-  const b = arr[0];
-  const bId = b?.ID || b?.Id || b?.id;
-  const phase = (b?.Phase || b?.phase || '').toString().toLowerCase();
-  const selId = `branch-phase-${ctxId}-${bId}`;
-  return `
-    <div class="branch-card">
-      <div class="branch-header-inline">
-        <div class="branch-title">
-          <span class="branch-arrow" aria-hidden="true">⟶</span>
-          Branch
-        </div>
-        <div class="branch-inline-controls">
-          <label for="${selId}" class="inline-label">Phase</label>
-          <select id="${selId}">
-            <option value="implementation" ${phase==='implementation'?'selected':''}>implementation</option>
-            <option value="evaluation" ${phase==='evaluation'?'selected':''}>evaluation</option>
-          </select>
-          <button onclick="onChangeBranchPhase('${ctxId}','${bId}')">Save</button>
-        </div>
-      </div>
-      <button class="trash-btn" title="Delete branch" onclick="onDeleteBranch('${ctxId}','${bId}')">
-        <span class="trash-icon" aria-hidden="true">🗑</span>
-      </button>
-    </div>
-  `;
+  // Branch card UI removed; branch is now represented by the Git-like track only.
+  return '';
 }
 
 function ensureModeSwitcher() {
