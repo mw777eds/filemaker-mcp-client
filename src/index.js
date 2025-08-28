@@ -1398,12 +1398,12 @@ let maxReconnectAttempts = 5;
 
 // Centralized developer tool names (includes legacy and new names)
 const DEVELOPER_TOOL_NAMES = [
-  'get_user_profile', 'retrieve_profile',
+  'get_user_profile', 'retrieve_profile', 'get_user_teams',
   'get_connections',
   'add_connection',
   'remove_connection',
   'get_connection_based_tools', 'get_tools',
-  'update_connection_based_tool', 'update_tool',
+  'update_connection_based_tool', 'update_tool', 'update_context_team',
   'refresh_connection',
   'preflight_connection',
   'create_static_token',
