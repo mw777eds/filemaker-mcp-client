@@ -188,9 +188,9 @@ async function renderOverviewMatrix() {
         dndLog('render branch card', { parentCtxId: ctxId, branchId: bId, branchPhase, branchDraggable });
         branchCardHtml = `
           <div class="branch-card${branchDraggable ? '' : ' not-draggable'}" data-branch-id="${bId}" ${branchDragAttrs}>
-            <div class="ctx-card-head">MCP Context (Branch)</div>
+            <div class="ctx-card-head" onclick="openToolsDrawer('${bId}')" title="Open tools for this branch">MCP Context (Branch)</div>
             <div class="card-footer">
-              <div class="ctx-id-pill id-pill">${bId}</div>
+              <div class="ctx-id-pill id-pill" onclick="openToolsDrawer('${bId}')" title="Open tools for this branch">${bId}</div>
               <button class="trash-btn" title="Delete branch" onclick="onDeleteBranch('${ctxId}','${bId}')">
                 <span class="trash-icon" aria-hidden="true">🗑</span>
               </button>
@@ -5134,6 +5134,12 @@ async function openToolsDrawer(ctxId) {
       drawer.style.height = `${Math.round(window.innerHeight * 0.6)}px`;
     }
     drawer.classList.add('open');
+
+    // If a context id was provided, make it the active selection for tools
+    if (ctxId) {
+      CTX_ID = String(ctxId);
+      updateContextUIIndicators();
+    }
 
     // Load context details for header and sync CLIENT_PHASE so drawer shows correct tool set
     let summary = 'No Context Selected';
