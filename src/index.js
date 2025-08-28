@@ -161,7 +161,7 @@ async function renderOverviewMatrix() {
     dndLog('render ctx card', { ctxId, phase, hasAnyBranch, ctxDraggable });
     const cardHtml = `
       <div class="ctx-card${ctxDraggable ? '' : ' not-draggable'}" ${ctxDragAttrs}>
-        <div class="ctx-card-head">${name}</div>
+        <div class="ctx-card-head" onclick="openToolsDrawer('${ctxId}')">${name}</div>
         ${actions.length ? `<div class="ctx-actions">${actions.join('')}</div>` : ''}
         <div class="card-footer">
           <div class="ctx-id-pill id-pill">${ctxId}</div>
@@ -4902,3 +4902,170 @@ window.populateUpdateToolForm = populateUpdateToolForm;
 window.loadConnectionToolsForUpdate = loadConnectionToolsForUpdate;
 window.clearUpdateToolForm = clearUpdateToolForm;
 window.executeUpdateTool = executeUpdateTool;
+
+/* -------------------- Tools Bottom Drawer (Workspace) -------------------- */
+function buildToolsDrawerIfNeeded() {
+  if (document.getElementById('tools-drawer')) return;
+
+  const drawer = document.createElement('div');
+  drawer.id = 'tools-drawer';
+  drawer.className = 'tools-drawer';
+  drawer.innerHTML = `
+    <div class="drawer-handle" id="tools-drawer-handle" title="Drag to resize">
+      <div class="drawer-grip"></div>
+    </div>
+    <div class="drawer-header">
+      <div class="ctx-summary" id="tools-drawer-summary">No Context Selected</div>
+      <button class="secondary" style="width:auto" onclick="closeToolsDrawer()">Close</button>
+    </div>
+    <div class="drawer-content">
+      <div class="drawer-top">
+        <div class="drawer-tools-grid">
+          <div class="drawer-tools-group">
+            <div class="drawer-tools-heading">Developer Tools</div>
+            <div class="drawer-tools-list" id="drawer-dev-tools"></div>
+          </div>
+          <div class="drawer-tools-group">
+            <div class="drawer-tools-heading">Connection Tools</div>
+            <div class="drawer-tools-list" id="drawer-conn-tools"></div>
+          </div>
+        </div>
+      </div>
+      <div class="drawer-inspector" id="drawer-inspector">
+        <div class="no-selection" style="color:#6c757d;font-size:12px;">Select a tool to view details</div>
+      </div>
+    </div>
+  `;
+  document.body.appendChild(drawer);
+
+  // Resizing via handle
+  const handle = drawer.querySelector('#tools-drawer-handle');
+  let startY = 0;
+  let startH = 0;
+  let dragging = false;
+
+  function onMove(e) {
+    if (!dragging) return;
+    const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+    const delta = startY - clientY;
+    let newH = Math.min(window.innerHeight, Math.max(220, startH + delta));
+    drawer.style.height = `${newH}px`;
+  }
+  function onUp() {
+    if (!dragging) return;
+    dragging = false;
+    document.removeEventListener('mousemove', onMove);
+    document.removeEventListener('mouseup', onUp);
+    document.removeEventListener('touchmove', onMove);
+    document.removeEventListener('touchend', onUp);
+    // Close if too small
+    const h = drawer.getBoundingClientRect().height;
+    if (h < 240) {
+      closeToolsDrawer();
+    }
+    document.body.style.userSelect = '';
+    document.body.style.cursor = '';
+  }
+  function onDown(e) {
+    dragging = true;
+    startY = e.touches ? e.touches[0].clientY : e.clientY;
+    startH = drawer.getBoundingClientRect().height;
+    document.addEventListener('mousemove', onMove);
+    document.addEventListener('mouseup', onUp);
+    document.addEventListener('touchmove', onMove, { passive: false });
+    document.addEventListener('touchend', onUp);
+    document.body.style.userSelect = 'none';
+    document.body.style.cursor = 'ns-resize';
+    e.preventDefault();
+  }
+  handle.addEventListener('mousedown', onDown);
+  handle.addEventListener('touchstart', onDown, { passive: false });
+}
+
+async function openToolsDrawer(ctxId) {
+  try {
+    buildToolsDrawerIfNeeded();
+    const drawer = document.getElementById('tools-drawer');
+    if (!drawer) return;
+    // Default height
+    if (!drawer.style.height) {
+      drawer.style.height = `${Math.round(window.innerHeight * 0.6)}px`;
+    }
+    drawer.classList.add('open');
+
+    // Load context details for header
+    let summary = 'No Context Selected';
+    if (ctxId) {
+      try {
+        const data = await apiFetch(`/ctx/${ctxId}`);
+        const phase = extractPhaseFromObject(data) || 'unknown';
+        const name = data?.Name || 'MCP Context';
+        summary = `${name} (ID: ${ctxId}) • Phase: ${phase}`;
+      } catch {
+        summary = `MCP Context (ID: ${ctxId})`;
+      }
+    }
+    const headerEl = document.getElementById('tools-drawer-summary');
+    if (headerEl) headerEl.textContent = summary;
+
+    // Render tools lists (developer vs connection)
+    renderToolsListsInDrawer();
+    // Clear previous inspector content
+    const insp = document.getElementById('drawer-inspector');
+    if (insp) insp.innerHTML = `<div class="no-selection" style="color:#6c757d;font-size:12px;">Select a tool to view details</div>`;
+  } catch (e) {
+    showToast(`Failed to open drawer: ${e.message}`, 'error');
+  }
+}
+
+function closeToolsDrawer() {
+  const drawer = document.getElementById('tools-drawer');
+  if (drawer) {
+    drawer.classList.remove('open');
+  }
+}
+
+function renderToolsListsInDrawer() {
+  const devEl = document.getElementById('drawer-dev-tools');
+  const conEl = document.getElementById('drawer-conn-tools');
+  if (!devEl || !conEl) return;
+
+  const all = Array.isArray(discoveredTools) ? discoveredTools : [];
+  const developerTools = all.filter(t => DEVELOPER_TOOL_NAMES.includes(t.name || t.Name))
+                            .sort((a,b) => (a.name||a.Name).localeCompare(b.name||b.Name));
+  const connectionTools = all.filter(t => !DEVELOPER_TOOL_NAMES.includes(t.name || t.Name))
+                             .sort((a,b) => (a.name||a.Name).localeCompare(b.name||b.Name));
+
+  const pill = (tool, kind) => {
+    const name = tool.name || tool.Name;
+    const enabled = (tool.Enabled !== false);
+    const nEsc = String(name).replace(/'/g, "\\'");
+    const cls = `tool-pill ${kind} ${enabled ? 'enabled' : 'disabled'}`;
+    return `<button class="${cls}" title="${name}" onclick="showToolInDrawer('${nEsc}')">${name}</button>`;
+  };
+
+  devEl.innerHTML = developerTools.map(t => pill(t, 'dev')).join('') || '<div class="no-tools" style="padding:6px 0;">No developer tools</div>';
+  conEl.innerHTML = connectionTools.map(t => pill(t, 'conn')).join('') || '<div class="no-tools" style="padding:6px 0;">No connection tools</div>';
+}
+
+function showToolInDrawer(toolName) {
+  const tool = (discoveredTools || []).find(t => (t.name === toolName || t.Name === toolName));
+  const insp = document.getElementById('drawer-inspector');
+  if (!insp) return;
+  if (!tool) {
+    insp.innerHTML = `<div class="result-error">Tool not found: ${toolName}</div>`;
+    return;
+  }
+  // Reuse existing generator for consistent layout
+  insp.innerHTML = generateToolForm({
+    ...tool,
+    name: tool.name || tool.Name,
+    description: tool.description || tool.Description || ''
+  });
+}
+
+// Expose globally for interactions
+window.openToolsDrawer = openToolsDrawer;
+window.closeToolsDrawer = closeToolsDrawer;
+window.showToolInDrawer = showToolInDrawer;
+window.renderToolsListsInDrawer = renderToolsListsInDrawer;
