@@ -5320,32 +5320,50 @@ function onInspectorDrop(event) {
 /* Toggle enable/disable for a connection tool via right-click on a pill */
 async function toggleDrawerToolEnabled(event, toolName) {
   try { event.preventDefault(); event.stopPropagation(); } catch {}
-  let tool = (discoveredTools || []).find(t => (t.name === toolName || t.Name === toolName));
-  if (!tool) {
-    showToast('Tool not found', 'error', 1500);
-    return;
-  }
-  // Only allow toggling for connection tools (non-developer)
-  if (DEVELOPER_TOOL_NAMES.includes(tool.name || tool.Name)) {
+  const name = String(toolName);
+
+  // Prefer the drawer-scoped tool set (context-scoped), fall back to global discoveredTools
+  let dataset = (Array.isArray(drawerTools) && drawerTools.length) ? drawerTools : (discoveredTools || []);
+  let tool = dataset.find(t => (t.name === name || t.Name === name));
+
+  if (tool && DEVELOPER_TOOL_NAMES.includes(tool.name || tool.Name)) {
     showToast('Developer tools cannot be toggled here', 'info', 1500);
     return;
   }
 
-  // If ID is missing, fetch complete tool list and merge to obtain IDs/Enabled flags
-  if (!tool.ID) {
+  // Ensure we have an ID; if missing, load the complete list in the drawer session first, then globally
+  if (!tool || !tool.ID) {
     try {
-      const res = await callToolAndWait('get_connection_based_tools', {});
-      const contentArr = res?.result?.content || [];
-      const textItem = Array.isArray(contentArr) ? contentArr.find(x => x && x.type === 'text' && x.text) : null;
-      if (textItem && textItem.text) {
-        const parsedTools = JSON.parse(textItem.text);
-        if (Array.isArray(parsedTools)) {
-          discoveredTools = mergeToolLists(discoveredTools || [], parsedTools);
-          tool = (discoveredTools || []).find(t => (t.name === toolName || t.Name === toolName));
+      if (drawerSession && drawerSession.id) {
+        const full = await callDrawerTool('get_connection_based_tools', {});
+        const contentArr = full?.result?.content || [];
+        const textItem = Array.isArray(contentArr) ? contentArr.find(x => x && x.type === 'text' && x.text) : null;
+        if (textItem?.text) {
+          const parsed = JSON.parse(textItem.text);
+          if (Array.isArray(parsed)) {
+            drawerTools = mergeToolLists(drawerTools || [], parsed);
+            dataset = drawerTools;
+            tool = dataset.find(t => (t.name === name || t.Name === name));
+          }
+        }
+      }
+      if ((!tool || !tool.ID) && currentSessionId) {
+        const res = await callToolAndWait('get_connection_based_tools', {});
+        const arr = res?.result?.content || [];
+        const txt = Array.isArray(arr) ? arr.find(x => x && x.type === 'text' && x.text) : null;
+        if (txt?.text) {
+          const parsed = JSON.parse(txt.text);
+          if (Array.isArray(parsed)) {
+            discoveredTools = mergeToolLists(discoveredTools || [], parsed);
+            if (!tool) {
+              dataset = (Array.isArray(drawerTools) && drawerTools.length) ? drawerTools : (discoveredTools || []);
+              tool = (discoveredTools || []).find(t => (t.name === name || t.Name === name));
+            }
+          }
         }
       }
     } catch (e) {
-      // ignore; will error below if still no ID
+      // ignore; fall through to ID check
     }
   }
 
@@ -5354,27 +5372,32 @@ async function toggleDrawerToolEnabled(event, toolName) {
     return;
   }
 
-  const currentlyEnabled = tool.Enabled !== false;
-  const newEnabled = !currentlyEnabled;
+  const newEnabled = !(tool.Enabled !== false);
 
-  // Update server (silent) and local cache
+  // Update server using drawer session if available; otherwise use global session
   try {
-    await callToolSilently('update_connection_based_tool', { ID: tool.ID, Enabled: newEnabled });
+    if (drawerSession && drawerSession.id) {
+      await callDrawerTool('update_connection_based_tool', { ID: tool.ID, Enabled: newEnabled });
+    } else {
+      await callToolSilently('update_connection_based_tool', { ID: tool.ID, Enabled: newEnabled });
+    }
   } catch (e) {
-    // Even if silent call errors, keep UI responsive but notify user
     showToast(`Toggle failed: ${e.message}`, 'error', 2000);
     return;
   }
 
-  // Update local caches
-  const idx = (discoveredTools || []).findIndex(t => (t.ID && t.ID === tool.ID) || ((t.name || t.Name) === (tool.name || tool.Name)));
-  if (idx >= 0) discoveredTools[idx].Enabled = newEnabled;
-  const dIdx = (drawerTools || []).findIndex(t => (t.ID && t.ID === tool.ID) || ((t.name || t.Name) === (tool.name || tool.Name)));
-  if (dIdx >= 0) drawerTools[dIdx].Enabled = newEnabled;
+  // Update local caches (both global and drawer sets if present)
+  const updateCache = (arr) => {
+    if (!Array.isArray(arr)) return;
+    const i = arr.findIndex(t => (t.ID && t.ID === tool.ID) || ((t.name || t.Name) === (tool.name || tool.Name)));
+    if (i >= 0) arr[i].Enabled = newEnabled;
+  };
+  updateCache(discoveredTools);
+  updateCache(drawerTools);
 
-  // Update pill classes
+  // Update pill classes (visual feedback)
   try {
-    const selector = `.drawer-tools-list .tool-pill[data-name="${CSS.escape(toolName)}"]`;
+    const selector = `.drawer-tools-list .tool-pill[data-name="${CSS.escape(name)}"]`;
     const pill = document.querySelector(selector);
     if (pill) {
       pill.classList.toggle('enabled', newEnabled);
@@ -5382,7 +5405,7 @@ async function toggleDrawerToolEnabled(event, toolName) {
     }
   } catch {}
 
-  showToast(`${toolName} ${newEnabled ? 'enabled' : 'disabled'}`, 'success', 1200);
+  showToast(`${name} ${newEnabled ? 'enabled' : 'disabled'}`, 'success', 1200);
 }
 
 /* Drawer-scoped session helpers: context-specific SSE and tool calls */
