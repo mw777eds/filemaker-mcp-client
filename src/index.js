@@ -1387,6 +1387,10 @@ window.loadAndShowContextDetails = loadAndShowContextDetails;
 let discoveredTools = [];
 let fmToolsData = []; // Store FileMaker tools data
 let currentSessionId = null;
+// Drawer-scoped session and tools (context-specific)
+let drawerSession = null; // { ctxId, id, reader, authHeader, pending: Map, sseUrl }
+let drawerTools = [];
+let drawerCompleteToolsLoaded = false;
 let pendingToolRequests = new Map(); // Track pending tool execution requests
 let keepAliveInterval = null;
 let reconnectAttempts = 0;
@@ -5144,11 +5148,12 @@ async function openToolsDrawer(ctxId) {
     // Load context details for header and sync CLIENT_PHASE so drawer shows correct tool set
     let summary = 'No Context Selected';
     let drawerPhase = (CLIENT_PHASE || '').toLowerCase();
+    let ctxDetails = null;
     if (ctxId) {
       try {
-        const data = await apiFetch(`/ctx/${ctxId}`);
-        const phase = (extractPhaseFromObject(data) || 'unknown').toLowerCase();
-        const name = data?.Name || 'MCP Context';
+        ctxDetails = await apiFetch(`/ctx/${ctxId}`);
+        const phase = (extractPhaseFromObject(ctxDetails) || 'unknown').toLowerCase();
+        const name = ctxDetails?.Name || 'MCP Context';
         summary = `${name} (ID: ${ctxId}) • Phase: ${phase}`;
         // Sync global CLIENT_PHASE so Implementation shows disabled tools
         if (phase && phase !== (CLIENT_PHASE || '').toLowerCase()) {
@@ -5163,23 +5168,9 @@ async function openToolsDrawer(ctxId) {
     const headerEl = document.getElementById('tools-drawer-summary');
     if (headerEl) headerEl.textContent = summary;
 
-    // If in Implementation and we don't yet have the complete list (incl. disabled), fetch it now and merge
-    if (drawerPhase === 'implementation' && !window.__completeToolsLoaded) {
-      try {
-        const res = await callToolAndWait('get_connection_based_tools', {});
-        const contentArr = res?.result?.content || [];
-        const textItem = Array.isArray(contentArr) ? contentArr.find(x => x && x.type === 'text' && x.text) : null;
-        if (textItem && textItem.text) {
-          const parsedTools = JSON.parse(textItem.text);
-          if (Array.isArray(parsedTools)) {
-            discoveredTools = mergeToolLists(discoveredTools || [], parsedTools);
-            window.__completeToolsLoaded = true;
-          }
-        }
-      } catch (e) {
-        // no-op; drawer will still render enabled tools only
-      }
-    }
+    // Establish context-scoped drawer session and load tools for this context
+    await ensureDrawerSessionForContext(ctxDetails || {}, ctxId);
+    await discoverToolsInDrawer(drawerPhase);
 
     // Render tools lists (developer vs connection)
     renderToolsListsInDrawer();
@@ -5197,6 +5188,11 @@ function closeToolsDrawer() {
   if (drawer) {
     drawer.classList.remove('open');
   }
+  // Close any drawer-scoped SSE session and reset drawer tools
+  try { if (drawerSession && drawerSession.reader) drawerSession.reader.cancel(); } catch {}
+  drawerSession = null;
+  drawerTools = [];
+  drawerCompleteToolsLoaded = false;
 }
 
 function renderToolsListsInDrawer() {
@@ -5204,17 +5200,14 @@ function renderToolsListsInDrawer() {
   const conEl = document.getElementById('drawer-conn-tools');
   if (!devEl || !conEl) return;
 
-  const all = Array.isArray(discoveredTools) ? discoveredTools : [];
+  const all = (Array.isArray(drawerTools) && drawerTools.length) ? drawerTools : (Array.isArray(discoveredTools) ? discoveredTools : []);
   const developerTools = all.filter(t => DEVELOPER_TOOL_NAMES.includes(t.name || t.Name))
                             .sort((a,b) => (a.name||a.Name).localeCompare(b.name||b.Name));
   const allConnectionTools = all.filter(t => !DEVELOPER_TOOL_NAMES.includes(t.name || t.Name))
                                 .sort((a,b) => (a.name||a.Name).localeCompare(b.name||b.Name));
   // Show all connection tools (enabled + disabled) only in Implementation; otherwise only enabled
   const showAllConn = (CLIENT_PHASE || '').toLowerCase() === 'implementation';
-  // If we need all tools and haven't loaded the complete list yet, request it now; drawer will refresh on response
-  if (showAllConn && !window.__completeToolsLoaded) {
-    try { callGetToolsForComplete(); } catch (e) {}
-  }
+  // Drawer loads the complete list via drawer-scoped session when needed
   const connectionTools = showAllConn ? allConnectionTools : allConnectionTools.filter(t => t.Enabled !== false);
 
   const pill = (tool, kind) => {
@@ -5232,7 +5225,8 @@ function renderToolsListsInDrawer() {
 }
 
 function showToolInDrawer(toolName) {
-  const tool = (discoveredTools || []).find(t => (t.name === toolName || t.Name === toolName));
+  const dataset = (Array.isArray(drawerTools) && drawerTools.length) ? drawerTools : (discoveredTools || []);
+  const tool = dataset.find(t => (t.name === toolName || t.Name === toolName));
   const insp = document.getElementById('drawer-inspector');
   if (!insp) return;
   if (!tool) {
@@ -5372,9 +5366,11 @@ async function toggleDrawerToolEnabled(event, toolName) {
     return;
   }
 
-  // Update local cache
+  // Update local caches
   const idx = (discoveredTools || []).findIndex(t => (t.ID && t.ID === tool.ID) || ((t.name || t.Name) === (tool.name || tool.Name)));
   if (idx >= 0) discoveredTools[idx].Enabled = newEnabled;
+  const dIdx = (drawerTools || []).findIndex(t => (t.ID && t.ID === tool.ID) || ((t.name || t.Name) === (tool.name || tool.Name)));
+  if (dIdx >= 0) drawerTools[dIdx].Enabled = newEnabled;
 
   // Update pill classes
   try {
@@ -5387,6 +5383,194 @@ async function toggleDrawerToolEnabled(event, toolName) {
   } catch {}
 
   showToast(`${toolName} ${newEnabled ? 'enabled' : 'disabled'}`, 'success', 1200);
+}
+
+/* Drawer-scoped session helpers: context-specific SSE and tool calls */
+async function ensureDrawerSessionForContext(ctxDetails, ctxId) {
+  const ssePath = (ctxDetails && (ctxDetails.Transports?.SSE || ctxDetails.transports?.sse)) || '';
+  const token = (ctxDetails && (ctxDetails.StaticToken || ctxDetails.staticToken)) || '';
+  if (!ssePath || !token) {
+    // No context-scoped transport; fall back to global tools
+    drawerSession = null;
+    drawerTools = [];
+    drawerCompleteToolsLoaded = false;
+    return false;
+  }
+
+  const fullSseUrl = `${MCP_BASE()}${ssePath}`;
+  // Reuse existing drawer session if it's already for this context/SSE
+  if (drawerSession && drawerSession.ctxId === String(ctxId) && drawerSession.sseUrl === fullSseUrl) {
+    return true;
+  }
+
+  // Close any existing session first
+  await (async () => { try { if (drawerSession && drawerSession.reader) await drawerSession.reader.cancel(); } catch {} })();
+  drawerSession = null;
+  drawerTools = [];
+  drawerCompleteToolsLoaded = false;
+
+  // Open SSE for this context with Static token
+  const resp = await fetch(fullSseUrl, {
+    method: 'GET',
+    headers: {
+      'Accept': 'text/event-stream',
+      'Cache-Control': 'no-cache',
+      'Authorization': `Static ${token}`
+    }
+  });
+  if (!resp.ok) {
+    throw new Error(`Drawer SSE failed: HTTP ${resp.status}`);
+  }
+
+  const reader = resp.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = '';
+  drawerSession = {
+    ctxId: String(ctxId),
+    id: null,
+    reader,
+    authHeader: { Authorization: `Static ${token}` },
+    pending: new Map(),
+    sseUrl: fullSseUrl
+  };
+
+  // Start background read loop to capture sessionId and resolve RPCs
+  (async () => {
+    try {
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+        const lines = buffer.split('\n');
+        buffer = lines.pop() || '';
+        for (const line of lines) {
+          if (!line.startsWith('data: ')) continue;
+          const data = line.slice(6);
+          if (data.includes('/messages?sessionId=')) {
+            const m = data.match(/\/messages\?sessionId=([^"\s]+)/);
+            if (m && !drawerSession.id) {
+              drawerSession.id = m[1].trim();
+            }
+            continue;
+          }
+          try {
+            const json = JSON.parse(data);
+            const rid = json && json.id;
+            if (rid && drawerSession.pending.has(rid)) {
+              const { resolve, reject } = drawerSession.pending.get(rid) || {};
+              drawerSession.pending.delete(rid);
+              if (json.error) reject && reject(json);
+              else resolve && resolve(json);
+            }
+          } catch {
+            // ignore non-JSON messages
+          }
+        }
+      }
+    } catch {
+      // reader ended/errored; session will be closed by caller
+    }
+  })();
+
+  // Wait briefly for sessionId
+  const ok = await new Promise(resolve => {
+    const start = Date.now();
+    const timer = setInterval(() => {
+      if (drawerSession && drawerSession.id) {
+        clearInterval(timer);
+        resolve(true);
+      } else if (Date.now() - start > 8000) {
+        clearInterval(timer);
+        resolve(false);
+      }
+    }, 50);
+  });
+  if (!ok) throw new Error('Drawer sessionId not received');
+  return true;
+}
+
+function drawerMessagesUrl() {
+  if (!drawerSession || !drawerSession.id) throw new Error('No drawer session');
+  return `${MCP_BASE()}/messages?sessionId=${drawerSession.id}`;
+}
+
+function postDrawerRPC(request) {
+  if (!drawerSession || !drawerSession.id) return Promise.reject(new Error('No drawer session'));
+  return new Promise((resolve, reject) => {
+    drawerSession.pending.set(request.id, { resolve, reject });
+    fetch(drawerMessagesUrl(), {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': drawerSession.authHeader.Authorization,
+        'Accept': 'application/json'
+      },
+      body: JSON.stringify(request)
+    })
+    .then(res => res.text())
+    .then(text => {
+      if (text !== 'Accepted') {
+        drawerSession.pending.delete(request.id);
+        reject(new Error(`Unexpected response: ${text}`));
+      }
+    })
+    .catch(err => {
+      drawerSession.pending.delete(request.id);
+      reject(err);
+    });
+  });
+}
+
+function callDrawerMethod(method, params = {}) {
+  const id = Date.now() + Math.floor(Math.random() * 1000);
+  const rpc = { jsonrpc: '2.0', id, method, params };
+  return postDrawerRPC(rpc);
+}
+
+function callDrawerTool(toolName, args = {}) {
+  const id = Date.now() + Math.floor(Math.random() * 1000);
+  const rpc = { jsonrpc: '2.0', id, method: 'tools/call', params: { name: toolName, arguments: args } };
+  return postDrawerRPC(rpc);
+}
+
+async function discoverToolsInDrawer(phase = '') {
+  if (!drawerSession || !drawerSession.id) {
+    drawerTools = [];
+    drawerCompleteToolsLoaded = false;
+    return;
+  }
+  try {
+    const listResp = await callDrawerMethod('tools/list', {});
+    const tools = (listResp?.result?.tools) || [];
+    drawerTools = tools;
+
+    // In Implementation, also load the complete connection tool list (incl. disabled)
+    if ((phase || '').toLowerCase() === 'implementation') {
+      try {
+        const full = await callDrawerTool('get_connection_based_tools', {});
+        const contentArr = full?.result?.content || [];
+        const textItem = Array.isArray(contentArr) ? contentArr.find(x => x && x.type === 'text' && x.text) : null;
+        if (textItem && textItem.text) {
+          const parsedTools = JSON.parse(textItem.text);
+          if (Array.isArray(parsedTools)) {
+            drawerTools = mergeToolLists(drawerTools, parsedTools);
+            drawerCompleteToolsLoaded = true;
+          }
+        }
+      } catch {
+        // keep partial list
+      }
+    }
+  } catch {
+    // ignore errors; drawerTools remains as-is
+  }
+}
+
+async function closeDrawerSession() {
+  try { if (drawerSession && drawerSession.reader) await drawerSession.reader.cancel(); } catch {}
+  drawerSession = null;
+  drawerTools = [];
+  drawerCompleteToolsLoaded = false;
 }
 
 // Expose globally for interactions
