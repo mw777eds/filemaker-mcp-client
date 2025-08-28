@@ -4923,15 +4923,15 @@ function buildToolsDrawerIfNeeded() {
         <div class="drawer-tools-grid">
           <div class="drawer-tools-group">
             <div class="drawer-tools-heading">Developer Tools</div>
-            <div class="drawer-tools-list" id="drawer-dev-tools"></div>
+            <div class="drawer-tools-list drawer-drop-target" id="drawer-dev-tools" ondragover="onToolListDragOver(event)" ondragleave="onToolListDragLeave(event)" ondrop="onToolListDrop(event,'dev')"></div>
           </div>
           <div class="drawer-tools-group">
             <div class="drawer-tools-heading">Connection Tools</div>
-            <div class="drawer-tools-list" id="drawer-conn-tools"></div>
+            <div class="drawer-tools-list drawer-drop-target" id="drawer-conn-tools" ondragover="onToolListDragOver(event)" ondragleave="onToolListDragLeave(event)" ondrop="onToolListDrop(event,'conn')"></div>
           </div>
         </div>
       </div>
-      <div class="drawer-inspector" id="drawer-inspector">
+      <div class="drawer-inspector drawer-drop-target" id="drawer-inspector" ondragover="onInspectorDragOver(event)" ondragleave="onInspectorDragLeave(event)" ondrop="onInspectorDrop(event)">
         <div class="no-selection" style="color:#6c757d;font-size:12px;">Select a tool to view details</div>
       </div>
     </div>
@@ -5041,7 +5041,8 @@ function renderToolsListsInDrawer() {
     const enabled = (tool.Enabled !== false);
     const nEsc = String(name).replace(/'/g, "\\'");
     const cls = `tool-pill ${kind} ${enabled ? 'enabled' : 'disabled'}`;
-    return `<button class="${cls}" title="${name}" onclick="showToolInDrawer('${nEsc}')">${name}</button>`;
+    const grp = kind === 'dev' ? 'dev' : 'conn';
+    return `<button class="${cls}" title="${name}" data-name="${nEsc}" draggable="true" ondragstart="onToolPillDragStart(event,'${grp}','${nEsc}')" onclick="showToolInDrawer('${nEsc}')">${name}</button>`;
   };
 
   devEl.innerHTML = developerTools.map(t => pill(t, 'dev')).join('') || '<div class="no-tools" style="padding:6px 0;">No developer tools</div>';
@@ -5062,6 +5063,82 @@ function showToolInDrawer(toolName) {
     name: tool.name || tool.Name,
     description: tool.description || tool.Description || ''
   });
+
+  // Highlight selected pill in either list
+  try {
+    const tname = tool.name || tool.Name || toolName;
+    document.querySelectorAll('.tool-pill.selected').forEach(el => el.classList.remove('selected'));
+    const selector = `.drawer-tools-list .tool-pill[data-name="${CSS.escape(tname)}"]`;
+    const pill = document.querySelector(selector);
+    if (pill) pill.classList.add('selected');
+  } catch {}
+}
+
+/* Drawer DnD handlers for tool pills */
+let drawerDrag = { toolName: '', from: '' };
+
+function onToolPillDragStart(event, fromGroup, toolName) {
+  drawerDrag = { toolName, from: fromGroup };
+  try {
+    event.dataTransfer.setData('text/plain', toolName);
+    event.dataTransfer.effectAllowed = 'move';
+  } catch {}
+}
+
+function onToolListDragOver(event) {
+  event.preventDefault();
+  const el = event.currentTarget;
+  if (el && el.classList) el.classList.add('drag-over');
+  try { event.dataTransfer.dropEffect = 'move'; } catch {}
+}
+
+function onToolListDragLeave(event) {
+  const el = event.currentTarget;
+  if (el && el.classList) el.classList.remove('drag-over');
+}
+
+function onToolListDrop(event, targetGroup) {
+  event.preventDefault();
+  const el = event.currentTarget;
+  if (el && el.classList) el.classList.remove('drag-over');
+
+  const name = drawerDrag.toolName || (event.dataTransfer && event.dataTransfer.getData('text/plain')) || '';
+  if (!name) return;
+
+  // Move pill element visually to the target list
+  const pill = document.querySelector(`.drawer-tools-list .tool-pill[data-name="${CSS.escape(name)}"]`);
+  if (pill && el) {
+    el.appendChild(pill);
+  }
+  // Keep the selection highlight
+  document.querySelectorAll('.tool-pill.selected').forEach(p => p.classList.remove('selected'));
+  if (pill) pill.classList.add('selected');
+
+  drawerDrag = { toolName: '', from: '' };
+}
+
+function onInspectorDragOver(event) {
+  event.preventDefault();
+  const el = event.currentTarget;
+  if (el && el.classList) el.classList.add('drag-over');
+  try { event.dataTransfer.dropEffect = 'copy'; } catch {}
+}
+
+function onInspectorDragLeave(event) {
+  const el = event.currentTarget;
+  if (el && el.classList) el.classList.remove('drag-over');
+}
+
+function onInspectorDrop(event) {
+  event.preventDefault();
+  const el = event.currentTarget;
+  if (el && el.classList) el.classList.remove('drag-over');
+
+  const name = drawerDrag.toolName || (event.dataTransfer && event.dataTransfer.getData('text/plain')) || '';
+  if (name) {
+    showToolInDrawer(name);
+  }
+  drawerDrag = { toolName: '', from: '' };
 }
 
 // Expose globally for interactions
@@ -5069,3 +5146,10 @@ window.openToolsDrawer = openToolsDrawer;
 window.closeToolsDrawer = closeToolsDrawer;
 window.showToolInDrawer = showToolInDrawer;
 window.renderToolsListsInDrawer = renderToolsListsInDrawer;
+window.onToolPillDragStart = onToolPillDragStart;
+window.onToolListDragOver = onToolListDragOver;
+window.onToolListDragLeave = onToolListDragLeave;
+window.onToolListDrop = onToolListDrop;
+window.onInspectorDragOver = onInspectorDragOver;
+window.onInspectorDragLeave = onInspectorDragLeave;
+window.onInspectorDrop = onInspectorDrop;

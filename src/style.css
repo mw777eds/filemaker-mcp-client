@@ -1955,8 +1955,9 @@ button.secondary:hover {
   flex-wrap: wrap;
   gap: 6px;
   overflow-y: auto;
-  max-height: 56px; /* ~1.5 rows of ~36px pills */
   padding-right: 4px;
+  flex: 1;         /* stretch with the section */
+  min-height: 0;   /* allow inner scroll */
 }
 .tool-pill {
   border: none;
@@ -1966,14 +1967,17 @@ button.secondary:hover {
   line-height: 1;
   cursor: pointer;
   white-space: nowrap;
+  width: auto;            /* override global button width:100% */
+  display: inline-flex;   /* size to text so multiple can fit per row */
+  align-items: center;
 }
 .tool-pill.dev.enabled {
   background: #88A9C3;
   color: #ffffff;
 }
 .tool-pill.conn.enabled {
-  background: #E3EBF2;
-  color: #2b4257;
+  background: #E3EBF2;   /* Implementation header background */
+  color: #88a9c3;        /* Implementation header text color */
 }
 .tool-pill.disabled {
   background: #F8D7DA;
@@ -1986,4 +1990,17 @@ button.secondary:hover {
   border-radius: 6px;
   padding: 8px;
   overflow: auto;
+}
+
+/* Selected pill = same color as Deployment header */
+.tool-pill.selected {
+  background: #2b4257 !important; /* Deployment header background */
+  color: #ffffff !important;
+}
+
+/* Drag-over highlighting for drop targets */
+.drawer-tools-list.drag-over,
+.drawer-inspector.drag-over {
+  outline: 2px dashed #88A9C3;
+  outline-offset: -4px;
 }
