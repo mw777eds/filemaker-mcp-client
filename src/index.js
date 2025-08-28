@@ -149,7 +149,7 @@ async function renderOverviewMatrix() {
     if (phase === 'evaluation') {
       actions.push(`<button onclick="onPromoteContext('${ctxId}','deployment')">Move to Deployment</button>`);
     }
-    if (phase === 'deployment' && !hasImplBranch) {
+    if (phase === 'deployment' && !hasAnyBranch) {
       actions.push(`<button onclick="onCreateBranch('${ctxId}')">Create Branch</button>`);
     }
 
@@ -490,7 +490,7 @@ window.onCreateBranch = async (ctxId) => {
     const created = await createBranchForContext(ctxId);
     const newId = created?.ID || created?.Id || created?.id || created?.Branch?.ID || created?.branch?.id;
     if (newId) {
-      await patchBranchPhaseForContext(ctxId, newId, 'evaluation');
+      await patchBranchPhaseForContext(ctxId, newId, 'implementation');
     }
     showToast(`Branch created in ${ctxId}`, 'success', 1500);
   } catch (e) {
