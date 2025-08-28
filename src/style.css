@@ -1691,6 +1691,18 @@ button.secondary:hover {
 .graph-node {
   fill: #E3EBF2;
 }
+
+/* Branch track and connectors (darker color) */
+.graph-line-branch {
+  stroke: #88A9C3;
+  stroke-width: 8;
+  stroke-linecap: round;
+  fill: none;
+}
+.graph-node-branch {
+  fill: #88A9C3;
+}
+
 .overview-body .phase-cell:nth-child(n+5) {
   border-top: none; /* remove row separator between contexts */
 }

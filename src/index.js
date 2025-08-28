@@ -226,6 +226,34 @@ function drawOverviewGraphs() {
       dot.setAttribute('class', 'graph-node');
       svg.appendChild(dot);
     });
+
+    // Branch connector and track (Git-like) if a branch card exists in this row
+    const branchEl = row.querySelector('.branch-card');
+    if (branchEl) {
+      const br = branchEl.getBoundingClientRect();
+      const branchMidY = (br.top - rowRect.top) + (br.height / 2);
+
+      // Start at the beginning node (Implementation) on the main line
+      const xStart = centersX[0]; // Implementation column center
+      // Join back at Deployment node on the main line
+      const xJoin = centersX[centersX.length - 1]; // Deployment column center
+
+      // Curve radius for smooth 90° corners
+      const rCurve = 28;
+
+      // Path: down from main to branch Y, then across to join X, then curl up to main
+      // Quarter-curve down at start, horizontal branch track, quarter-curve up at join
+      const d =
+        `M ${xStart} ${yMain}` +
+        ` C ${xStart} ${yMain + rCurve}, ${xStart} ${branchMidY - rCurve}, ${xStart} ${branchMidY}` +
+        ` L ${xJoin} ${branchMidY}` +
+        ` C ${xJoin} ${branchMidY - rCurve}, ${xJoin} ${yMain + rCurve}, ${xJoin} ${yMain}`;
+
+      const branchPath = document.createElementNS(ns, 'path');
+      branchPath.setAttribute('d', d);
+      branchPath.setAttribute('class', 'graph-line-branch');
+      svg.appendChild(branchPath);
+    }
   });
 
   // Redraw on resize (debounced)
