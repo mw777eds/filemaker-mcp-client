@@ -4311,16 +4311,41 @@ function createConnectionFromPreflight() {
   // Find the add_connection tool
   const addConnectionTool = discoveredTools.find(t => t.name === 'add_connection');
   if (!addConnectionTool) {
-    logMessage('add_connection tool not found', 'error');
+    logMessage('add_connection tool not found in discoveredTools; attempting to refresh tools', 'error');
+    try { discoverTools(); } catch {}
+    setTimeout(() => {
+      const retry = discoveredTools.find(t => t.name === 'add_connection');
+      if (!retry) {
+        logMessage('add_connection still not available after refresh', 'error');
+      } else {
+        logMessage('add_connection found after refresh; proceeding', 'success');
+        showTool('add_connection');
+      }
+    }, 500);
     return;
   }
   
   // Show the add_connection tool in the inspector
+  logMessage('Opening add_connection tool for prefill', 'info');
   showTool('add_connection');
 
-  // Wait for the form to render, then pre-fill it robustly
-  waitForElement('#tool-form', 2000).then(() => {
+  // Wait for the form to render, then pre-fill it robustly and focus Name
+  waitForElement('#tool-form', 3000).then(() => {
+    logMessage('add_connection form detected; prefilling tables/scripts/database', 'info');
     preflightFillConnectionForm(selectedTables, selectedScripts, selectedDatabase);
+    try {
+      const form = document.getElementById('tool-form');
+      const nameField = form.querySelector('input[name="Name"], input[name="name"]') || form.querySelector('input[type="text"]');
+      if (nameField) {
+        nameField.focus();
+        nameField.select();
+        logMessage('Focused add_connection Name field', 'info');
+      } else {
+        logMessage('Name field not found to focus', 'error');
+      }
+    } catch (e) {
+      logMessage(`Error focusing Name field: ${e.message}`, 'error');
+    }
   }).catch(() => {
     logMessage('add_connection form not found after timeout; could not pre-fill tables/scripts', 'error');
   });
@@ -4341,6 +4366,9 @@ function preflightFillConnectionForm(selectedTables, selectedScripts, selectedDa
     const databaseField = form.querySelector('input[name="Database"], input[name="database"], textarea[name="Database"], textarea[name="database"]');
     if (databaseField) {
       databaseField.value = selectedDatabase.Name;
+      logMessage(`Set Database field to "${selectedDatabase.Name}"`, 'info');
+    } else {
+      logMessage('Database field not found to pre-fill', 'error');
     }
   }
 
@@ -4354,8 +4382,11 @@ function preflightFillConnectionForm(selectedTables, selectedScripts, selectedDa
 
   if (tablesField && Array.isArray(selectedTables) && selectedTables.length > 0) {
     tablesField.value = JSON.stringify(selectedTables, null, 2);
+    logMessage(`Filled Tables with ${selectedTables.length} entries`, 'info');
   } else if (!tablesField) {
     logMessage('Tables textarea not found in add_connection form', 'error');
+  } else {
+    logMessage('No Tables selected; skipping Tables prefill', 'info');
   }
 
   // Fill scripts field (robust selector and fallback)
@@ -4368,8 +4399,17 @@ function preflightFillConnectionForm(selectedTables, selectedScripts, selectedDa
 
   if (scriptsField && Array.isArray(selectedScripts) && selectedScripts.length > 0) {
     scriptsField.value = JSON.stringify(selectedScripts, null, 2);
+    logMessage(`Filled Scripts with ${selectedScripts.length} entries`, 'info');
   } else if (!scriptsField) {
     logMessage('Scripts textarea not found in add_connection form', 'error');
+  } else {
+    logMessage('No Scripts selected; skipping Scripts prefill', 'info');
+  }
+
+  // Focus Name field if present
+  const nameField = form.querySelector('input[name="Name"], input[name="name"]') || form.querySelector('input[type="text"]');
+  if (nameField) {
+    try { nameField.focus(); nameField.select(); } catch {}
   }
 
   logMessage('Pre-filled connection form with selected database, tables and scripts', 'success');
