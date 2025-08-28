@@ -2957,8 +2957,15 @@ function displayToolResult(toolName, result) {
 function showTool(toolName) {
   const tool = discoveredTools.find(t => t.name === toolName);
   if (!tool) return;
-  
-  const inspector = document.getElementById('tool-inspector');
+
+  // Prefer management inspector; fall back to drawer inspector if tools panel isn't mounted
+  let inspector = document.getElementById('tool-inspector') || document.getElementById('drawer-inspector');
+  if (!inspector) {
+    // Try opening the drawer and retry shortly
+    try { if (CTX_ID) openToolsDrawer(CTX_ID); } catch {}
+    setTimeout(() => showTool(toolName), 200);
+    return;
+  }
   inspector.innerHTML = generateToolForm(tool);
 }
 
@@ -4325,9 +4332,20 @@ function createConnectionFromPreflight() {
     return;
   }
   
-  // Show the add_connection tool in the inspector
-  logMessage('Opening add_connection tool for prefill', 'info');
-  showTool('add_connection');
+  // Show the add_connection tool in the appropriate inspector (drawer if available)
+  const drawer = document.getElementById('tools-drawer');
+  const drawerOpen = !!(drawer && drawer.classList.contains('open'));
+  const mainInspector = document.getElementById('tool-inspector');
+
+  if (drawerOpen || !mainInspector) {
+    // Ensure drawer is open, then render in drawer
+    if (!drawerOpen) { try { openToolsDrawer(CTX_ID); } catch {} }
+    logMessage('Opening add_connection tool in drawer for prefill', 'info');
+    setTimeout(() => { try { showToolInDrawer('add_connection'); } catch (e) {} }, 50);
+  } else {
+    logMessage('Opening add_connection tool in management inspector for prefill', 'info');
+    showTool('add_connection');
+  }
 
   // Wait for the form to render, then pre-fill it robustly and focus Name
   waitForElement('#tool-form', 3000).then(() => {
