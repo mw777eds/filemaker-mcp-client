@@ -1660,14 +1660,45 @@ button.secondary:hover {
   padding: 10px 12px;
   min-height: 120px;
 }
+
+/* Per-context row container and SVG behind cards */
+.overview-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.overview-row {
+  position: relative;
+}
+.overview-row-grid {
+  position: relative;
+  z-index: 1; /* cards above */
+}
+.row-graph {
+  position: absolute;
+  inset: 0;
+  z-index: 0; /* line/dots behind */
+  pointer-events: none;
+}
+
+/* Git-like main track and nodes */
+.graph-line-main {
+  stroke: #E3EBF2;
+  stroke-width: 8;
+  stroke-linecap: round;
+  fill: none;
+}
+.graph-node {
+  fill: #E3EBF2;
+}
 .overview-body .phase-cell:nth-child(n+5) {
-  border-top: 1px solid #cbd3da; /* row separator between contexts */
+  border-top: none; /* remove row separator between contexts */
 }
 
 .ctx-card, .branch-card {
   border: 1px solid #e9ecef;
   border-radius: 6px;
-  background: #fafafa;
+  background: rgba(250, 250, 250, 0.5); /* semi-transparent so track/dots show through */
   padding: 10px;
   position: relative; /* for trash button positioning */
 }

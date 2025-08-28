@@ -5,6 +5,7 @@ let AUTH_TOKEN = null;
 let AUTH_TYPE = 'Bearer'; // Default to Bearer
 let CLIENT_PHASE = 'evaluation';
 const VALID_PHASES = ['implementation','evaluation','deployment','maintenance'];
+const OVERVIEW_PHASES = ['implementation','evaluation','maintenance','deployment'];
 let eventSource = null;
 let isInitialized = false;
 // Context/Org identifiers (used by upcoming REST features)
@@ -157,6 +158,73 @@ async function renderOverviewMatrix() {
   body += `</div>`;
 
   host.innerHTML = header + body;
+}
+
+function drawOverviewGraphs() {
+  const rows = document.querySelectorAll('.overview-row');
+  const ns = 'http://www.w3.org/2000/svg';
+
+  rows.forEach(row => {
+    const svg = row.querySelector('svg.row-graph');
+    const grid = row.querySelector('.overview-row-grid');
+    if (!svg || !grid) return;
+
+    const rowRect = row.getBoundingClientRect();
+    const width = row.clientWidth;
+    const height = Math.max(0, row.clientHeight);
+
+    svg.setAttribute('width', width);
+    svg.setAttribute('height', height);
+    svg.setAttribute('viewBox', `0 0 ${width} ${height}`);
+
+    while (svg.firstChild) svg.removeChild(svg.firstChild);
+
+    const cells = Array.from(grid.querySelectorAll('.phase-cell'));
+    if (!cells.length) return;
+
+    // y-position: center of context card if present; otherwise center of first cell
+    let yMain = height / 2;
+    const ctxCard = row.querySelector('.ctx-card');
+    if (ctxCard) {
+      const r = ctxCard.getBoundingClientRect();
+      yMain = (r.top - rowRect.top) + (r.height / 2);
+    } else {
+      const c0 = cells[0].getBoundingClientRect();
+      yMain = (c0.top - rowRect.top) + (c0.height / 2);
+    }
+
+    // x centers for each phase cell
+    const centersX = cells.map(cell => {
+      const cr = cell.getBoundingClientRect();
+      return (cr.left - rowRect.left) + (cr.width / 2);
+    });
+
+    // Main line: edge-to-edge
+    const main = document.createElementNS(ns, 'path');
+    main.setAttribute('d', `M 0 ${yMain} L ${width} ${yMain}`);
+    main.setAttribute('class', 'graph-line-main');
+    svg.appendChild(main);
+
+    // Dots at each phase
+    centersX.forEach(x => {
+      const dot = document.createElementNS(ns, 'circle');
+      dot.setAttribute('cx', x);
+      dot.setAttribute('cy', yMain);
+      dot.setAttribute('r', 6);
+      dot.setAttribute('class', 'graph-node');
+      svg.appendChild(dot);
+    });
+  });
+
+  // Redraw on resize (debounced)
+  if (!window.__overviewGraphResizeBound) {
+    let t = null;
+    window.addEventListener('resize', () => {
+      clearTimeout(t);
+      t = setTimeout(drawOverviewGraphs, 120);
+    });
+    window.__overviewGraphResizeBound = true;
+  }
 }
 
 function renderBranchLine(ctxId, branchPayload) {
