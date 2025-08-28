@@ -1720,11 +1720,41 @@ button.secondary:hover {
   width: auto;
 }
 
+/* Branch inline header and connector */
+.branch-header-inline {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.branch-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.branch-arrow {
+  color: #6c757d;
+  font-size: 14px;
+}
+
+.branch-inline-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.branch-inline-controls .inline-label {
+  font-size: 12px;
+  color: #6c757d;
+}
+
 /* Trash button */
 .trash-btn {
   position: absolute;
   right: 8px;
-  bottom: 8px;
+  bottom: 16px;
   width: auto;            /* override global button { width:100% } */
   min-width: 0;
   height: 24px;

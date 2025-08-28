@@ -127,7 +127,7 @@ async function renderOverviewMatrix() {
     // Context actions: show only what makes sense
     const actions = [];
     if (phase === 'implementation') {
-      actions.push(`<button onclick="onPromoteContext('${ctxId}','evaluation')">Move to Evaluation</button>`);
+      actions.push(`<button onclick="onPromoteContext('${ctxId}','deployment')">Move to Deployment</button>`);
     }
     if (phase === 'evaluation') {
       actions.push(`<button onclick="onPromoteContext('${ctxId}','deployment')">Move to Deployment</button>`);
@@ -169,15 +169,19 @@ function renderBranchLine(ctxId, branchPayload) {
   const selId = `branch-phase-${ctxId}-${bId}`;
   return `
     <div class="branch-card">
-      <div class="branch-title">Branch</div>
-      <div class="branch-sub">ID: <code>${bId}</code> • <span class="phase-pill phase-${phase}">${phase}</span></div>
-      <div class="branch-actions">
-        <label for="${selId}">Phase</label>
-        <select id="${selId}">
-          <option value="implementation" ${phase==='implementation'?'selected':''}>implementation</option>
-          <option value="evaluation" ${phase==='evaluation'?'selected':''}>evaluation</option>
-        </select>
-        <button onclick="onChangeBranchPhase('${ctxId}','${bId}')">Save</button>
+      <div class="branch-header-inline">
+        <div class="branch-title">
+          <span class="branch-arrow" aria-hidden="true">⟶</span>
+          Branch
+        </div>
+        <div class="branch-inline-controls">
+          <label for="${selId}" class="inline-label">Phase</label>
+          <select id="${selId}">
+            <option value="implementation" ${phase==='implementation'?'selected':''}>implementation</option>
+            <option value="evaluation" ${phase==='evaluation'?'selected':''}>evaluation</option>
+          </select>
+          <button onclick="onChangeBranchPhase('${ctxId}','${bId}')">Save</button>
+        </div>
       </div>
       <button class="trash-btn" title="Delete branch" onclick="onDeleteBranch('${ctxId}','${bId}')">
         <span class="trash-icon" aria-hidden="true">🗑</span>
@@ -318,11 +322,23 @@ window.onDeleteBranch = (ctxId, branchId) => openConfirmDeleteModal('branch', ct
 /* UI actions exposed */
 window.onPromoteContext = async (ctxId, targetPhase) => {
   try {
-    await patchContextPhase(ctxId, targetPhase);
-    showToast(`Context ${ctxId} → ${targetPhase}`, 'success', 1500);
+    const phase = (targetPhase || '').toString().toLowerCase() || 'deployment';
+    // Prefer using the transition_context tool; fallback to deploy_context when targeting deployment
+    const params = { Phase: phase, ContextId: ctxId, ContextID: ctxId, ID: ctxId };
+    let res = await callToolAndWait('transition_context', params);
+    if (!res || res.error) {
+      if (phase === 'deployment') {
+        res = await callToolAndWait('deploy_context', { ContextId: ctxId, ContextID: ctxId, ID: ctxId });
+        if (res && res.error) throw new Error(res.error.message || 'deploy_context failed');
+      } else {
+        throw new Error((res && res.error && res.error.message) || 'transition_context failed');
+      }
+    }
+    showToast(`Context ${ctxId} → ${phase}`, 'success', 1500);
   } catch (e) {
     showToast(`Failed to move context: ${e.message}`, 'error');
   } finally {
+    try { await loadContextDetails(ctxId); } catch {}
     renderApp();
   }
 };
