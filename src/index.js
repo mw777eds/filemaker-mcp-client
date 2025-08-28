@@ -1920,7 +1920,7 @@ function showCopySuccess(btn) {
   const originalText = btn.textContent;
   const originalBg = btn.style.backgroundColor;
   btn.textContent = 'Copied!';
-  btn.style.backgroundColor = '#28a745';
+  btn.style.backgroundColor = '#88A9C3';
   setTimeout(() => {
     btn.textContent = originalText;
     btn.style.backgroundColor = originalBg;
@@ -3908,7 +3908,7 @@ function copyToolId(toolId) {
     const originalText = btn.textContent;
     const originalBg = btn.style.backgroundColor;
     btn.textContent = 'Copied!';
-    btn.style.backgroundColor = '#28a745';
+    btn.style.backgroundColor = '#88A9C3';
     setTimeout(() => {
       btn.textContent = originalText;
       btn.style.backgroundColor = originalBg;

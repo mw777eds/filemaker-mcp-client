@@ -390,7 +390,7 @@ pre.tool-description {
 }
 
 .tool-enabled.enabled {
-  background-color: #d4edda;
+  background-color: #E1E9F0;
   color: #155724;
 }
 
@@ -852,7 +852,7 @@ button.secondary:hover {
 }
 
 .history-status.success {
-  background-color: #d4edda;
+  background-color: #E1E9F0;
   color: #155724;
 }
 
@@ -944,7 +944,7 @@ button.secondary:hover {
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background-color: #28a745;
+  background-color: #88A9C3;
   animation: pulse 2s infinite;
 }
 
@@ -1038,7 +1038,7 @@ button.secondary:hover {
 }
 
 .result-success {
-  background-color: #d4edda;
+  background-color: #E1E9F0;
   border: 1px solid #c3e6cb;
   border-radius: 4px;
   padding: 12px;
@@ -1459,8 +1459,8 @@ button.secondary:hover {
 }
 
 .create-connection-btn {
-  background-color: #28a745;
-  border-color: #28a745;
+  background-color: #88A9C3;
+  border-color: #88A9C3;
   color: white;
   padding: 12px 24px;
   font-size: 13px;
@@ -1515,7 +1515,7 @@ button.secondary:hover {
 }
 
 .toast-success {
-  border-left-color: #28a745;
+  border-left-color: #88A9C3;
 }
 
 .toast-error {
@@ -1656,7 +1656,7 @@ button.secondary:hover {
 }
 
 .phase-deployment {
-  background-color: #d4edda;
+  background-color: #E1E9F0;
   color: #155724;
 }
 
