@@ -5266,9 +5266,9 @@ function onInspectorDrop(event) {
 }
 
 /* Toggle enable/disable for a connection tool via right-click on a pill */
-function toggleDrawerToolEnabled(event, toolName) {
+async function toggleDrawerToolEnabled(event, toolName) {
   try { event.preventDefault(); event.stopPropagation(); } catch {}
-  const tool = (discoveredTools || []).find(t => (t.name === toolName || t.Name === toolName));
+  let tool = (discoveredTools || []).find(t => (t.name === toolName || t.Name === toolName));
   if (!tool) {
     showToast('Tool not found', 'error', 1500);
     return;
@@ -5278,15 +5278,41 @@ function toggleDrawerToolEnabled(event, toolName) {
     showToast('Developer tools cannot be toggled here', 'info', 1500);
     return;
   }
+
+  // If ID is missing, fetch complete tool list and merge to obtain IDs/Enabled flags
   if (!tool.ID) {
+    try {
+      const res = await callToolAndWait('get_connection_based_tools', {});
+      const contentArr = res?.result?.content || [];
+      const textItem = Array.isArray(contentArr) ? contentArr.find(x => x && x.type === 'text' && x.text) : null;
+      if (textItem && textItem.text) {
+        const parsedTools = JSON.parse(textItem.text);
+        if (Array.isArray(parsedTools)) {
+          discoveredTools = mergeToolLists(discoveredTools || [], parsedTools);
+          tool = (discoveredTools || []).find(t => (t.name === toolName || t.Name === toolName));
+        }
+      }
+    } catch (e) {
+      // ignore; will error below if still no ID
+    }
+  }
+
+  if (!tool || !tool.ID) {
     showToast('Tool has no ID; cannot toggle', 'error', 2000);
     return;
   }
+
   const currentlyEnabled = tool.Enabled !== false;
   const newEnabled = !currentlyEnabled;
 
-  // Update server (silent) and local UI
-  callToolSilently('update_connection_based_tool', { ID: tool.ID, Enabled: newEnabled });
+  // Update server (silent) and local cache
+  try {
+    await callToolSilently('update_connection_based_tool', { ID: tool.ID, Enabled: newEnabled });
+  } catch (e) {
+    // Even if silent call errors, keep UI responsive but notify user
+    showToast(`Toggle failed: ${e.message}`, 'error', 2000);
+    return;
+  }
 
   // Update local cache
   const idx = (discoveredTools || []).findIndex(t => (t.ID && t.ID === tool.ID) || ((t.name || t.Name) === (tool.name || tool.Name)));
