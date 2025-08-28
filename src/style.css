@@ -1956,8 +1956,7 @@ button.secondary:hover {
   gap: 6px;
   overflow-y: auto;
   padding-right: 4px;
-  flex: 1;         /* stretch with the section */
-  min-height: 0;   /* allow inner scroll */
+  max-height: 56px; /* ~1.5 rows of pills; don't stretch when drawer grows */
 }
 .tool-pill {
   border: none;
