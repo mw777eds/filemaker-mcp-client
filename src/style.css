@@ -393,7 +393,6 @@ pre.tool-description {
 /* Form Elements */
 select, textarea, button {
   width: 100%;
-  margin-bottom: 8px;
   padding: 8px 12px;
   border: 1px solid #ced4da;
   border-radius: 4px;
