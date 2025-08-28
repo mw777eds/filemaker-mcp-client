@@ -2220,16 +2220,20 @@ function processToolsResponse(result) {
     }
     
     if (connectionTools.length > 0) {
+      // Show all in Implementation; otherwise only enabled
+      const showAllConn = (CLIENT_PHASE || '').toLowerCase() === 'implementation';
+      const connectionToolsForDisplay = showAllConn ? connectionTools : connectionTools.filter(t => t.Enabled !== false);
+
       toolsHTML += `
         <div class="tools-category">
           <h4 onclick="toggleCategory('connection')">
             <span class="category-toggle" id="connection-toggle">▼</span>
-            Connection Tools (${connectionTools.length})
+            Connection Tools (${connectionToolsForDisplay.length})
           </h4>
         </div>
         <div class="category-tools" id="connection-tools">
       `;
-      connectionTools.forEach(tool => {
+      connectionToolsForDisplay.forEach(tool => {
         const isEnabled = (tool.Enabled !== false);
         const toggleAttr = tool.ID
           ? ` oncontextmenu="toggleToolEnabled(event, '${tool.ID}', '${tool.name}', ${isEnabled})" title="Right-click to toggle enabled/disabled"`
@@ -2267,7 +2271,12 @@ function processToolsResponse(result) {
     // Send tools list to FileMaker
     // fmCallScript("HandleMCP_ToolList", JSON.stringify(tools));
     // If Overview is visible, re-render so DnD eligibility reflects newly discovered tools
-    try { if (APP_VIEW === 'overview') { renderApp(); } } catch (e) {}
+    // Also refresh the drawer lists if the drawer is open
+    try {
+      if (APP_VIEW === 'overview') { renderApp(); }
+      const drawer = document.getElementById('tools-drawer');
+      if (drawer && drawer.classList.contains('open')) { renderToolsListsInDrawer(); }
+    } catch (e) {}
   } else {
     const toolsList = document.getElementById('tools-list');
     if (toolsList) {
@@ -5156,8 +5165,11 @@ function renderToolsListsInDrawer() {
   const all = Array.isArray(discoveredTools) ? discoveredTools : [];
   const developerTools = all.filter(t => DEVELOPER_TOOL_NAMES.includes(t.name || t.Name))
                             .sort((a,b) => (a.name||a.Name).localeCompare(b.name||b.Name));
-  const connectionTools = all.filter(t => !DEVELOPER_TOOL_NAMES.includes(t.name || t.Name))
-                             .sort((a,b) => (a.name||a.Name).localeCompare(b.name||b.Name));
+  const allConnectionTools = all.filter(t => !DEVELOPER_TOOL_NAMES.includes(t.name || t.Name))
+                                .sort((a,b) => (a.name||a.Name).localeCompare(b.name||b.Name));
+  // Show all connection tools (enabled + disabled) only in Implementation; otherwise only enabled
+  const showAllConn = (CLIENT_PHASE || '').toLowerCase() === 'implementation';
+  const connectionTools = showAllConn ? allConnectionTools : allConnectionTools.filter(t => t.Enabled !== false);
 
   const pill = (tool, kind) => {
     const name = tool.name || tool.Name;
