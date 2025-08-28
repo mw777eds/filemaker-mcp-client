@@ -428,6 +428,27 @@ select, textarea, button {
 
 select {
   height: 36px;
+  background-color: #fff;
+  color: #495057;
+  border-color: #ced4da;
+}
+
+select:focus,
+select:focus-visible {
+  outline: none;
+  border-color: #88A9C3;
+  box-shadow: 0 0 0 2px rgba(136, 169, 195, 0.25);
+}
+
+select option {
+  color: #2b4257;
+}
+
+select option:checked,
+select:focus option:checked,
+select option:hover {
+  background-color: #E1E9F0 !important;
+  color: #2b4257 !important;
 }
 
 textarea {
