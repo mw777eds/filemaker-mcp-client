@@ -1885,7 +1885,7 @@ button.secondary:hover {
   height: 60vh; /* default; JS adjusts via resize handle */
   background: #ffffff;
   border-top: 1px solid #e9ecef;
-  box-shadow: 0 -6px 20px rgba(0, 0, 0, 0.15);
+  box-shadow: none;
   transform: translateY(100%);
   transition: transform 0.28s ease;
   z-index: 10001;
@@ -1894,6 +1894,7 @@ button.secondary:hover {
 }
 .tools-drawer.open {
   transform: translateY(0);
+  box-shadow: 0 -6px 20px rgba(0, 0, 0, 0.15);
 }
 .drawer-handle {
   flex: 0 0 24px;
@@ -2048,7 +2049,7 @@ button.secondary:hover {
   width: 420px; /* default width; JS adjusts via resize handle */
   background: #ffffff;
   border-left: 1px solid #e9ecef;
-  box-shadow: -6px 0 20px rgba(0, 0, 0, 0.15);
+  box-shadow: none;
   transform: translateX(100%);
   transition: transform 0.28s ease;
   z-index: 10002;
@@ -2057,6 +2058,7 @@ button.secondary:hover {
 }
 .log-drawer.open {
   transform: translateX(0);
+  box-shadow: -6px 0 20px rgba(0, 0, 0, 0.15);
 }
 .log-drawer-handle {
   position: absolute;
