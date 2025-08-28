@@ -1,3 +1,19 @@
+/* =============================================================================
+   MCP Client Stylesheet
+   -----------------------------------------------------------------------------
+   This file contains:
+     - Application layout (status bar, content area)
+     - Legacy management panel (kept for compatibility but subcomponents may be hidden)
+     - Overview matrix visuals (Git-like tracks, cards, drag states)
+     - Bottom Tools Drawer (tools lists, inspector, resizable gutters)
+     - Shared widgets (modals, toasts, logs, forms)
+
+   Notes:
+     - Comments are intentionally verbose for future maintainers
+     - Colors in Overview headers map to phases (Implementation, Evaluation, etc.)
+     - Drawer pills convey developer vs connection tool status (enabled/disabled)
+   ============================================================================= */
+
 body {
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;

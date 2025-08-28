@@ -1,3 +1,27 @@
+/*
+  =============================================================================
+  MCP Client (Web UI)
+  -----------------------------------------------------------------------------
+  This file implements the entire front-end runtime for the MCP client:
+    - REST helpers for context and branch management
+    - Overview matrix rendering (Git-like tracks + drag-and-drop)
+    - Bottom Tools Drawer (context-scoped tools via SSE session)
+    - SSE connection and JSON-RPC tool invocation
+    - Tool inspector, schemas, results, and editor flows
+    - Toasts, modals, logging, and utility helpers
+
+  Notes about structure:
+    - Overview uses only transition_context MCP tool for moves (see onPromoteContext)
+    - Branch rendering is Git-like: each parent row has a main line; branches ride a darker track
+    - Drawer opens per context; if available, uses that context’s SSE + Static token
+    - Discovered tools live in discoveredTools (global) and drawerTools (context-scoped)
+    - Drag-and-drop has guardrails based on phase and tool availability
+
+  Conventions:
+    - Liberal comments explain intent to aid future maintenance
+    - Keep search/replace patches small; prefer adding comments over refactors here
+  =============================================================================
+*/
 // Save Point!!
 // MCP Client Global Variables
 let MCP_SERVER = null;
@@ -99,6 +123,13 @@ async function renderApp() {
 }
 
 /* Overview Matrix (4 columns: Implementation, Evaluation, Maintenance, Deployment) */
+/**
+ * Render the Overview matrix:
+ * - Fetch contexts, details, and branches
+ * - Build one row per parent context (branch contexts render under their parent)
+ * - Insert an SVG layer per-row to draw Git-like tracks and nodes
+ * - Enable drag-and-drop between phase cells with guardrails
+ */
 async function renderOverviewMatrix() {
   const host = document.getElementById('content-area');
   if (!host) return;
@@ -225,6 +256,12 @@ async function renderOverviewMatrix() {
   drawOverviewGraphs();
 }
 
+/**
+ * Draw per-row Git-like graphs:
+ * - Main line (light) runs edge-to-edge at the context card's vertical center
+ * - Branch line (dark) runs below and through the branch card (if present)
+ * - Dots at each phase center; z-order ensures the main line sits on top at intersections
+ */
 function drawOverviewGraphs() {
   const rows = document.querySelectorAll('.overview-row');
   const ns = 'http://www.w3.org/2000/svg';
@@ -350,6 +387,11 @@ function renderBranchLine(ctxId, branchPayload) {
 }
 
 /* Drag-and-drop helpers and handlers */
+/**
+ * Determine if there are any globally-available connection tools.
+ * This is used as a coarse gate for drag-and-drop rules (e.g., moving to deployment).
+ * Drawer-scoped tools (per-context) are handled separately for the bottom drawer.
+ */
 function hasConnectionToolsGlobal() {
   try {
     const all = Array.isArray(discoveredTools) ? discoveredTools : [];
@@ -372,6 +414,12 @@ function hasConnectionToolsGlobal() {
   }
 }
 
+/**
+ * Return whether a context in a given phase can be dragged.
+ * Rules:
+ * - deployment: only draggable if it has no branch (else it's "frozen")
+ * - implementation/evaluation: draggable to the other and to deployment (with tool guardrails)
+ */
 function canDragContext(ctxPhase, hasBranch) {
   const p = (ctxPhase || '').toLowerCase();
   let ok = false;
@@ -474,6 +522,12 @@ function onDragLeavePhaseCell(event) {
   dndLog('dragleave cell', { targetPhase: el?.dataset?.phase, ctxId: el?.dataset?.ctx });
 }
 
+/**
+ * Handle a drop onto a phase cell.
+ * - Enforces "same row" rule for contexts and branches
+ * - Validates allowed target phases
+ * - Uses MCP tool (transition_context) for contexts and REST PATCH for branches
+ */
 async function onDropPhaseCell(event) {
   event.preventDefault();
   const el = event.currentTarget;
@@ -540,6 +594,11 @@ function ensureModeSwitcher() {
 }
 
 /* Delete confirm modal and REST deletes */
+/**
+ * Show a confirm dialog for deleting a context or branch.
+ * - Type "delete" to enable the button
+ * - Uses global REST endpoints to delete (context) or context-scoped branch delete
+ */
 function openConfirmDeleteModal(kind, ctxId, branchId = '') {
   // Remove any existing
   const existing = document.getElementById('confirm-delete-overlay');
@@ -1561,6 +1620,12 @@ function initializeUI() {
 }
 
 // SSE connection with fetch streaming to support Authorization headers
+/**
+ * Establish the global SSE connection using Bearer auth.
+ * - Parses sessionId from SSE stream
+ * - Routes JSON-RPC tool list and tool responses
+ * - Keeps the connection alive with periodic pings and retries on failure
+ */
 function connectSSE() {
   if (!isInitialized || !MCP_SERVER || !AUTH_TOKEN) {
     return;
@@ -2064,6 +2129,12 @@ function attemptReconnect() {
 }
 
 // Process tool execution response from SSE
+/**
+ * Handle a single tool execution response from SSE.
+ * - Renders results (optionally silent for background updates)
+ * - Triggers refresh logic after certain tools (e.g., update_connection_based_tool)
+ * - Resolves/rejects any waiting Promises created by callToolAndWait
+ */
 function processToolExecutionResponse(result) {
   // Find the tool name from the tracked request
   const requestInfo = pendingToolRequests.get(result.id);
@@ -2160,6 +2231,12 @@ function processToolExecutionResponse(result) {
 }
 
 // Process tools response from SSE
+/**
+ * Handle tools/list response:
+ * - Updates discoveredTools (global)
+ * - Logs and refreshes UI (Overview, Drawer lists if open)
+ * - Legacy panel rendering is no-op if not present
+ */
 function processToolsResponse(result) {
   // Handle JSON-RPC response format
   const tools = result.result?.tools || [];
@@ -2295,6 +2372,11 @@ function processToolsResponse(result) {
 }
 
 // Discover all tools using Claris MCP session-based messaging
+/**
+ * Discover tools for the global session:
+ * - Sends tools/list to populate enabled tools
+ * - Then calls get_connection_based_tools to enrich with IDs and disabled tools
+ */
 function discoverTools() {
   if (!isInitialized || !MCP_SERVER || !AUTH_TOKEN) {
     return;
@@ -2357,6 +2439,10 @@ function discoverTools() {
 }
 
 // Call get_tools to get complete list including disabled tools
+/**
+ * Request the complete connection tool list (enabled + disabled) for the global session.
+ * - Results are merged into discoveredTools via processToolExecutionResponse path
+ */
 function callGetToolsForComplete() {
   if (!currentSessionId) {
     logMessage("No session ID available for get_tools", "error");
@@ -2408,6 +2494,11 @@ function callGetToolsForComplete() {
 }
 
 // Generate dynamic form for tool input schema
+/**
+ * Generate an HTML form for a tool based on its JSON Schema.
+ * - Special-cases update_connection_based_tool, preflight_connection, add_connection, etc.
+ * - Returns markup for the inspector (legacy or drawer)
+ */
 function generateToolForm(tool) {
   const schema = tool.inputSchema;
   const properties = schema.properties || {};
@@ -2685,6 +2776,12 @@ function callToolAndWait(toolName, params = {}) {
 }
 
 // Internal tool calling function
+/**
+ * Core JSON-RPC tool invocation helper.
+ * - Tracks requests for response matching
+ * - Optionally displays results and/or returns a Promise that resolves on SSE response
+ * - Always posts to the global /messages with currentSessionId
+ */
 function callToolInternal(toolName, params = {}, displayResult = true, returnPromise = false) {
   if (!isInitialized || !MCP_SERVER || !AUTH_TOKEN) {
     logMessage("Client not initialized", "error");
@@ -5460,6 +5557,12 @@ async function toggleDrawerToolEnabled(event, toolName) {
 }
 
 /* Drawer-scoped session helpers: context-specific SSE and tool calls */
+/**
+ * Ensure there is a context-scoped SSE session for the Tools Drawer.
+ * - Uses Transports.SSE + StaticToken from the context details
+ * - Opens a dedicated SSE to capture a drawer-specific sessionId
+ * - All drawer tool lists and executions use this isolated session
+ */
 async function ensureDrawerSessionForContext(ctxDetails, ctxId) {
   const ssePath = (ctxDetails && (ctxDetails.Transports?.SSE || ctxDetails.transports?.sse)) || '';
   const token = (ctxDetails && (ctxDetails.StaticToken || ctxDetails.staticToken)) || '';
