@@ -2222,6 +2222,9 @@ function processToolsResponse(result) {
     if (connectionTools.length > 0) {
       // Show all in Implementation; otherwise only enabled
       const showAllConn = (CLIENT_PHASE || '').toLowerCase() === 'implementation';
+      if (showAllConn && !window.__completeToolsLoaded) {
+        try { callGetToolsForComplete(); } catch (e) {}
+      }
       const connectionToolsForDisplay = showAllConn ? connectionTools : connectionTools.filter(t => t.Enabled !== false);
 
       toolsHTML += `
@@ -2293,7 +2296,10 @@ function discoverTools() {
   }
   
   if (!currentSessionId) {
-    logMessage("No session ID available for tools discovery", "error");
+    logMessage("No session ID available for tools discovery, retrying shortly…", "info");
+    setTimeout(() => {
+      discoverTools();
+    }, 500);
     return;
   }
   
@@ -2306,6 +2312,9 @@ function discoverTools() {
     method: "tools/list",
     params: {}
   };
+
+  // Reset complete tools flag until get_connection_based_tools arrives
+  window.__completeToolsLoaded = false;
   
   fetch(messagesUrl, {
     method: 'POST',
