@@ -386,10 +386,21 @@ function canDragContext(ctxPhase, hasBranch) {
 
 function allowedDropsForContext(ctxPhase, hasBranch) {
   const p = (ctxPhase || '').toLowerCase();
-  if (p === 'deployment') return hasBranch ? [] : ['implementation', 'evaluation'];
-  if (p === 'implementation') return ['evaluation', 'deployment'];
-  if (p === 'evaluation') return ['implementation', 'deployment'];
-  return [];
+  let base = [];
+  if (p === 'deployment') {
+    base = hasBranch ? [] : ['implementation', 'evaluation'];
+  } else if (p === 'implementation') {
+    base = ['evaluation', 'deployment'];
+  } else if (p === 'evaluation') {
+    base = ['implementation', 'deployment'];
+  } else {
+    base = [];
+  }
+  // If no connection tools are available, disallow targeting deployment
+  if (!hasConnectionToolsGlobal()) {
+    base = base.filter(x => x !== 'deployment');
+  }
+  return base;
 }
 
 function canDragBranch(branchPhase) {
@@ -437,8 +448,26 @@ function startBranchDrag(ctxId, branchId, branchPhase, event) {
 function onDragOverPhaseCell(event) {
   event.preventDefault();
   const el = event.currentTarget;
-  if (el && el.classList) el.classList.add('drag-over');
-  dndLog('dragover cell', { targetPhase: el?.dataset?.phase, ctxId: el?.dataset?.ctx, dragState });
+  const targetPhase = (el?.dataset?.phase || '').toLowerCase();
+  let allowed = [];
+
+  if (dragState.type === 'context') {
+    allowed = allowedDropsForContext(dragState.phase, dragState.hasBranch);
+  } else if (dragState.type === 'branch') {
+    // Branch drops follow general phase validity; refine if needed later
+    allowed = VALID_PHASES.slice();
+  }
+
+  const isAllowed = allowed.includes(targetPhase);
+  if (el && el.classList) {
+    if (isAllowed) {
+      el.classList.add('drag-over');
+    } else {
+      el.classList.remove('drag-over');
+    }
+  }
+  try { event.dataTransfer.dropEffect = isAllowed ? 'move' : 'none'; } catch {}
+  dndLog('dragover cell', { targetPhase: el?.dataset?.phase, ctxId: el?.dataset?.ctx, dragState, allowed, isAllowed });
 }
 
 function onDragLeavePhaseCell(event) {
