@@ -577,43 +577,15 @@ function openConfirmDeleteModal(kind, ctxId, branchId = '') {
     btnApply.disabled = true;
     try {
       if (kind === 'context') {
-        // Read details to derive a context-scoped base path from Transports.SSE when available
+        // Read details (for logging only)
         let ctxDetails = null;
         try { ctxDetails = await apiFetch(`/ctx/${ctxId}`); } catch {}
         const phase = (ctxDetails?.Phase || ctxDetails?.phase || '').toString().toLowerCase();
 
-        // Preferred: derive /org/{orgId}/ctx/{ctxId} from Transports.SSE
-        let preferredPath = '';
-        const ssePath = (ctxDetails && (ctxDetails.Transports?.SSE || ctxDetails.transports?.sse)) || '';
-        if (ssePath && ssePath.endsWith('/sse')) {
-          preferredPath = ssePath.slice(0, -4); // drop trailing /sse
-        } else if (ORG_ID != null && String(ORG_ID)) {
-          preferredPath = `/org/${String(ORG_ID)}/ctx/${ctxId}`;
-        }
-
-        if (phase === 'deployment') {
-          console.log(`[Delete] Context ${ctxId} is in deployment; trying context-scoped DELETE first (${preferredPath || '/ctx/'+ctxId}).`);
-          logMessage(`Deleting deployed context ${ctxId} via ${preferredPath ? 'context-scoped path' : 'global /ctx path'}`, 'info');
-        } else {
-          console.log(`[Delete] Context ${ctxId} phase=${phase || 'unknown'}; attempting DELETE`);
-          logMessage(`Deleting context ${ctxId} (phase=${phase || 'unknown'})`, 'info');
-        }
-
-        // Try preferred (context-scoped) path first, then fall back to global /ctx/{id}
-        let deleted = false;
-        let lastErr = null;
-        if (preferredPath) {
-          try {
-            await apiFetch(preferredPath, { method: 'DELETE' });
-            deleted = true;
-          } catch (e1) {
-            lastErr = e1;
-            console.log(`[Delete] Preferred path failed (${preferredPath}): ${e1.message}. Falling back to /ctx/${ctxId}`);
-          }
-        }
-        if (!deleted) {
-          await apiFetch(`/ctx/${ctxId}`, { method: 'DELETE' });
-        }
+        // Always use the global /ctx/{id} DELETE (Bearer auth) — matches Postman behavior
+        console.log(`[Delete] Deleting context ${ctxId} via global /ctx path (phase=${phase || 'unknown'})`);
+        logMessage(`Deleting context ${ctxId} via /ctx/${ctxId}`, 'info');
+        await apiFetch(`/ctx/${ctxId}`, { method: 'DELETE' });
 
         showToast(`Context ${ctxId} deleted`, 'success', 1800);
       } else {
