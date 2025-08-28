@@ -5135,14 +5135,21 @@ async function openToolsDrawer(ctxId) {
     }
     drawer.classList.add('open');
 
-    // Load context details for header
+    // Load context details for header and sync CLIENT_PHASE so drawer shows correct tool set
     let summary = 'No Context Selected';
+    let drawerPhase = (CLIENT_PHASE || '').toLowerCase();
     if (ctxId) {
       try {
         const data = await apiFetch(`/ctx/${ctxId}`);
-        const phase = extractPhaseFromObject(data) || 'unknown';
+        const phase = (extractPhaseFromObject(data) || 'unknown').toLowerCase();
         const name = data?.Name || 'MCP Context';
         summary = `${name} (ID: ${ctxId}) • Phase: ${phase}`;
+        // Sync global CLIENT_PHASE so Implementation shows disabled tools
+        if (phase && phase !== (CLIENT_PHASE || '').toLowerCase()) {
+          CLIENT_PHASE = phase;
+          updateStatusBar();
+        }
+        drawerPhase = phase;
       } catch {
         summary = `MCP Context (ID: ${ctxId})`;
       }
@@ -5150,12 +5157,27 @@ async function openToolsDrawer(ctxId) {
     const headerEl = document.getElementById('tools-drawer-summary');
     if (headerEl) headerEl.textContent = summary;
 
+    // If in Implementation and we don't yet have the complete list (incl. disabled), fetch it now and merge
+    if (drawerPhase === 'implementation' && !window.__completeToolsLoaded) {
+      try {
+        const res = await callToolAndWait('get_connection_based_tools', {});
+        const contentArr = res?.result?.content || [];
+        const textItem = Array.isArray(contentArr) ? contentArr.find(x => x && x.type === 'text' && x.text) : null;
+        if (textItem && textItem.text) {
+          const parsedTools = JSON.parse(textItem.text);
+          if (Array.isArray(parsedTools)) {
+            discoveredTools = mergeToolLists(discoveredTools || [], parsedTools);
+            window.__completeToolsLoaded = true;
+          }
+        }
+      } catch (e) {
+        // no-op; drawer will still render enabled tools only
+      }
+    }
+
     // Render tools lists (developer vs connection)
     renderToolsListsInDrawer();
-    // If in Implementation and we haven't loaded the complete tool list (incl. disabled), fetch it now
-    if ((CLIENT_PHASE || '').toLowerCase() === 'implementation' && !window.__completeToolsLoaded) {
-      try { callGetToolsForComplete(); } catch (e) {}
-    }
+
     // Clear previous inspector content
     const insp = document.getElementById('drawer-inspector');
     if (insp) insp.innerHTML = `<div class="no-selection" style="color:#6c757d;font-size:12px;">Select a tool to view details</div>`;
