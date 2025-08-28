@@ -2027,3 +2027,64 @@ button.secondary:hover {
   outline: 2px dashed #88A9C3;
   outline-offset: -4px;
 }
+
+/* -------------------- Right-side Activity Log Drawer -------------------- */
+.log-drawer {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 420px; /* default width; JS adjusts via resize handle */
+  background: #ffffff;
+  border-left: 1px solid #e9ecef;
+  box-shadow: -6px 0 20px rgba(0, 0, 0, 0.15);
+  transform: translateX(100%);
+  transition: transform 0.28s ease;
+  z-index: 10002;
+  display: flex;
+  flex-direction: column;
+}
+.log-drawer.open {
+  transform: translateX(0);
+}
+.log-drawer-handle {
+  position: absolute;
+  left: -8px;     /* sits just outside the drawer for easier hit-target */
+  top: 0;
+  bottom: 0;
+  width: 8px;
+  cursor: col-resize;
+  background: transparent;
+  border-radius: 0 4px 4px 0;
+}
+.log-drawer-handle:hover {
+  background: rgba(0, 0, 0, 0.06);
+}
+.log-drawer-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 12px;
+  border-bottom: 1px solid #e9ecef;
+  gap: 8px;
+}
+.log-drawer-title {
+  font-weight: 600;
+  color: #495057;
+  font-size: 14px;
+}
+.log-drawer-actions {
+  display: flex;
+  gap: 8px;
+}
+.log-drawer-content {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  padding: 8px;
+  overflow: hidden;
+}
+.log-drawer-content .log-container {
+  flex: 1;
+  min-height: 0;
+}

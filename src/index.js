@@ -5763,3 +5763,105 @@ window.onInspectorDragOver = onInspectorDragOver;
 window.onInspectorDragLeave = onInspectorDragLeave;
 window.onInspectorDrop = onInspectorDrop;
 window.toggleDrawerToolEnabled = toggleDrawerToolEnabled;
+
+/* -------------------- Right-side Activity Log Drawer -------------------- */
+function buildLogDrawerIfNeeded() {
+  if (document.getElementById('log-drawer')) return;
+
+  const drawer = document.createElement('div');
+  drawer.id = 'log-drawer';
+  drawer.className = 'log-drawer';
+  drawer.innerHTML = `
+    <div class="log-drawer-handle" id="log-drawer-handle" title="Drag to resize"></div>
+    <div class="log-drawer-header">
+      <div class="log-drawer-title">Activity Log</div>
+      <div class="log-drawer-actions">
+        <button class="secondary" style="width:auto" onclick="clearLog()">Clear</button>
+        <button class="secondary" style="width:auto" onclick="closeLogDrawer()">Close</button>
+      </div>
+    </div>
+    <div class="log-drawer-content">
+      <div id="messages" class="log-container"></div>
+    </div>
+  `;
+  document.body.appendChild(drawer);
+
+  // If a detached #messages exists (created before drawer), move its contents in
+  try {
+    const existing = document.querySelector('body > #messages');
+    const target = drawer.querySelector('#messages');
+    if (existing && target && existing !== target) {
+      target.innerHTML = existing.innerHTML;
+      existing.remove();
+    }
+  } catch {}
+
+  // Initialize resizing (drag from left edge)
+  const handle = drawer.querySelector('#log-drawer-handle');
+  let isResizing = false;
+  let startX = 0;
+  let startWidth = 0;
+  const minW = 280;
+
+  function onMove(e) {
+    if (!isResizing) return;
+    const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+    const maxW = Math.round(window.innerWidth * 0.9);
+    const newW = Math.max(minW, Math.min(maxW, startWidth + (startX - clientX)));
+    drawer.style.width = `${newW}px`;
+  }
+
+  function onUp() {
+    if (!isResizing) return;
+    isResizing = false;
+    document.removeEventListener('mousemove', onMove);
+    document.removeEventListener('mouseup', onUp);
+    document.removeEventListener('touchmove', onMove);
+    document.removeEventListener('touchend', onUp);
+    document.body.style.userSelect = '';
+    document.body.style.cursor = '';
+  }
+
+  function onDown(e) {
+    isResizing = true;
+    startX = e.touches ? e.touches[0].clientX : e.clientX;
+    startWidth = drawer.getBoundingClientRect().width;
+    document.addEventListener('mousemove', onMove);
+    document.addEventListener('mouseup', onUp);
+    document.addEventListener('touchmove', onMove, { passive: false });
+    document.addEventListener('touchend', onUp);
+    document.body.style.userSelect = 'none';
+    document.body.style.cursor = 'col-resize';
+    e.preventDefault();
+  }
+
+  handle.addEventListener('mousedown', onDown);
+  handle.addEventListener('touchstart', onDown, { passive: false });
+}
+
+function openLogDrawer() {
+  buildLogDrawerIfNeeded();
+  const drawer = document.getElementById('log-drawer');
+  if (!drawer) return;
+  if (!drawer.style.width) drawer.style.width = '420px';
+  drawer.classList.add('open');
+}
+
+function closeLogDrawer() {
+  const drawer = document.getElementById('log-drawer');
+  if (drawer) drawer.classList.remove('open');
+}
+
+function toggleLogDrawer() {
+  const drawer = document.getElementById('log-drawer');
+  if (drawer && drawer.classList.contains('open')) {
+    closeLogDrawer();
+  } else {
+    openLogDrawer();
+  }
+}
+
+// Expose globally
+window.openLogDrawer = openLogDrawer;
+window.closeLogDrawer = closeLogDrawer;
+window.toggleLogDrawer = toggleLogDrawer;
