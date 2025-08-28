@@ -1970,6 +1970,9 @@ button.secondary:hover {
   width: auto;            /* override global button width:100% */
   display: inline-flex;   /* size to text so multiple can fit per row */
   align-items: center;
+  user-select: none;      /* prevent text selection on right-click/drag */
+  -webkit-user-select: none;
+  -moz-user-select: none;
 }
 .tool-pill.dev.enabled {
   background: #88A9C3;
