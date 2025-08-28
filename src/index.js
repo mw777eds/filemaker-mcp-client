@@ -163,10 +163,12 @@ async function renderOverviewMatrix() {
       <div class="ctx-card${ctxDraggable ? '' : ' not-draggable'}" ${ctxDragAttrs}>
         <div class="ctx-card-head">${name}</div>
         ${actions.length ? `<div class="ctx-actions">${actions.join('')}</div>` : ''}
-        <div class="ctx-id-pill id-pill">${ctxId}</div>
-        <button class="trash-btn" title="Delete context" onclick="onDeleteContext('${ctxId}')">
-          <span class="trash-icon" aria-hidden="true">🗑</span>
-        </button>
+        <div class="card-footer">
+          <div class="ctx-id-pill id-pill">${ctxId}</div>
+          <button class="trash-btn" title="Delete context" onclick="onDeleteContext('${ctxId}')">
+            <span class="trash-icon" aria-hidden="true">🗑</span>
+          </button>
+        </div>
       </div>
     `;
 
@@ -187,10 +189,12 @@ async function renderOverviewMatrix() {
         branchCardHtml = `
           <div class="branch-card${branchDraggable ? '' : ' not-draggable'}" data-branch-id="${bId}" ${branchDragAttrs}>
             <div class="ctx-card-head">MCP Context (Branch)</div>
-            <div class="ctx-id-pill id-pill">${bId}</div>
-            <button class="trash-btn" title="Delete branch" onclick="onDeleteBranch('${ctxId}','${bId}')">
-              <span class="trash-icon" aria-hidden="true">🗑</span>
-            </button>
+            <div class="card-footer">
+              <div class="ctx-id-pill id-pill">${bId}</div>
+              <button class="trash-btn" title="Delete branch" onclick="onDeleteBranch('${ctxId}','${bId}')">
+                <span class="trash-icon" aria-hidden="true">🗑</span>
+              </button>
+            </div>
           </div>
         `;
       }
@@ -453,10 +457,6 @@ function onDragOverPhaseCell(event) {
   }
 
   let isAllowed = allowed.includes(targetPhase);
-  // Allow self-drop deployment -> deployment to create a branch
-  if (dragState.type === 'context' && dragState.phase === 'deployment' && !dragState.hasBranch && targetPhase === 'deployment') {
-    isAllowed = true;
-  }
   if (el && el.classList) {
     if (isAllowed) {
       el.classList.add('drag-over');
@@ -496,12 +496,7 @@ async function onDropPhaseCell(event) {
       const allowed = allowedDropsForContext(dragState.phase, dragState.hasBranch);
       dndLog('allowed drops for context', { from: dragState.phase, hasBranch: dragState.hasBranch, allowed, targetPhase });
 
-      // Special case: dragging deployment → deployment (no existing branch) creates a branch
-      if (dragState.phase === 'deployment' && !dragState.hasBranch && targetPhase === 'deployment') {
-        dndLog('deployment self-drop -> create branch', { ctxId: dragState.ctxId });
-        await window.onCreateBranch(dragState.ctxId);
-        return;
-      }
+      // Dragging deployment → deployment no longer creates a branch (disabled)
 
       if (!allowed.includes(targetPhase) || targetPhase === dragState.phase) {
         dndLog('drop rejected: not allowed', { targetPhase });

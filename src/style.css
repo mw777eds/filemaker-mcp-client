@@ -1815,9 +1815,7 @@ button.secondary:hover {
 
 /* Trash button */
 .trash-btn {
-  position: absolute;
-  right: 8px;
-  bottom: 16px;
+  position: static;
   width: auto;            /* override global button { width:100% } */
   min-width: 0;
   height: 24px;
@@ -1837,6 +1835,15 @@ button.secondary:hover {
 }
 .trash-icon {
   font-size: 16px;
+}
+
+/* Footer row inside cards to align ID pill and trash button on the same baseline */
+.card-footer {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 8px;
 }
 
 /* Mode switcher */
