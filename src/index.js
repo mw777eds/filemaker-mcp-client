@@ -130,6 +130,10 @@ async function renderOverviewMatrix() {
     const phase = (ctx?.Phase || ctx?.phase || '').toString().toLowerCase() || 'unknown';
     const name = ctx?.Name || 'Context';
     const isBranchRow = branchIdSet.has(String(ctxId));
+    if (isBranchRow) {
+      // Skip rows for branch contexts; they will be shown under their parent
+      return;
+    }
 
     // Normalize this context’s branches
     const rawBranches = Array.isArray(branches[idx]) ? branches[idx] : (branches[idx]?.Data || []);
@@ -173,9 +177,7 @@ async function renderOverviewMatrix() {
       if (bId) {
         branchCardHtml = `
           <div class="branch-card" data-branch-id="${bId}">
-            <div class="branch-header-inline">
-              <div class="branch-title">Branch</div>
-            </div>
+            <div class="ctx-card-head">MCP Context (Branch)</div>
             <div class="ctx-id-pill id-pill">${bId}</div>
             <button class="trash-btn" title="Delete branch" onclick="onDeleteBranch('${ctxId}','${bId}')">
               <span class="trash-icon" aria-hidden="true">🗑</span>
@@ -256,22 +258,6 @@ function drawOverviewGraphs() {
       return;
     }
 
-    // Main line: edge-to-edge
-    const main = document.createElementNS(ns, 'path');
-    main.setAttribute('d', `M 0 ${yMain} L ${width} ${yMain}`);
-    main.setAttribute('class', 'graph-line-main');
-    svg.appendChild(main);
-
-    // Dots at each phase
-    centersX.forEach(x => {
-      const dot = document.createElementNS(ns, 'circle');
-      dot.setAttribute('cx', x);
-      dot.setAttribute('cy', yMain);
-      dot.setAttribute('r', 6);
-      dot.setAttribute('class', 'graph-node');
-      svg.appendChild(dot);
-    });
-
     // Branch track (Git-like) if any branch exists for this context
     const hasBranch = row.getAttribute('data-has-branch') === '1';
     if (hasBranch) {
@@ -313,6 +299,22 @@ function drawOverviewGraphs() {
         svg.appendChild(n);
       });
     }
+
+    // Main line: edge-to-edge (draw after branch so it renders on top at intersections)
+    const main = document.createElementNS(ns, 'path');
+    main.setAttribute('d', `M 0 ${yMain} L ${width} ${yMain}`);
+    main.setAttribute('class', 'graph-line-main');
+    svg.appendChild(main);
+
+    // Dots at each phase (on top)
+    centersX.forEach(x => {
+      const dot = document.createElementNS(ns, 'circle');
+      dot.setAttribute('cx', x);
+      dot.setAttribute('cy', yMain);
+      dot.setAttribute('r', 6);
+      dot.setAttribute('class', 'graph-node');
+      svg.appendChild(dot);
+    });
   });
 
   // Redraw on resize (debounced)

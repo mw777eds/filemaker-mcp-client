@@ -1658,7 +1658,7 @@ button.secondary:hover {
   background: transparent;
   border: none;
   padding: 10px 12px;
-  min-height: 120px;
+  min-height: 180px;
 }
 
 /* Per-context row container and SVG behind cards */
@@ -1791,6 +1791,11 @@ button.secondary:hover {
 .branch-inline-controls .inline-label {
   font-size: 12px;
   color: #6c757d;
+}
+
+/* Push branch cards down so the darker branch line runs beneath the main line */
+.branch-card {
+  margin-top: 40px;
 }
 
 /* Trash button */
