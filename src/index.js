@@ -2142,7 +2142,25 @@ function processToolExecutionResponse(result) {
       }
     }
   }
-  
+
+  // If a tool was updated, refresh tool lists so connection tools display correctly
+  try {
+    if (toolName === 'update_connection_based_tool') {
+      // Refresh global tools (left panel)
+      try { discoverTools(); } catch {}
+      // Refresh drawer tools if the drawer is open
+      try {
+        const drawer = document.getElementById('tools-drawer');
+        if (drawer && drawer.classList.contains('open')) {
+          (async () => {
+            try { await discoverToolsInDrawer(CLIENT_PHASE); } catch {}
+            try { renderToolsListsInDrawer(); } catch {}
+          })();
+        }
+      } catch {}
+    }
+  } catch {}
+
   // Send result to FileMaker
   // fmCallScript("HandleMCP_ToolResponse", JSON.stringify({
   //   tool: toolName,
