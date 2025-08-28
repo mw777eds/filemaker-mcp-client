@@ -12,6 +12,9 @@ let isInitialized = false;
 let ORG_ID = null;
 let CTX_ID = null;
 
+// Drag-and-drop state
+let dragState = { type: null, ctxId: null, branchId: null, phase: null, hasBranch: false };
+
 // Debug logging function (disabled for bug testing)
 function debugLog(message, data = null) {
   // Disabled to reduce console noise during bug testing
@@ -153,8 +156,10 @@ async function renderOverviewMatrix() {
       actions.push(`<button onclick="onCreateBranch('${ctxId}')">Create Branch</button>`);
     }
 
+    const ctxDraggable = canDragContext(phase, hasAnyBranch);
+    const ctxDragAttrs = ctxDraggable ? `draggable="true" ondragstart="startContextDrag('${ctxId}','${phase}', ${hasAnyBranch ? 'true' : 'false'}, event)"` : '';
     const cardHtml = `
-      <div class="ctx-card">
+      <div class="ctx-card${ctxDraggable ? '' : ' not-draggable'}" ${ctxDragAttrs}>
         <div class="ctx-card-head">${name}</div>
         ${actions.length ? `<div class="ctx-actions">${actions.join('')}</div>` : ''}
         <div class="ctx-id-pill id-pill">${ctxId}</div>
@@ -175,8 +180,10 @@ async function renderOverviewMatrix() {
       const bId = b0?.ID || b0?.Id || b0?.id;
       branchPhase = (b0?.Phase || b0?.phase || '').toString().toLowerCase();
       if (bId) {
+        const branchDraggable = canDragBranch(branchPhase);
+        const branchDragAttrs = branchDraggable ? `draggable="true" ondragstart="startBranchDrag('${ctxId}','${bId}','${branchPhase}', event)"` : '';
         branchCardHtml = `
-          <div class="branch-card" data-branch-id="${bId}">
+          <div class="branch-card${branchDraggable ? '' : ' not-draggable'}" data-branch-id="${bId}" ${branchDragAttrs}>
             <div class="ctx-card-head">MCP Context (Branch)</div>
             <div class="ctx-id-pill id-pill">${bId}</div>
             <button class="trash-btn" title="Delete branch" onclick="onDeleteBranch('${ctxId}','${bId}')">
@@ -192,7 +199,7 @@ async function renderOverviewMatrix() {
       let cellContent = '';
       if (p === phase) cellContent += cardHtml;
       if (branchCardHtml && p === branchPhase) cellContent += branchCardHtml;
-      rowGrid += `<div class="phase-cell">${cellContent}</div>`;
+      rowGrid += `<div class="phase-cell" data-phase="${p}" data-ctx="${ctxId}" ondragover="onDragOverPhaseCell(event)" ondragleave="onDragLeavePhaseCell(event)" ondrop="onDropPhaseCell(event)">${cellContent}</div>`;
     });
     rowGrid += `</div>`;
 
@@ -331,6 +338,114 @@ function drawOverviewGraphs() {
 function renderBranchLine(ctxId, branchPayload) {
   // Branch card UI removed; branch is now represented by the Git-like track only.
   return '';
+}
+
+/* Drag-and-drop helpers and handlers */
+function hasConnectionToolsGlobal() {
+  try {
+    return Array.isArray(discoveredTools) && discoveredTools.some(t => !DEVELOPER_TOOL_NAMES.includes(t.name || t.Name));
+  } catch {
+    return false;
+  }
+}
+
+function canDragContext(ctxPhase, hasBranch) {
+  const p = (ctxPhase || '').toLowerCase();
+  if (p === 'deployment') return !hasBranch; // only when no branch exists
+  if (p === 'implementation') return true;   // can move to evaluation or deployment
+  if (p === 'evaluation') return true;       // can move to implementation or deployment
+  return false;
+}
+
+function allowedDropsForContext(ctxPhase, hasBranch) {
+  const p = (ctxPhase || '').toLowerCase();
+  if (p === 'deployment') return hasBranch ? [] : ['implementation', 'evaluation'];
+  if (p === 'implementation') return ['evaluation', 'deployment'];
+  if (p === 'evaluation') return ['implementation', 'deployment'];
+  return [];
+}
+
+function canDragBranch(branchPhase) {
+  const p = (branchPhase || '').toLowerCase();
+  // In implementation, require at least one connection tool available
+  if (p === 'implementation' && !hasConnectionToolsGlobal()) return false;
+  // Other phases allowed
+  return true;
+}
+
+function startContextDrag(ctxId, phase, hasBranch, event) {
+  if (!canDragContext(phase, hasBranch)) {
+    if (event && event.preventDefault) event.preventDefault();
+    return false;
+  }
+  dragState = { type: 'context', ctxId, branchId: null, phase: (phase || '').toLowerCase(), hasBranch: !!hasBranch };
+  try { event.dataTransfer.effectAllowed = 'move'; } catch {}
+  return true;
+}
+
+function startBranchDrag(ctxId, branchId, branchPhase, event) {
+  if (!canDragBranch(branchPhase)) {
+    if (event && event.preventDefault) event.preventDefault();
+    return false;
+  }
+  dragState = { type: 'branch', ctxId, branchId, phase: (branchPhase || '').toLowerCase(), hasBranch: false };
+  try { event.dataTransfer.effectAllowed = 'move'; } catch {}
+  return true;
+}
+
+function onDragOverPhaseCell(event) {
+  event.preventDefault();
+  const el = event.currentTarget;
+  if (el && el.classList) el.classList.add('drag-over');
+}
+
+function onDragLeavePhaseCell(event) {
+  const el = event.currentTarget;
+  if (el && el.classList) el.classList.remove('drag-over');
+}
+
+async function onDropPhaseCell(event) {
+  event.preventDefault();
+  const el = event.currentTarget;
+  if (el && el.classList) el.classList.remove('drag-over');
+
+  const targetPhase = (el.dataset.phase || '').toLowerCase();
+  const ctxId = el.dataset.ctx || '';
+
+  if (!dragState.type) return;
+
+  try {
+    if (dragState.type === 'context') {
+      // Only allow drops within the same row/context
+      if (dragState.ctxId !== ctxId) {
+        showToast('Cannot drop on a different context row', 'error', 1500);
+        return;
+      }
+      const allowed = allowedDropsForContext(dragState.phase, dragState.hasBranch);
+      if (!allowed.includes(targetPhase) || targetPhase === dragState.phase) {
+        showToast('Drop not allowed for this phase', 'error', 1500);
+        return;
+      }
+      await window.onPromoteContext(dragState.ctxId, targetPhase);
+    } else if (dragState.type === 'branch') {
+      // Only allow drops within the parent context row
+      if (dragState.ctxId !== ctxId) {
+        showToast('Cannot drop branch onto a different parent', 'error', 1500);
+        return;
+      }
+      if (targetPhase === dragState.phase) {
+        showToast('Already in that phase', 'info', 1200);
+        return;
+      }
+      await patchBranchPhaseForContext(dragState.ctxId, dragState.branchId, targetPhase);
+      showToast(`Branch ${dragState.branchId} → ${targetPhase}`, 'success', 1500);
+    }
+  } catch (e) {
+    showToast(`Move failed: ${e.message}`, 'error');
+  } finally {
+    dragState = { type: null, ctxId: null, branchId: null, phase: null, hasBranch: false };
+    renderApp();
+  }
 }
 
 function ensureModeSwitcher() {
@@ -3690,6 +3805,11 @@ window.toggleJSON = toggleJSON;
 window.copyJSON = copyJSON;
 window.filterToolList = filterToolList;
 window.toggleActivityLog = toggleActivityLog;
+window.startContextDrag = startContextDrag;
+window.startBranchDrag = startBranchDrag;
+window.onDragOverPhaseCell = onDragOverPhaseCell;
+window.onDragLeavePhaseCell = onDragLeavePhaseCell;
+window.onDropPhaseCell = onDropPhaseCell;
 // Clear available tools search
 function clearAvailableToolsSearch() {
   const searchInput = document.getElementById('available-tools-search');

@@ -1660,6 +1660,13 @@ button.secondary:hover {
   padding: 10px 12px;
   min-height: 220px;
 }
+.phase-cell.drag-over {
+  outline: 2px dashed #88A9C3;
+  outline-offset: -6px;
+}
+.not-draggable {
+  cursor: not-allowed;
+}
 
 /* Per-context row container and SVG behind cards */
 .overview-body {
