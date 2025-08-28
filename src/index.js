@@ -112,6 +112,16 @@ async function renderOverviewMatrix() {
     </div>
   `;
 
+  // Compute set of branch context IDs for quick lookup (branchId -> parent)
+  const branchIdSet = new Set();
+  branches.forEach(payload => {
+    const arr = Array.isArray(payload) ? payload : (payload?.Data || []);
+    (Array.isArray(arr) ? arr : []).forEach(b => {
+      const id = b?.ID || b?.Id || b?.id;
+      if (id) branchIdSet.add(String(id));
+    });
+  });
+
   // Body: one container per context so we can draw an SVG track behind it
   let body = `<div class="overview-body">`;
 
@@ -119,6 +129,7 @@ async function renderOverviewMatrix() {
     const ctxId = ctx?.ID || ctx?.Id || ctx?.id;
     const phase = (ctx?.Phase || ctx?.phase || '').toString().toLowerCase() || 'unknown';
     const name = ctx?.Name || 'Context';
+    const isBranchRow = branchIdSet.has(String(ctxId));
 
     // Normalize this context’s branches
     const rawBranches = Array.isArray(branches[idx]) ? branches[idx] : (branches[idx]?.Data || []);
@@ -150,14 +161,41 @@ async function renderOverviewMatrix() {
     `;
 
     // Build a per-row grid; only the active phase cell gets the card
+    // Also place the branch card (if any) into the cell matching its current phase
+    // Prepare minimal branch card (no dropdown/save) so the branch line can pass through it
+    let branchCardHtml = '';
+    let branchPhase = '';
+    if (hasAnyBranch) {
+      const arr = Array.isArray(rawBranches) ? rawBranches : [];
+      const b0 = arr[0] || null;
+      const bId = b0?.ID || b0?.Id || b0?.id;
+      branchPhase = (b0?.Phase || b0?.phase || '').toString().toLowerCase();
+      if (bId) {
+        branchCardHtml = `
+          <div class="branch-card" data-branch-id="${bId}">
+            <div class="branch-header-inline">
+              <div class="branch-title">Branch</div>
+            </div>
+            <div class="ctx-id-pill id-pill">${bId}</div>
+            <button class="trash-btn" title="Delete branch" onclick="onDeleteBranch('${ctxId}','${bId}')">
+              <span class="trash-icon" aria-hidden="true">🗑</span>
+            </button>
+          </div>
+        `;
+      }
+    }
+
     let rowGrid = `<div class="overview-grid overview-row-grid">`;
     phases.forEach(p => {
-      rowGrid += `<div class="phase-cell">${p === phase ? cardHtml : ''}</div>`;
+      let cellContent = '';
+      if (p === phase) cellContent += cardHtml;
+      if (branchCardHtml && p === branchPhase) cellContent += branchCardHtml;
+      rowGrid += `<div class="phase-cell">${cellContent}</div>`;
     });
     rowGrid += `</div>`;
 
     body += `
-      <div class="overview-row" data-ctx="${ctxId}" data-phase="${phase}" data-has-branch="${hasAnyBranch ? '1' : '0'}">
+      <div class="overview-row" data-ctx="${ctxId}" data-phase="${phase}" data-has-branch="${hasAnyBranch ? '1' : '0'}" data-is-branch="${isBranchRow ? '1' : '0'}">
         <svg class="row-graph" aria-hidden="true"></svg>
         ${rowGrid}
       </div>
@@ -211,6 +249,13 @@ function drawOverviewGraphs() {
       return (cr.left - rowRect.left) + (cr.width / 2);
     });
 
+    // If this row represents a branch context, do not draw its own track;
+    // it should ride on the parent's branch line.
+    const isBranchRow = row.getAttribute('data-is-branch') === '1';
+    if (isBranchRow) {
+      return;
+    }
+
     // Main line: edge-to-edge
     const main = document.createElementNS(ns, 'path');
     main.setAttribute('d', `M 0 ${yMain} L ${width} ${yMain}`);
@@ -230,16 +275,23 @@ function drawOverviewGraphs() {
     // Branch track (Git-like) if any branch exists for this context
     const hasBranch = row.getAttribute('data-has-branch') === '1';
     if (hasBranch) {
-      // Start at the beginning node (Implementation) on the main line
+      // Start and rejoin points on the main line
       const xStart = centersX[0]; // Implementation column center
-      // Join back at Deployment node on the main line
       const xJoin = centersX[centersX.length - 1]; // Deployment column center
-
-      // Choose a branch Y that sits below the main line and stays inside the row
       const rCurve = 28;
-      const yBranch = Math.min(height - 16, yMain + Math.min(48, height * 0.35));
 
-      // Path: down from main to branch Y, then across to join X, then curl up to main
+      // Prefer to route the branch through the actual branch card's vertical center
+      let yBranch;
+      const branchEl = row.querySelector('.branch-card');
+      if (branchEl) {
+        const br = branchEl.getBoundingClientRect();
+        yBranch = (br.top - rowRect.top) + (br.height / 2);
+      } else {
+        // Fallback: a reasonable offset below the main line
+        yBranch = Math.min(height - 16, yMain + Math.min(48, height * 0.35));
+      }
+
+      // Path: drop from main to branch Y, travel across phases, then curl back to the main line
       const d =
         `M ${xStart} ${yMain}` +
         ` C ${xStart} ${yMain + rCurve}, ${xStart} ${yBranch - rCurve}, ${xStart} ${yBranch}` +
@@ -251,7 +303,7 @@ function drawOverviewGraphs() {
       branchPath.setAttribute('class', 'graph-line-branch');
       svg.appendChild(branchPath);
 
-      // Draw branch nodes at each phase along the branch track
+      // Branch nodes at each phase along the branch track
       centersX.forEach(x => {
         const n = document.createElementNS(ns, 'circle');
         n.setAttribute('cx', x);
