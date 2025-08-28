@@ -568,6 +568,8 @@ function openConfirmDeleteModal(kind, ctxId, branchId = '') {
 
   const updateBtn = () => { btnApply.disabled = (input.value.trim().toLowerCase() !== 'delete'); };
   input.addEventListener('input', updateBtn);
+  // Autofocus the delete confirmation field so the user can type immediately
+  try { input.focus(); input.select(); } catch (e) { setTimeout(() => { try { input.focus(); input.select(); } catch {} }, 0); }
   updateBtn();
 
   btnCancel.onclick = () => overlay.remove();
