@@ -2790,6 +2790,7 @@ function displayToolResult(toolName, result) {
               // Use get_tools as the authoritative source and merge with basic tools from tools/list
               const mergedTools = mergeToolLists(discoveredTools, parsedContent);
               discoveredTools = mergedTools;
+              window.__completeToolsLoaded = true;
               
               // Re-process the tools display to show ALL tools including disabled ones
               processToolsResponse({ result: { tools: mergedTools } });
@@ -5142,6 +5143,10 @@ async function openToolsDrawer(ctxId) {
 
     // Render tools lists (developer vs connection)
     renderToolsListsInDrawer();
+    // If in Implementation and we haven't loaded the complete tool list (incl. disabled), fetch it now
+    if ((CLIENT_PHASE || '').toLowerCase() === 'implementation' && !window.__completeToolsLoaded) {
+      try { callGetToolsForComplete(); } catch (e) {}
+    }
     // Clear previous inspector content
     const insp = document.getElementById('drawer-inspector');
     if (insp) insp.innerHTML = `<div class="no-selection" style="color:#6c757d;font-size:12px;">Select a tool to view details</div>`;
@@ -5169,6 +5174,10 @@ function renderToolsListsInDrawer() {
                                 .sort((a,b) => (a.name||a.Name).localeCompare(b.name||b.Name));
   // Show all connection tools (enabled + disabled) only in Implementation; otherwise only enabled
   const showAllConn = (CLIENT_PHASE || '').toLowerCase() === 'implementation';
+  // If we need all tools and haven't loaded the complete list yet, request it now; drawer will refresh on response
+  if (showAllConn && !window.__completeToolsLoaded) {
+    try { callGetToolsForComplete(); } catch (e) {}
+  }
   const connectionTools = showAllConn ? allConnectionTools : allConnectionTools.filter(t => t.Enabled !== false);
 
   const pill = (tool, kind) => {
