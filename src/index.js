@@ -5042,7 +5042,8 @@ function renderToolsListsInDrawer() {
     const nEsc = String(name).replace(/'/g, "\\'");
     const cls = `tool-pill ${kind} ${enabled ? 'enabled' : 'disabled'}`;
     const grp = kind === 'dev' ? 'dev' : 'conn';
-    return `<button class="${cls}" title="${name}" data-name="${nEsc}" draggable="true" ondragstart="onToolPillDragStart(event,'${grp}','${nEsc}')" onclick="showToolInDrawer('${nEsc}')">${name}</button>`;
+    const ctxMenu = grp === 'conn' ? ` oncontextmenu="toggleDrawerToolEnabled(event,'${nEsc}')"` : '';
+    return `<button class="${cls}" title="${name}" data-name="${nEsc}" draggable="true" ondragstart="onToolPillDragStart(event,'${grp}','${nEsc}')" onclick="showToolInDrawer('${nEsc}')"${ctxMenu}>${name}</button>`;
   };
 
   devEl.innerHTML = developerTools.map(t => pill(t, 'dev')).join('') || '<div class="no-tools" style="padding:6px 0;">No developer tools</div>';
@@ -5141,6 +5142,46 @@ function onInspectorDrop(event) {
   drawerDrag = { toolName: '', from: '' };
 }
 
+/* Toggle enable/disable for a connection tool via right-click on a pill */
+function toggleDrawerToolEnabled(event, toolName) {
+  try { event.preventDefault(); event.stopPropagation(); } catch {}
+  const tool = (discoveredTools || []).find(t => (t.name === toolName || t.Name === toolName));
+  if (!tool) {
+    showToast('Tool not found', 'error', 1500);
+    return;
+  }
+  // Only allow toggling for connection tools (non-developer)
+  if (DEVELOPER_TOOL_NAMES.includes(tool.name || tool.Name)) {
+    showToast('Developer tools cannot be toggled here', 'info', 1500);
+    return;
+  }
+  if (!tool.ID) {
+    showToast('Tool has no ID; cannot toggle', 'error', 2000);
+    return;
+  }
+  const currentlyEnabled = tool.Enabled !== false;
+  const newEnabled = !currentlyEnabled;
+
+  // Update server (silent) and local UI
+  callToolSilently('update_connection_based_tool', { ID: tool.ID, Enabled: newEnabled });
+
+  // Update local cache
+  const idx = (discoveredTools || []).findIndex(t => (t.ID && t.ID === tool.ID) || ((t.name || t.Name) === (tool.name || tool.Name)));
+  if (idx >= 0) discoveredTools[idx].Enabled = newEnabled;
+
+  // Update pill classes
+  try {
+    const selector = `.drawer-tools-list .tool-pill[data-name="${CSS.escape(toolName)}"]`;
+    const pill = document.querySelector(selector);
+    if (pill) {
+      pill.classList.toggle('enabled', newEnabled);
+      pill.classList.toggle('disabled', !newEnabled);
+    }
+  } catch {}
+
+  showToast(`${toolName} ${newEnabled ? 'enabled' : 'disabled'}`, 'success', 1200);
+}
+
 // Expose globally for interactions
 window.openToolsDrawer = openToolsDrawer;
 window.closeToolsDrawer = closeToolsDrawer;
@@ -5153,3 +5194,4 @@ window.onToolListDrop = onToolListDrop;
 window.onInspectorDragOver = onInspectorDragOver;
 window.onInspectorDragLeave = onInspectorDragLeave;
 window.onInspectorDrop = onInspectorDrop;
+window.toggleDrawerToolEnabled = toggleDrawerToolEnabled;

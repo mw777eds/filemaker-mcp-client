@@ -1956,7 +1956,9 @@ button.secondary:hover {
   gap: 6px;
   overflow-y: auto;
   padding-right: 4px;
-  max-height: 56px; /* ~1.5 rows of pills; don't stretch when drawer grows */
+  flex: 1;        /* stretch to fill the group vertically */
+  min-height: 0;  /* allow inner scroll */
+  align-content: flex-start;
 }
 .tool-pill {
   border: none;
@@ -1983,12 +1985,13 @@ button.secondary:hover {
   color: #671820;
 }
 .drawer-inspector {
-  flex: 0 0 50%;
+  flex: 1 1 auto;          /* take remaining space so bottom stays pinned */
   min-height: 120px;
   border: 1px solid #e9ecef;
   border-radius: 6px;
   padding: 8px;
   overflow: auto;
+  align-self: stretch;
 }
 
 /* Selected pill = same color as Deployment header */
