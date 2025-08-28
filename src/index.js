@@ -4489,44 +4489,14 @@ function toggleToolEnabled(event, toolId, toolName, currentEnabled) {
   
   // Call update_tool but don't display the result in the inspector
   callToolSilently('update_connection_based_tool', params);
-  
-  // Update the UI immediately for better UX
+
+  // Indicate pending state and wait for SSE response to refresh lists
   const enabledSpan = event.target;
-  enabledSpan.className = `tool-enabled ${newEnabled ? 'enabled' : 'disabled'}`;
-  enabledSpan.textContent = newEnabled ? 'Enabled' : 'Disabled';
-  enabledSpan.setAttribute('oncontextmenu', `toggleToolEnabled(event, '${toolId}', '${toolName}', ${newEnabled})`);
-  
-  // Update the underlying tool data in discoveredTools array
-  const toolIndex = discoveredTools.findIndex(tool => {
-    // Try ID match first (most reliable)
-    if (tool.ID && tool.ID === toolId) {
-      return true;
-    }
-    // Fallback to name matching
-    const currentToolName = tool.name || tool.Name;
-    return currentToolName === toolName;
-  });
-  
-  
-  if (toolIndex !== -1) {
-    const oldEnabled = discoveredTools[toolIndex].Enabled;
-    discoveredTools[toolIndex].Enabled = newEnabled;
-    logMessage(`Updated underlying data for tool ${toolName} to Enabled: ${newEnabled}`, "info");
-  } else {
-    logMessage(`WARNING: Tool ${toolName} not found in discoveredTools array`, "error");
-  }
-  
-  // Update the expanded editor form if it's open
-  const editor = document.getElementById(`editor-${toolId}`);
-  
-  if (editor && editor.style.display !== 'none') {
-    const enabledSelect = editor.querySelector('select[name="Enabled"]');
-    
-    if (enabledSelect) {
-      enabledSelect.value = newEnabled ? 'true' : 'false';
-      logMessage(`Updated form field for tool ${toolName} to Enabled: ${newEnabled}`, "info");
-    }
-  }
+  enabledSpan.textContent = 'Updating…';
+  enabledSpan.style.pointerEvents = 'none';
+  enabledSpan.title = 'Updating…';
+  // Keep current color while pending
+  enabledSpan.className = `tool-enabled ${currentEnabled ? 'enabled' : 'disabled'}`;
 }
 
 // Get FileMaker tools data
@@ -5497,23 +5467,10 @@ async function toggleDrawerToolEnabled(event, toolName) {
     return;
   }
 
-  // Update local caches (both global and drawer sets if present)
-  const updateCache = (arr) => {
-    if (!Array.isArray(arr)) return;
-    const i = arr.findIndex(t => (t.ID && t.ID === tool.ID) || ((t.name || t.Name) === (tool.name || tool.Name)));
-    if (i >= 0) arr[i].Enabled = newEnabled;
-  };
-  updateCache(discoveredTools);
-  updateCache(drawerTools);
-
-  // Update pill classes (visual feedback)
+  // Refresh the drawer-scoped tool list on successful update so UI reflects server state
   try {
-    const selector = `.drawer-tools-list .tool-pill[data-name="${CSS.escape(name)}"]`;
-    const pill = document.querySelector(selector);
-    if (pill) {
-      pill.classList.toggle('enabled', newEnabled);
-      pill.classList.toggle('disabled', !newEnabled);
-    }
+    await discoverToolsInDrawer(CLIENT_PHASE);
+    renderToolsListsInDrawer();
   } catch {}
 
   showToast(`${name} ${newEnabled ? 'enabled' : 'disabled'}`, 'success', 1200);
