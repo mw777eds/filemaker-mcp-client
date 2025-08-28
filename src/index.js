@@ -4317,12 +4317,14 @@ function createConnectionFromPreflight() {
   
   // Show the add_connection tool in the inspector
   showTool('add_connection');
-  
-  // Wait a moment for the form to render, then pre-fill it
-  setTimeout(() => {
+
+  // Wait for the form to render, then pre-fill it robustly
+  waitForElement('#tool-form', 2000).then(() => {
     preflightFillConnectionForm(selectedTables, selectedScripts, selectedDatabase);
-  }, 100);
-  
+  }).catch(() => {
+    logMessage('add_connection form not found after timeout; could not pre-fill tables/scripts', 'error');
+  });
+
   logMessage(`Pre-filling add_connection for database "${selectedDatabase.Name}" with ${selectedTables.length} tables and ${selectedScripts.length} scripts`, 'info');
 }
 
@@ -4333,7 +4335,7 @@ function preflightFillConnectionForm(selectedTables, selectedScripts, selectedDa
     logMessage('Could not find add_connection form to pre-fill', 'error');
     return;
   }
-  
+
   // Fill database field if available
   if (selectedDatabase) {
     const databaseField = form.querySelector('input[name="Database"], input[name="database"], textarea[name="Database"], textarea[name="database"]');
@@ -4341,20 +4343,53 @@ function preflightFillConnectionForm(selectedTables, selectedScripts, selectedDa
       databaseField.value = selectedDatabase.Name;
     }
   }
-  
-  // Fill tables field
-  const tablesField = form.querySelector('textarea[name="Tables"], textarea[name="tables"]');
-  if (tablesField && selectedTables.length > 0) {
+
+  // Fill tables field (robust selector and fallback)
+  let tablesField =
+    form.querySelector('textarea[name="Tables"], textarea[name="tables"]') ||
+    Array.from(form.querySelectorAll('textarea')).find(t => {
+      const n = (t.getAttribute('name') || '').toLowerCase();
+      return n.includes('table');
+    });
+
+  if (tablesField && Array.isArray(selectedTables) && selectedTables.length > 0) {
     tablesField.value = JSON.stringify(selectedTables, null, 2);
+  } else if (!tablesField) {
+    logMessage('Tables textarea not found in add_connection form', 'error');
   }
-  
-  // Fill scripts field
-  const scriptsField = form.querySelector('textarea[name="Scripts"], textarea[name="scripts"]');
-  if (scriptsField && selectedScripts.length > 0) {
+
+  // Fill scripts field (robust selector and fallback)
+  let scriptsField =
+    form.querySelector('textarea[name="Scripts"], textarea[name="scripts"]') ||
+    Array.from(form.querySelectorAll('textarea')).find(t => {
+      const n = (t.getAttribute('name') || '').toLowerCase();
+      return n.includes('script');
+    });
+
+  if (scriptsField && Array.isArray(selectedScripts) && selectedScripts.length > 0) {
     scriptsField.value = JSON.stringify(selectedScripts, null, 2);
+  } else if (!scriptsField) {
+    logMessage('Scripts textarea not found in add_connection form', 'error');
   }
-  
+
   logMessage('Pre-filled connection form with selected database, tables and scripts', 'success');
+}
+
+// Wait for a DOM element to appear within a timeout
+function waitForElement(selector, timeout = 2000, interval = 50) {
+  return new Promise((resolve, reject) => {
+    const start = Date.now();
+    const timer = setInterval(() => {
+      const el = document.querySelector(selector);
+      if (el) {
+        clearInterval(timer);
+        resolve(el);
+      } else if (Date.now() - start >= timeout) {
+        clearInterval(timer);
+        reject(new Error(`Timeout waiting for ${selector}`));
+      }
+    }, interval);
+  });
 }
 
 window.filterAvailableTools = filterAvailableTools;
