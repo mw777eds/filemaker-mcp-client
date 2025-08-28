@@ -395,8 +395,16 @@ function allowedDropsForContext(ctxPhase, hasBranch) {
 function canDragBranch(branchPhase) {
   const p = (branchPhase || '').toLowerCase();
   // In implementation, require at least one connection tool available
+  // If tools are not yet discovered, proactively trigger discovery and provisionally allow drag.
   let ok = true;
-  if (p === 'implementation' && !hasConnectionToolsGlobal()) ok = false;
+  if (p === 'implementation') {
+    const haveTools = hasConnectionToolsGlobal();
+    if (!haveTools) {
+      dndLog('canDragBranch: no connection tools detected; triggering discovery and provisionally allowing drag');
+      try { discoverTools(); } catch {}
+      ok = true; // allow drag, enforce again on drop
+    }
+  }
   dndLog('canDragBranch?', { phase: p, ok });
   // Other phases allowed
   return ok;
@@ -477,6 +485,11 @@ async function onDropPhaseCell(event) {
       if (targetPhase === dragState.phase) {
         dndLog('drop ignored: same phase', { targetPhase });
         showToast('Already in that phase', 'info', 1200);
+        return;
+      }
+      if (dragState.phase === 'implementation' && !hasConnectionToolsGlobal()) {
+        dndLog('drop rejected: branch has no connection tools', { branchId: dragState.branchId });
+        showToast('Branch cannot move: no connection tools available', 'error', 1800);
         return;
       }
       await patchBranchPhaseForContext(dragState.ctxId, dragState.branchId, targetPhase);

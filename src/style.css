@@ -1667,6 +1667,14 @@ button.secondary:hover {
 .not-draggable {
   cursor: not-allowed;
 }
+.ctx-card[draggable="true"],
+.branch-card[draggable="true"] {
+  cursor: grab;
+}
+.ctx-card[draggable="true"]:active,
+.branch-card[draggable="true"]:active {
+  cursor: grabbing;
+}
 
 /* Per-context row container and SVG behind cards */
 .overview-body {
