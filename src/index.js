@@ -103,7 +103,7 @@ async function renderOverviewMatrix() {
   const details = await Promise.all(ids.map(id => apiFetch(`/ctx/${id}`)));
   const branches = await Promise.all(ids.map(id => apiFetch(`/ctx/${id}/branch`)));
 
-  const phases = ['implementation', 'evaluation', 'maintenance', 'deployment'];
+  const phases = OVERVIEW_PHASES;
 
   // Header row (phase labels)
   const header = `
@@ -112,8 +112,8 @@ async function renderOverviewMatrix() {
     </div>
   `;
 
-  // Body rows (one row per context, four cells)
-  let body = `<div class="overview-grid overview-body">`;
+  // Body: one container per context so we can draw an SVG track behind it
+  let body = `<div class="overview-body">`;
 
   details.forEach((ctx, idx) => {
     const ctxId = ctx?.ID || ctx?.Id || ctx?.id;
@@ -149,15 +149,27 @@ async function renderOverviewMatrix() {
       ${renderBranchLine(ctxId, branches[idx])}
     `;
 
-    // Build four cells for this context row; only the active phase cell gets the card
+    // Build a per-row grid; only the active phase cell gets the card
+    let rowGrid = `<div class="overview-grid overview-row-grid">`;
     phases.forEach(p => {
-      body += `<div class="phase-cell">${p === phase ? cardHtml : ''}</div>`;
+      rowGrid += `<div class="phase-cell">${p === phase ? cardHtml : ''}</div>`;
     });
+    rowGrid += `</div>`;
+
+    body += `
+      <div class="overview-row" data-ctx="${ctxId}" data-phase="${phase}">
+        <svg class="row-graph" aria-hidden="true"></svg>
+        ${rowGrid}
+      </div>
+    `;
   });
 
   body += `</div>`;
 
   host.innerHTML = header + body;
+
+  // Draw the horizontal track and dots for each row
+  drawOverviewGraphs();
 }
 
 function drawOverviewGraphs() {
