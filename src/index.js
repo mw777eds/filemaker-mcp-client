@@ -150,14 +150,8 @@ async function renderOverviewMatrix() {
     const hasAnyBranch = ctxBranches.length > 0;
     const hasImplBranch = ctxBranches.some(b => String(b?.Phase || b?.phase || '').toLowerCase() === 'implementation');
 
-    // Context actions: show only what makes sense
+    // Context actions: drag-and-drop only (no phase move buttons)
     const actions = [];
-    if (phase === 'implementation') {
-      actions.push(`<button onclick="onPromoteContext('${ctxId}','deployment')">Move to Deployment</button>`);
-    }
-    if (phase === 'evaluation') {
-      actions.push(`<button onclick="onPromoteContext('${ctxId}','deployment')">Move to Deployment</button>`);
-    }
     if (phase === 'deployment' && !hasAnyBranch) {
       actions.push(`<button onclick="onCreateBranch('${ctxId}')">Create Branch</button>`);
     }
@@ -458,7 +452,11 @@ function onDragOverPhaseCell(event) {
     allowed = VALID_PHASES.slice();
   }
 
-  const isAllowed = allowed.includes(targetPhase);
+  let isAllowed = allowed.includes(targetPhase);
+  // Allow self-drop deployment -> deployment to create a branch
+  if (dragState.type === 'context' && dragState.phase === 'deployment' && !dragState.hasBranch && targetPhase === 'deployment') {
+    isAllowed = true;
+  }
   if (el && el.classList) {
     if (isAllowed) {
       el.classList.add('drag-over');
@@ -497,6 +495,14 @@ async function onDropPhaseCell(event) {
       }
       const allowed = allowedDropsForContext(dragState.phase, dragState.hasBranch);
       dndLog('allowed drops for context', { from: dragState.phase, hasBranch: dragState.hasBranch, allowed, targetPhase });
+
+      // Special case: dragging deployment → deployment (no existing branch) creates a branch
+      if (dragState.phase === 'deployment' && !dragState.hasBranch && targetPhase === 'deployment') {
+        dndLog('deployment self-drop -> create branch', { ctxId: dragState.ctxId });
+        await window.onCreateBranch(dragState.ctxId);
+        return;
+      }
+
       if (!allowed.includes(targetPhase) || targetPhase === dragState.phase) {
         dndLog('drop rejected: not allowed', { targetPhase });
         showToast('Drop not allowed for this phase', 'error', 1500);
