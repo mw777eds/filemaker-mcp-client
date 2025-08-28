@@ -661,7 +661,8 @@ window.onCreateBranch = async (ctxId) => {
   try {
     const created = await createBranchForContext(ctxId);
     const newId = created?.ID || created?.Id || created?.id || created?.Branch?.ID || created?.branch?.id;
-    if (newId) {
+    const createdPhase = (created?.Phase || created?.phase || created?.Branch?.Phase || created?.branch?.phase || '').toString().toLowerCase();
+    if (newId && createdPhase && createdPhase !== 'implementation') {
       await patchBranchPhaseForContext(ctxId, newId, 'implementation');
     }
     showToast(`Branch created in ${ctxId}`, 'success', 1500);
