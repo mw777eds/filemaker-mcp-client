@@ -1932,7 +1932,7 @@ button.secondary:hover {
 }
 .drawer-tools-grid {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: 1fr 8px 1fr; /* left | gutter | right */
   gap: 12px;
   width: 100%;
 }
@@ -1992,6 +1992,28 @@ button.secondary:hover {
   padding: 8px;
   overflow: auto;
   align-self: stretch;
+}
+
+/* Drawer gutters */
+.drawer-gutter-vert {
+  width: 8px;
+  cursor: col-resize;
+  background: #e9ecef;
+  border-radius: 4px;
+}
+.drawer-gutter-vert:hover {
+  background: #adb5bd;
+}
+
+.drawer-gutter-horz {
+  height: 8px;
+  cursor: row-resize;
+  background: #e9ecef;
+  border-radius: 4px;
+  margin: 6px 0;
+}
+.drawer-gutter-horz:hover {
+  background: #adb5bd;
 }
 
 /* Selected pill = same color as Deployment header */

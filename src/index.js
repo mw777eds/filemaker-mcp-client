@@ -4925,12 +4925,14 @@ function buildToolsDrawerIfNeeded() {
             <div class="drawer-tools-heading">Developer Tools</div>
             <div class="drawer-tools-list drawer-drop-target" id="drawer-dev-tools" ondragover="onToolListDragOver(event)" ondragleave="onToolListDragLeave(event)" ondrop="onToolListDrop(event,'dev')"></div>
           </div>
+          <div class="drawer-gutter-vert" id="drawer-gutter-vert"></div>
           <div class="drawer-tools-group">
             <div class="drawer-tools-heading">Connection Tools</div>
             <div class="drawer-tools-list drawer-drop-target" id="drawer-conn-tools" ondragover="onToolListDragOver(event)" ondragleave="onToolListDragLeave(event)" ondrop="onToolListDrop(event,'conn')"></div>
           </div>
         </div>
       </div>
+      <div class="drawer-gutter-horz" id="drawer-gutter-horz"></div>
       <div class="drawer-inspector drawer-drop-target" id="drawer-inspector" ondragover="onInspectorDragOver(event)" ondragleave="onInspectorDragLeave(event)" ondrop="onInspectorDrop(event)">
         <div class="no-selection" style="color:#6c757d;font-size:12px;">Select a tool to view details</div>
       </div>
@@ -4980,6 +4982,123 @@ function buildToolsDrawerIfNeeded() {
   }
   handle.addEventListener('mousedown', onDown);
   handle.addEventListener('touchstart', onDown, { passive: false });
+
+  // Initialize vertical gutter between Developer and Connection tool lists
+  (function initVerticalDrawerGutter() {
+    const grid = drawer.querySelector('.drawer-tools-grid');
+    const vGutter = drawer.querySelector('#drawer-gutter-vert');
+    const devList = drawer.querySelector('#drawer-dev-tools');
+    const connList = drawer.querySelector('#drawer-conn-tools');
+    const devGroup = devList ? devList.closest('.drawer-tools-group') : null;
+    const connGroup = connList ? connList.closest('.drawer-tools-group') : null;
+    if (!grid || !vGutter || !devGroup || !connGroup) return;
+
+    const gutterW = 8;
+    // Initialize split to 50/50
+    const gridRect = grid.getBoundingClientRect();
+    const leftInit = Math.round((gridRect.width - gutterW) / 2);
+    grid.style.gridTemplateColumns = `${leftInit}px ${gutterW}px 1fr`;
+
+    let dragging = false;
+    let startX = 0;
+    let startLeft = 0;
+    let gridW = 0;
+
+    function onVDown(e) {
+      dragging = true;
+      startX = e.touches ? e.touches[0].clientX : e.clientX;
+      gridW = grid.getBoundingClientRect().width;
+      startLeft = devGroup.getBoundingClientRect().width;
+      document.addEventListener('mousemove', onVMove);
+      document.addEventListener('mouseup', onVUp);
+      document.addEventListener('touchmove', onVMove, { passive: false });
+      document.addEventListener('touchend', onVUp);
+      document.body.style.userSelect = 'none';
+      document.body.style.cursor = 'col-resize';
+      e.preventDefault();
+    }
+
+    function onVMove(e) {
+      if (!dragging) return;
+      const x = e.touches ? e.touches[0].clientX : e.clientX;
+      const delta = x - startX;
+      const minLeft = 120;
+      const maxLeft = gridW - gutterW - 120;
+      let newLeft = Math.max(minLeft, Math.min(maxLeft, startLeft + delta));
+      grid.style.gridTemplateColumns = `${Math.round(newLeft)}px ${gutterW}px 1fr`;
+    }
+
+    function onVUp() {
+      if (!dragging) return;
+      dragging = false;
+      document.removeEventListener('mousemove', onVMove);
+      document.removeEventListener('mouseup', onVUp);
+      document.removeEventListener('touchmove', onVMove);
+      document.removeEventListener('touchend', onVUp);
+      document.body.style.userSelect = '';
+      document.body.style.cursor = '';
+    }
+
+    vGutter.addEventListener('mousedown', onVDown);
+    vGutter.addEventListener('touchstart', onVDown, { passive: false });
+  })();
+
+  // Initialize horizontal gutter between tool lists (top) and inspector (bottom)
+  (function initHorizontalDrawerGutter() {
+    const content = drawer.querySelector('.drawer-content');
+    const topEl = drawer.querySelector('.drawer-top');
+    const hGutter = drawer.querySelector('#drawer-gutter-horz');
+    const inspectorEl = drawer.querySelector('.drawer-inspector');
+    if (!content || !topEl || !hGutter || !inspectorEl) return;
+
+    let dragging = false;
+    let startY = 0;
+    let startTop = 0;
+    let contentH = 0;
+
+    function onHDown(e) {
+      dragging = true;
+      startY = e.touches ? e.touches[0].clientY : e.clientY;
+      startTop = topEl.getBoundingClientRect().height;
+      contentH = content.getBoundingClientRect().height;
+      // Allow top panel to respect explicit height
+      topEl.style.flex = '0 0 auto';
+      inspectorEl.style.flex = '1 1 auto';
+      document.addEventListener('mousemove', onHMove);
+      document.addEventListener('mouseup', onHUp);
+      document.addEventListener('touchmove', onHMove, { passive: false });
+      document.addEventListener('touchend', onHUp);
+      document.body.style.userSelect = 'none';
+      document.body.style.cursor = 'ns-resize';
+      e.preventDefault();
+    }
+
+    function onHMove(e) {
+      if (!dragging) return;
+      const y = e.touches ? e.touches[0].clientY : e.clientY;
+      const delta = y - startY;
+      const minTop = 80;      // minimum height for tools area
+      const minBottom = 160;  // minimum height for inspector
+      const gutterH = 8;
+      let newTop = startTop + delta;
+      newTop = Math.max(minTop, Math.min(contentH - minBottom - gutterH, newTop));
+      topEl.style.height = `${Math.round(newTop)}px`;
+    }
+
+    function onHUp() {
+      if (!dragging) return;
+      dragging = false;
+      document.removeEventListener('mousemove', onHMove);
+      document.removeEventListener('mouseup', onHUp);
+      document.removeEventListener('touchmove', onHMove);
+      document.removeEventListener('touchend', onHUp);
+      document.body.style.userSelect = '';
+      document.body.style.cursor = '';
+    }
+
+    hGutter.addEventListener('mousedown', onHDown);
+    hGutter.addEventListener('touchstart', onHDown, { passive: false });
+  })();
 }
 
 async function openToolsDrawer(ctxId) {
