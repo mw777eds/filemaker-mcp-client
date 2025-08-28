@@ -343,7 +343,15 @@ function renderBranchLine(ctxId, branchPayload) {
 /* Drag-and-drop helpers and handlers */
 function hasConnectionToolsGlobal() {
   try {
-    return Array.isArray(discoveredTools) && discoveredTools.some(t => !DEVELOPER_TOOL_NAMES.includes(t.name || t.Name));
+    // Prefer discoveredTools (merged list) and require non-developer tool, enabled by default
+    if (Array.isArray(discoveredTools) && discoveredTools.some(t => !DEVELOPER_TOOL_NAMES.includes(t.name || t.Name) && (t.Enabled !== false))) {
+      return true;
+    }
+    // Fallback: FM tools data present implies connection tools exist
+    if (Array.isArray(fmToolsData) && fmToolsData.length > 0) {
+      return true;
+    }
+    return false;
   } catch {
     return false;
   }
@@ -2200,6 +2208,8 @@ function processToolsResponse(result) {
     
     // Send tools list to FileMaker
     // fmCallScript("HandleMCP_ToolList", JSON.stringify(tools));
+    // If Overview is visible, re-render so DnD eligibility reflects newly discovered tools
+    try { if (APP_VIEW === 'overview') { renderApp(); } } catch (e) {}
   } else {
     const toolsList = document.getElementById('tools-list');
     if (toolsList) {
