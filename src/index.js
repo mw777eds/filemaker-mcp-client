@@ -15,6 +15,12 @@ let CTX_ID = null;
 // Drag-and-drop state
 let dragState = { type: null, ctxId: null, branchId: null, phase: null, hasBranch: false };
 
+// DnD debug switch and logger
+const DEBUG_DND = true;
+function dndLog(...args) {
+  if (DEBUG_DND) console.log('[DND]', ...args);
+}
+
 // Debug logging function (disabled for bug testing)
 function debugLog(message, data = null) {
   // Disabled to reduce console noise during bug testing
@@ -158,6 +164,7 @@ async function renderOverviewMatrix() {
 
     const ctxDraggable = canDragContext(phase, hasAnyBranch);
     const ctxDragAttrs = ctxDraggable ? `draggable="true" ondragstart="startContextDrag('${ctxId}','${phase}', ${hasAnyBranch ? 'true' : 'false'}, event)"` : '';
+    dndLog('render ctx card', { ctxId, phase, hasAnyBranch, ctxDraggable });
     const cardHtml = `
       <div class="ctx-card${ctxDraggable ? '' : ' not-draggable'}" ${ctxDragAttrs}>
         <div class="ctx-card-head">${name}</div>
@@ -182,6 +189,7 @@ async function renderOverviewMatrix() {
       if (bId) {
         const branchDraggable = canDragBranch(branchPhase);
         const branchDragAttrs = branchDraggable ? `draggable="true" ondragstart="startBranchDrag('${ctxId}','${bId}','${branchPhase}', event)"` : '';
+        dndLog('render branch card', { parentCtxId: ctxId, branchId: bId, branchPhase, branchDraggable });
         branchCardHtml = `
           <div class="branch-card${branchDraggable ? '' : ' not-draggable'}" data-branch-id="${bId}" ${branchDragAttrs}>
             <div class="ctx-card-head">MCP Context (Branch)</div>
@@ -257,6 +265,7 @@ function drawOverviewGraphs() {
       const cr = cell.getBoundingClientRect();
       return (cr.left - rowRect.left) + (cr.width / 2);
     });
+    dndLog('row graph init', { ctxId: row.getAttribute('data-ctx'), yMain, height });
 
     // If this row represents a branch context, do not draw its own track;
     // it should ride on the parent's branch line.
@@ -279,9 +288,11 @@ function drawOverviewGraphs() {
       if (branchEl) {
         const br = branchEl.getBoundingClientRect();
         yBranch = (br.top - rowRect.top) + (br.height / 2);
+        dndLog('branch y via card', { ctxId: row.getAttribute('data-ctx'), yMain, yBranch });
       } else {
         // Fallback: place branch line clearly below main line
         yBranch = Math.min(height - 16, yMain + 72);
+        dndLog('branch y fallback', { ctxId: row.getAttribute('data-ctx'), yMain, yBranch });
       }
 
       // Path: drop from main to branch Y, travel across phases, then curl back to the main line
@@ -343,26 +354,34 @@ function renderBranchLine(ctxId, branchPayload) {
 /* Drag-and-drop helpers and handlers */
 function hasConnectionToolsGlobal() {
   try {
-    // Prefer discoveredTools (merged list) and require non-developer tool, enabled by default
-    if (Array.isArray(discoveredTools) && discoveredTools.some(t => !DEVELOPER_TOOL_NAMES.includes(t.name || t.Name) && (t.Enabled !== false))) {
-      return true;
-    }
-    // Fallback: FM tools data present implies connection tools exist
-    if (Array.isArray(fmToolsData) && fmToolsData.length > 0) {
-      return true;
-    }
+    const all = Array.isArray(discoveredTools) ? discoveredTools : [];
+    const nonDev = all.filter(t => !DEVELOPER_TOOL_NAMES.includes((t.name || t.Name)));
+    const enabled = nonDev.filter(t => (t.Enabled !== false));
+    const fmCount = Array.isArray(fmToolsData) ? fmToolsData.length : 0;
+    dndLog('hasConnectionToolsGlobal', {
+      discoveredCount: all.length,
+      connectionToolsCount: nonDev.length,
+      enabledConnectionToolsCount: enabled.length,
+      fmToolsCount: fmCount,
+      names: nonDev.map(t => t.name || t.Name)
+    });
+    if (enabled.length > 0) return true;
+    if (fmCount > 0) return true;
     return false;
-  } catch {
+  } catch (e) {
+    dndLog('hasConnectionToolsGlobal error', e.message);
     return false;
   }
 }
 
 function canDragContext(ctxPhase, hasBranch) {
   const p = (ctxPhase || '').toLowerCase();
-  if (p === 'deployment') return !hasBranch; // only when no branch exists
-  if (p === 'implementation') return true;   // can move to evaluation or deployment
-  if (p === 'evaluation') return true;       // can move to implementation or deployment
-  return false;
+  let ok = false;
+  if (p === 'deployment') ok = !hasBranch; // only when no branch exists
+  else if (p === 'implementation') ok = true;   // can move to evaluation or deployment
+  else if (p === 'evaluation') ok = true;       // can move to implementation or deployment
+  dndLog('canDragContext?', { phase: p, hasBranch, ok });
+  return ok;
 }
 
 function allowedDropsForContext(ctxPhase, hasBranch) {
@@ -376,27 +395,33 @@ function allowedDropsForContext(ctxPhase, hasBranch) {
 function canDragBranch(branchPhase) {
   const p = (branchPhase || '').toLowerCase();
   // In implementation, require at least one connection tool available
-  if (p === 'implementation' && !hasConnectionToolsGlobal()) return false;
+  let ok = true;
+  if (p === 'implementation' && !hasConnectionToolsGlobal()) ok = false;
+  dndLog('canDragBranch?', { phase: p, ok });
   // Other phases allowed
-  return true;
+  return ok;
 }
 
 function startContextDrag(ctxId, phase, hasBranch, event) {
   if (!canDragContext(phase, hasBranch)) {
+    dndLog('startContextDrag blocked', { ctxId, phase, hasBranch });
     if (event && event.preventDefault) event.preventDefault();
     return false;
   }
   dragState = { type: 'context', ctxId, branchId: null, phase: (phase || '').toLowerCase(), hasBranch: !!hasBranch };
+  dndLog('startContextDrag', dragState);
   try { event.dataTransfer.effectAllowed = 'move'; } catch {}
   return true;
 }
 
 function startBranchDrag(ctxId, branchId, branchPhase, event) {
   if (!canDragBranch(branchPhase)) {
+    dndLog('startBranchDrag blocked', { ctxId, branchId, phase: branchPhase });
     if (event && event.preventDefault) event.preventDefault();
     return false;
   }
   dragState = { type: 'branch', ctxId, branchId, phase: (branchPhase || '').toLowerCase(), hasBranch: false };
+  dndLog('startBranchDrag', dragState);
   try { event.dataTransfer.effectAllowed = 'move'; } catch {}
   return true;
 }
@@ -405,11 +430,13 @@ function onDragOverPhaseCell(event) {
   event.preventDefault();
   const el = event.currentTarget;
   if (el && el.classList) el.classList.add('drag-over');
+  dndLog('dragover cell', { targetPhase: el?.dataset?.phase, ctxId: el?.dataset?.ctx, dragState });
 }
 
 function onDragLeavePhaseCell(event) {
   const el = event.currentTarget;
   if (el && el.classList) el.classList.remove('drag-over');
+  dndLog('dragleave cell', { targetPhase: el?.dataset?.phase, ctxId: el?.dataset?.ctx });
 }
 
 async function onDropPhaseCell(event) {
@@ -419,6 +446,7 @@ async function onDropPhaseCell(event) {
 
   const targetPhase = (el.dataset.phase || '').toLowerCase();
   const ctxId = el.dataset.ctx || '';
+  dndLog('drop on cell', { targetPhase, ctxId, dragState });
 
   if (!dragState.type) return;
 
@@ -426,29 +454,37 @@ async function onDropPhaseCell(event) {
     if (dragState.type === 'context') {
       // Only allow drops within the same row/context
       if (dragState.ctxId !== ctxId) {
+        dndLog('drop rejected: different row', { dragCtxId: dragState.ctxId, targetCtxId: ctxId });
         showToast('Cannot drop on a different context row', 'error', 1500);
         return;
       }
       const allowed = allowedDropsForContext(dragState.phase, dragState.hasBranch);
+      dndLog('allowed drops for context', { from: dragState.phase, hasBranch: dragState.hasBranch, allowed, targetPhase });
       if (!allowed.includes(targetPhase) || targetPhase === dragState.phase) {
+        dndLog('drop rejected: not allowed', { targetPhase });
         showToast('Drop not allowed for this phase', 'error', 1500);
         return;
       }
       await window.onPromoteContext(dragState.ctxId, targetPhase);
+      dndLog('context moved', { ctxId: dragState.ctxId, to: targetPhase });
     } else if (dragState.type === 'branch') {
       // Only allow drops within the parent context row
       if (dragState.ctxId !== ctxId) {
+        dndLog('drop rejected: branch onto different parent', { dragCtxId: dragState.ctxId, targetCtxId: ctxId });
         showToast('Cannot drop branch onto a different parent', 'error', 1500);
         return;
       }
       if (targetPhase === dragState.phase) {
+        dndLog('drop ignored: same phase', { targetPhase });
         showToast('Already in that phase', 'info', 1200);
         return;
       }
       await patchBranchPhaseForContext(dragState.ctxId, dragState.branchId, targetPhase);
+      dndLog('branch moved', { branchId: dragState.branchId, to: targetPhase });
       showToast(`Branch ${dragState.branchId} → ${targetPhase}`, 'success', 1500);
     }
   } catch (e) {
+    dndLog('drop error', e);
     showToast(`Move failed: ${e.message}`, 'error');
   } finally {
     dragState = { type: null, ctxId: null, branchId: null, phase: null, hasBranch: false };
