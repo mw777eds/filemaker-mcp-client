@@ -5308,7 +5308,26 @@ function renderToolsListsInDrawer() {
   const conEl = document.getElementById('drawer-conn-tools');
   if (!devEl || !conEl) return;
 
-  const all = (Array.isArray(drawerTools) && drawerTools.length) ? drawerTools : (Array.isArray(discoveredTools) ? discoveredTools : []);
+  // Prefer the most complete dataset available for rendering drawer pills
+  const globalAll = Array.isArray(discoveredTools) ? discoveredTools : [];
+  const drawerAll = Array.isArray(drawerTools) ? drawerTools : [];
+  let all = [];
+  let sourceTag = 'fallback';
+
+  if (drawerCompleteToolsLoaded && drawerAll.length) {
+    all = drawerAll;
+    sourceTag = 'drawer-complete';
+  } else if (window.__completeToolsLoaded && globalAll.length) {
+    all = globalAll;
+    sourceTag = 'global-complete';
+  } else if (drawerAll.length && globalAll.length) {
+    all = mergeToolLists(drawerAll, globalAll);
+    sourceTag = 'merged-fallback';
+  } else {
+    all = drawerAll.length ? drawerAll : globalAll;
+    sourceTag = drawerAll.length ? 'drawer-partial' : 'global-partial';
+  }
+
   const developerTools = all.filter(t => DEVELOPER_TOOL_NAMES.includes(t.name || t.Name))
                             .sort((a,b) => (a.name||a.Name).localeCompare(b.name||b.Name));
   const allConnectionTools = all.filter(t => !DEVELOPER_TOOL_NAMES.includes(t.name || t.Name))
@@ -5317,7 +5336,7 @@ function renderToolsListsInDrawer() {
   const isImplPhase = (CLIENT_PHASE || '').toLowerCase() === 'implementation';
   const connectionTools = isImplPhase ? allConnectionTools : allConnectionTools.filter(t => t.Enabled !== false);
   try {
-    logMessage(`Drawer tools render: phase=${CLIENT_PHASE} connTools=${connectionTools.length}/${allConnectionTools.length} (all/enabled)`, 'info');
+    logMessage(`Drawer tools render: phase=${CLIENT_PHASE} src=${sourceTag} connTools=${connectionTools.length}/${allConnectionTools.length} (all/enabled)`, 'info');
   } catch {}
 
   const pill = (tool, kind) => {
@@ -5335,7 +5354,20 @@ function renderToolsListsInDrawer() {
 }
 
 function showToolInDrawer(toolName) {
-  const dataset = (Array.isArray(drawerTools) && drawerTools.length) ? drawerTools : (discoveredTools || []);
+  // Prefer drawer complete dataset; fallback to global complete; else merge partials
+  const globalAll = Array.isArray(discoveredTools) ? discoveredTools : [];
+  const drawerAll = Array.isArray(drawerTools) ? drawerTools : [];
+  let dataset = [];
+  if (drawerCompleteToolsLoaded && drawerAll.length) {
+    dataset = drawerAll;
+  } else if (window.__completeToolsLoaded && globalAll.length) {
+    dataset = globalAll;
+  } else if (drawerAll.length && globalAll.length) {
+    dataset = mergeToolLists(drawerAll, globalAll);
+  } else {
+    dataset = drawerAll.length ? drawerAll : globalAll;
+  }
+
   const tool = dataset.find(t => (t.name === toolName || t.Name === toolName));
   const insp = document.getElementById('drawer-inspector');
   if (!insp) return;
