@@ -394,18 +394,33 @@ function renderBranchLine(ctxId, branchPayload) {
  */
 function hasConnectionToolsGlobal() {
   try {
+    // Global tools discovered via SSE
     const all = Array.isArray(discoveredTools) ? discoveredTools : [];
     const nonDev = all.filter(t => !DEVELOPER_TOOL_NAMES.includes((t.name || t.Name)));
     const enabled = nonDev.filter(t => (t.Enabled !== false));
+
+    // Also consider context-scoped drawer tools (e.g., REST list for deployment contexts)
+    const drawerAll = Array.isArray(drawerTools) ? drawerTools : [];
+    const drawerNonDev = drawerAll.filter(t => !DEVELOPER_TOOL_NAMES.includes((t.name || t.Name)));
+    const drawerEnabled = drawerNonDev.filter(t => (t.Enabled !== false));
+
+    // FM-provided tools dataset (if any)
     const fmCount = Array.isArray(fmToolsData) ? fmToolsData.length : 0;
+
     dndLog('hasConnectionToolsGlobal', {
       discoveredCount: all.length,
       connectionToolsCount: nonDev.length,
       enabledConnectionToolsCount: enabled.length,
+      drawerCount: drawerAll.length,
+      drawerConnectionToolsCount: drawerNonDev.length,
+      drawerEnabledConnectionToolsCount: drawerEnabled.length,
       fmToolsCount: fmCount,
-      names: nonDev.map(t => t.name || t.Name)
+      names: nonDev.map(t => t.name || t.Name),
+      drawerNames: drawerNonDev.map(t => t.name || t.Name)
     });
+
     if (enabled.length > 0) return true;
+    if (drawerEnabled.length > 0) return true;
     if (fmCount > 0) return true;
     return false;
   } catch (e) {
@@ -571,9 +586,10 @@ async function onDropPhaseCell(event) {
         showToast('Already in that phase', 'info', 1200);
         return;
       }
-      if (dragState.phase === 'implementation' && !hasConnectionToolsGlobal()) {
-        dndLog('drop rejected: branch has no connection tools', { branchId: dragState.branchId });
-        showToast('Branch cannot move: no connection tools available', 'error', 1800);
+      // Only enforce connection tools requirement when targeting deployment
+      if (dragState.phase === 'implementation' && targetPhase === 'deployment' && !hasConnectionToolsGlobal()) {
+        dndLog('drop rejected: branch has no connection tools for deployment', { branchId: dragState.branchId });
+        showToast('Branch cannot move to deployment: no connection tools available', 'error', 1800);
         return;
       }
       await patchBranchPhaseForContext(dragState.ctxId, dragState.branchId, targetPhase);
