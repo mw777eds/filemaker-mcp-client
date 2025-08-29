@@ -143,8 +143,12 @@ function getAuthHeader() {
   return `Bearer ${AUTH_TOKEN}`;
 }
 
-// REST base and helper for MCP REST API
+ // REST base and helper for MCP REST API
 const MCP_BASE = () => (MCP_SERVER || '').replace('/sse', '');
+// Simple GET request de-duplication and short-lived cache
+const __apiPending = new Map();
+const __apiCache = new Map(); // key -> { ts, data }
+const API_CACHE_TTL_MS = 800;
 async function apiFetch(path, opts = {}) {
   if (!MCP_SERVER || !AUTH_TOKEN) {
     throw new Error('Client not initialized or missing auth');
@@ -157,26 +161,67 @@ async function apiFetch(path, opts = {}) {
     ...(opts.headers || {})
   };
 
-  const response = await fetch(url, { ...opts, method, headers });
+  // Only de-duplicate/cache safe idempotent GETs
+  const isGET = method === 'GET';
+  const key = isGET ? `${method} ${url}` : null;
 
-  const text = await response.text();
-  if (!response.ok) {
-    const msg = text || response.statusText;
-    logMessage(`API ${method} ${path} failed: HTTP ${response.status} ${msg}`, 'error');
-    throw new Error(`HTTP ${response.status}: ${msg}`);
-  }
-
-  // Try JSON first, fall back to raw text, allow 204 with null
-  let data = null;
-  if (text) {
-    try {
-      data = JSON.parse(text);
-    } catch {
-      data = text;
+  // Serve from very-short-lived cache
+  if (isGET && __apiCache.has(key)) {
+    const { ts, data } = __apiCache.get(key) || {};
+    if (ts && (Date.now() - ts) < API_CACHE_TTL_MS) {
+      enhancedLog('DEBUG', 'API', `CACHE HIT ${method} ${path}`);
+      return Promise.resolve(data);
+    } else {
+      __apiCache.delete(key);
     }
   }
-  logMessage(`API ${method} ${path} succeeded`, 'success');
-  return data;
+
+  // Coalesce concurrent identical GETs
+  if (isGET && __apiPending.has(key)) {
+    enhancedLog('DEBUG', 'API', `DEDUP PENDING ${method} ${path}`);
+    return __apiPending.get(key);
+  }
+
+  const exec = (async () => {
+    const response = await fetch(url, { ...opts, method, headers });
+    const text = await response.text();
+
+    if (!response.ok) {
+      const msg = text || response.statusText;
+      logMessage(`API ${method} ${path} failed: HTTP ${response.status} ${msg}`, 'error');
+      throw new Error(`HTTP ${response.status}: ${msg}`);
+    }
+
+    // Try JSON first, fall back to raw text, allow 204 with null
+    let data = null;
+    if (text) {
+      try {
+        data = JSON.parse(text);
+      } catch {
+        data = text;
+      }
+    }
+    logMessage(`API ${method} ${path} succeeded`, 'success');
+
+    // Populate cache for GETs
+    if (isGET) {
+      __apiCache.set(key, { ts: Date.now(), data });
+      // Trim cache occasionally
+      if (__apiCache.size > 100) {
+        for (const [k, v] of __apiCache.entries()) {
+          if (Date.now() - (v?.ts || 0) > API_CACHE_TTL_MS) __apiCache.delete(k);
+        }
+      }
+    }
+    return data;
+  })();
+
+  if (isGET) {
+    __apiPending.set(key, exec);
+    exec.finally(() => { __apiPending.delete(key); }).catch(() => {});
+  }
+
+  return exec;
 }
 // Expose for quick manual testing
 window.apiFetch = apiFetch;
@@ -221,6 +266,12 @@ async function renderOverviewMatrix() {
   if (!host) {
     return endCall(callId, false);
   }
+  if (window.__renderOverviewBusy) {
+    window.__renderOverviewPending = true;
+    return endCall(callId, false);
+  }
+  window.__renderOverviewBusy = true;
+  try { host.innerHTML = '<div class="loading">Loading overview…</div>'; } catch {}
 
   // Fetch normalized list of contexts
   const ctxList = await listContexts();
@@ -343,6 +394,12 @@ async function renderOverviewMatrix() {
   // Draw the horizontal track and dots for each row
   drawOverviewGraphs();
   
+  // Release render lock and schedule any pending re-render
+  window.__renderOverviewBusy = false;
+  if (window.__renderOverviewPending) {
+    window.__renderOverviewPending = false;
+    setTimeout(() => { try { renderOverviewMatrix(); } catch {} }, 50);
+  }
   return endCall(callId, true);
 }
 
@@ -2704,6 +2761,13 @@ function discoverTools() {
     completeInFlight: window.__completeInFlight
   });
   
+  // Throttle discover calls to avoid rapid-fire duplicates
+  if (window.__discoverToolsLastCall && (Date.now() - window.__discoverToolsLastCall) < 800) {
+    enhancedLog('DEBUG', 'TOOLS', 'discoverTools: throttled', { callId });
+    return endCall(callId, 'throttled');
+  }
+  window.__discoverToolsLastCall = Date.now();
+
   if (!isInitialized || !MCP_SERVER || !AUTH_TOKEN) {
     enhancedLog('ERROR', 'TOOLS', 'discoverTools: Missing initialization', {
       isInitialized, hasMCP_SERVER: !!MCP_SERVER, hasAUTH_TOKEN: !!AUTH_TOKEN
@@ -2803,6 +2867,16 @@ function callGetToolsForComplete() {
     completeLoaded: window.__completeToolsLoaded
   });
   
+  // Skip if already loaded or a request is in-flight
+  if (window.__completeToolsLoaded || window.__completeInFlight) {
+    enhancedLog('DEBUG', 'TOOLS', 'callGetToolsForComplete: skip (loaded or in-flight)', {
+      callId,
+      completeLoaded: !!window.__completeToolsLoaded,
+      inFlight: !!window.__completeInFlight
+    });
+    return endCall(callId, 'skip');
+  }
+
   if (!currentSessionId) {
     enhancedLog('ERROR', 'TOOLS', 'callGetToolsForComplete: no sessionId', { callId });
     logMessage("No session ID available for get_tools", "error");
