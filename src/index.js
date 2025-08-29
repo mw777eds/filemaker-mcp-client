@@ -3301,27 +3301,7 @@ window.callToolFromFileMaker = function(toolName, paramsJson) {
   }
 };
 
-// Toggle category visibility
-function toggleCategory(categoryName) {
-  const toolsDiv = document.getElementById(`${categoryName}-tools`);
-  const toggleIcon = document.getElementById(`${categoryName}-toggle`);
-  
-  if (!toolsDiv || !toggleIcon) return;
-  
-  const isCollapsed = toolsDiv.classList.contains('collapsed');
-  
-  if (isCollapsed) {
-    // Expand
-    toolsDiv.classList.remove('collapsed');
-    toggleIcon.classList.remove('collapsed');
-    toggleIcon.textContent = '▼';
-  } else {
-    // Collapse
-    toolsDiv.classList.add('collapsed');
-    toggleIcon.classList.add('collapsed');
-    toggleIcon.textContent = '▶';
-  }
-}
+// Legacy category toggle removed (old management panel)
 
 // Initialize draggable gutters
 function initializeDraggableGutters() {
@@ -3963,65 +3943,7 @@ function filterToolList() {
   });
 }
 
-// Filter available tools based on search input
-function filterAvailableTools() {
-  const searchInput = document.getElementById('available-tools-search');
-  const clearButton = document.getElementById('available-tools-clear');
-  const toolsList = document.getElementById('tools-list');
-  
-  if (!searchInput || !toolsList) return;
-  
-  const searchTerm = searchInput.value.toLowerCase();
-  
-  // Show/hide clear button
-  if (clearButton) {
-    if (searchTerm) {
-      clearButton.classList.remove('hidden');
-    } else {
-      clearButton.classList.add('hidden');
-    }
-  }
-  
-  const toolItems = toolsList.querySelectorAll('.tool-item');
-  const categories = toolsList.querySelectorAll('.tools-category');
-  
-  // Filter individual tool items
-  toolItems.forEach(item => {
-    const toolName = item.querySelector('.tool-name');
-    const toolDescription = item.querySelector('.tool-description');
-    
-    if (toolName && toolDescription) {
-      const nameText = toolName.textContent.toLowerCase();
-      const descText = toolDescription.textContent.toLowerCase();
-      
-      if (nameText.includes(searchTerm) || descText.includes(searchTerm)) {
-        item.style.display = 'block';
-      } else {
-        item.style.display = 'none';
-      }
-    }
-  });
-  
-  // Show/hide categories based on whether they have visible tools
-  categories.forEach(category => {
-    const categoryId = category.querySelector('h4').getAttribute('onclick').match(/'([^']+)'/)[1];
-    const categoryTools = document.getElementById(`${categoryId}-tools`);
-    
-    if (categoryTools) {
-      const visibleTools = categoryTools.querySelectorAll('.tool-item[style*="display: block"], .tool-item:not([style*="display: none"])');
-      
-      if (visibleTools.length > 0) {
-        category.style.display = 'block';
-        // Expand category if search is active and has results
-        if (searchTerm && categoryTools.classList.contains('collapsed')) {
-          toggleCategory(categoryId);
-        }
-      } else {
-        category.style.display = 'none';
-      }
-    }
-  });
-}
+// Legacy management panel filter removed
 
 // Copy tool ID to clipboard
 function copyToolId(toolId) {
@@ -4120,7 +4042,6 @@ window.executeTool = executeTool;
 window.showTool = showTool;
 window.showToolSchema = showToolSchema;
 window.clearLog = clearLog;
-window.toggleCategory = toggleCategory;
 window.toggleLogEntry = toggleLogEntry;
 window.copyLogEntry = copyLogEntry;
 window.disableTool = disableTool;
@@ -4131,29 +4052,12 @@ window.updateToolFromEditor = updateToolFromEditor;
 window.toggleJSON = toggleJSON;
 window.copyJSON = copyJSON;
 window.filterToolList = filterToolList;
-/* window.toggleActivityLog = toggleActivityLog; // deprecated: legacy management panel removed */
 window.startContextDrag = startContextDrag;
 window.startBranchDrag = startBranchDrag;
 window.onDragOverPhaseCell = onDragOverPhaseCell;
 window.onDragLeavePhaseCell = onDragLeavePhaseCell;
 window.onDropPhaseCell = onDropPhaseCell;
-// Clear available tools search
-function clearAvailableToolsSearch() {
-  const searchInput = document.getElementById('available-tools-search');
-  const clearButton = document.getElementById('available-tools-clear');
-  
-  if (searchInput) {
-    searchInput.value = '';
-    searchInput.focus();
-  }
-  
-  if (clearButton) {
-    clearButton.classList.add('hidden');
-  }
-  
-  // Re-run filter to show all tools
-  filterAvailableTools();
-}
+// Legacy management panel clear-search removed
 
 // Clear tool list search
 function clearToolListSearch() {
