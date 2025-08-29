@@ -192,7 +192,7 @@ async function renderOverviewMatrix() {
     dndLog('render ctx card', { ctxId, phase, hasAnyBranch, ctxDraggable });
     const cardHtml = `
       <div class="ctx-card${ctxDraggable ? '' : ' not-draggable'}" ${ctxDragAttrs}>
-        <div class="ctx-card-head" onclick="openToolsDrawer('${ctxId}')">${name}</div>
+        <div class="ctx-card-head" data-open-drawer="${ctxId}">${name}</div>
         ${actions.length ? `<div class="ctx-actions">${actions.join('')}</div>` : ''}
         <div class="card-footer">
           <div class="ctx-id-pill id-pill">${ctxId}</div>
@@ -219,9 +219,9 @@ async function renderOverviewMatrix() {
         dndLog('render branch card', { parentCtxId: ctxId, branchId: bId, branchPhase, branchDraggable });
         branchCardHtml = `
           <div class="branch-card${branchDraggable ? '' : ' not-draggable'}" data-branch-id="${bId}" ${branchDragAttrs}>
-            <div class="ctx-card-head" onclick="openToolsDrawer('${bId}')" title="Open tools for this branch">MCP Context (Branch)</div>
+            <div class="ctx-card-head" data-open-drawer="${bId}" title="Open tools for this branch">MCP Context (Branch)</div>
             <div class="card-footer">
-              <div class="ctx-id-pill id-pill" onclick="openToolsDrawer('${bId}')" title="Open tools for this branch">${bId}</div>
+              <div class="ctx-id-pill id-pill" data-open-drawer="${bId}" title="Open tools for this branch">${bId}</div>
               <button class="trash-btn" title="Delete branch" onclick="onDeleteBranch('${ctxId}','${bId}')">
                 <span class="trash-icon" aria-hidden="true">🗑</span>
               </button>
@@ -2053,6 +2053,19 @@ function copyFromOpenCopyModal() {
 // Initialize waiting state on page load
 document.addEventListener('DOMContentLoaded', () => {
   initializeUI();
+  if (!window.__drawerClickDelegateInstalled) {
+    document.addEventListener('click', (e) => {
+      const trigger = e.target.closest('[data-open-drawer]');
+      if (trigger) {
+        const id = trigger.getAttribute('data-open-drawer');
+        if (id) {
+          try { openToolsDrawer(id); } catch { try { window.openToolsDrawer && window.openToolsDrawer(id); } catch {} }
+          e.preventDefault();
+        }
+      }
+    });
+    window.__drawerClickDelegateInstalled = true;
+  }
 });
 
 // Also add a window.onload handler
