@@ -34,7 +34,10 @@ The drawer only shows connection tools, not developer tools, despite the context
 5. **Hypothesis**: The drawer is incorrectly using REST tools for implementation contexts instead of context-scoped SSE sessions
    - **Null Hypothesis**: The drawer correctly uses context-scoped SSE for implementation contexts and only uses REST for deployment contexts
    - **Status**: CONFIRMED
-   - **Evidence**: Console logs show "[Drawer] REST tools fetched" for an implementation context (8bw672z5c51bn), when it should be using context-scoped SSE session. The openToolsDrawer function has incorrect logic that treats implementation contexts like deployment contexts for tool fetching.
+   - **Evidence**: Console logs show "[Drawer] REST tools fetched" for an implementation context (8bw672z5c51bn), when it should be using context-scoped SSE session. The drawer fetched only 10 REST tools instead of the 26 tools available via global SSE. The ensureDrawerSessionForContext function is returning false, causing fallback to REST instead of using global tools for implementation contexts.
+
+## Root Cause
+The drawer logic correctly identifies that implementation contexts should use context-scoped SSE, but when `ensureDrawerSessionForContext` fails (likely due to missing Transports.SSE or StaticToken in the context details), it falls back to REST tools instead of using the global `discoveredTools` array. For implementation contexts, the drawer should use global tools when context-scoped SSE is unavailable, not REST tools.
 
 ## Additional Notes
 The issue specifically affects the renderToolsListsInDrawer() function which checks `(CLIENT_PHASE || '').toLowerCase() === 'deployment'` to decide whether to hide developer tools. The logic is correct for deployment phase, but something is causing implementation phase contexts to be treated as deployment.
