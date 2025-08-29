@@ -476,3 +476,33 @@ Optional Improvements
 - Add Context deletion and optional Context SSE viewer.
 - Provide REST-based Tool CRUD as an advanced alternative to JSON-RPC when appropriate.
 
+⸻
+
+Update — Phase 3.2/3.3 Implemented Additions
+
+- OVERVIEW and DND logging
+  - Overview: logs render start and completion with row counts (category: OVERVIEW).
+  - DND: drag-and-drop events are now routed through enhancedLog when DEBUG_DND is enabled (category: DND). DND stands for Drag and Drop.
+
+- CTX_ID change monitoring
+  - Logs CTX_ID transitions with previous/next values and source: modal (manual selection), auto-select (list/details), and drawer activation.
+
+- Drawer session lifecycle
+  - Logs when a context-scoped drawer SSE session opens/closes, including time to sessionId (ms) and SSE URL.
+
+- Tool invocation round-trip timing
+  - For each tools/call, logs elapsedMs between POST acceptance and SSE result arrival.
+
+- Tool set diffs
+  - When tool datasets update, logs added/removed tool names and Enabled state flips to diagnose “tools disappear/reappear” issues.
+
+- Analysis enhancements
+  - analyzeCallPatterns now reports per-category counts, top slow functions, and top slow endpoints (average and max durations), in addition to duplicates and rapid-fire sequences.
+
+Next Steps (Phase 3.4+)
+
+- Log response sizes (bytes) and short previews for non-SSE JSON responses.
+- Real-time duplicate-burst warnings (GETs to the same key within a short window).
+- Call chain visualization (parent/child) in analysis output.
+- UI metrics chip/panel to surface analysis summary and slow hotspots within the app.
+

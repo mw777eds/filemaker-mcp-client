@@ -42,7 +42,14 @@ let dragState = { type: null, ctxId: null, branchId: null, phase: null, hasBranc
 // DnD debug switch and logger
 const DEBUG_DND = false;
 function dndLog(...args) {
-  if (DEBUG_DND) console.log('[DND]', ...args);
+  if (DEBUG_DND) {
+    console.log('[DND]', ...args);
+    try {
+      const [msg, ...rest] = args;
+      const data = rest.length === 1 ? rest[0] : (rest.length > 1 ? rest : null);
+      enhancedLog('DEBUG', 'DND', String(msg), data);
+    } catch {}
+  }
 }
 
 // Enhanced Logging System for Debugging and Call Pattern Analysis
@@ -272,6 +279,7 @@ async function renderOverviewMatrix() {
   }
   window.__renderOverviewBusy = true;
   try { host.innerHTML = '<div class="loading">Loading overview…</div>'; } catch {}
+  try { enhancedLog('DEBUG','OVERVIEW','render start'); } catch {}
 
   // Fetch normalized list of contexts
   const ctxList = await listContexts();
@@ -393,6 +401,7 @@ async function renderOverviewMatrix() {
 
   // Draw the horizontal track and dots for each row
   drawOverviewGraphs();
+  try { enhancedLog('DEBUG','OVERVIEW','render complete', { rowCount: document.querySelectorAll('.overview-row').length }); } catch {}
   
   // Release render lock and schedule any pending re-render
   window.__renderOverviewBusy = false;
@@ -1137,7 +1146,9 @@ async function autoSelectImplementationContext() {
       if (!id) continue;
       const phase = extractPhaseFromObject(item);
       if (phase === 'implementation') {
+        const prev = CTX_ID;
         CTX_ID = String(id);
+        enhancedLog('INFO','PHASE','CTX_ID changed', { previous: prev, next: CTX_ID, source: 'auto-select-list' });
         updateContextUIIndicators();
         showToast(`Auto-selected implementation context: ${CTX_ID}`, 'success', 2000);
         logMessage(`Auto-selected implementation context from list: ${CTX_ID}`, 'success');
@@ -1157,7 +1168,9 @@ async function autoSelectImplementationContext() {
         const details = await apiFetch(`/ctx/${id}`);
         const phase = extractPhaseFromObject(details);
         if (phase === 'implementation') {
+          const prev = CTX_ID;
           CTX_ID = String(id);
+          enhancedLog('INFO','PHASE','CTX_ID changed', { previous: prev, next: CTX_ID, source: 'auto-select-details' });
           updateContextUIIndicators();
           showToast(`Auto-selected implementation context: ${CTX_ID}`, 'success', 2000);
           logMessage(`Auto-selected implementation context from details: ${CTX_ID}`, 'success');
@@ -1263,7 +1276,9 @@ function openContextSelectModal(contexts) {
   card.querySelector('#context-apply-btn').addEventListener('click', () => {
     const val = selectEl.value;
     if (val) {
+      const prev = CTX_ID;
       CTX_ID = val;
+      enhancedLog('INFO','PHASE','CTX_ID changed', { previous: prev, next: CTX_ID, source: 'modal' });
       updateContextUIIndicators();
       // Load context details to sync phase indicator with server
       loadContextDetails(CTX_ID);
@@ -1457,6 +1472,45 @@ function analyzeCallPatterns() {
     entry.message.includes('get_connection_based_tools')
   );
   
+  // New: category counts and slow operation analyses
+  const categoryCounts = logBuffer.reduce((acc, e) => { acc[e.category] = (acc[e.category] || 0) + 1; return acc; }, {});
+  const slowFnMap = new Map();
+  logBuffer.forEach(e => {
+    if (e.category === 'CALLS' && e.message.startsWith('← ')) {
+      const fnName = e.message.slice(2).trim();
+      const m = (e.data || '').match(/"duration":\s*"([\d.]+)ms"/);
+      if (m) {
+        const d = parseFloat(m[1]);
+        const s = slowFnMap.get(fnName) || { count: 0, total: 0, max: 0 };
+        s.count++; s.total += d; s.max = Math.max(s.max, d);
+        slowFnMap.set(fnName, s);
+      }
+    }
+  });
+  const slowFunctionsTop = Array.from(slowFnMap.entries())
+    .map(([name, s]) => ({ name, avg: s.total / s.count, max: s.max, count: s.count }))
+    .sort((a, b) => b.avg - a.avg)
+    .slice(0, 10);
+
+  const slowUrlMap = new Map();
+  apiCalls.forEach(e => {
+    if (e.message.startsWith('← ')) {
+      const urlMatch = e.message.match(/[←] \w+ (.+?) \[/);
+      const url = urlMatch ? urlMatch[1] : 'unknown';
+      const m = (e.data || '').match(/"duration":\s*"([\d.]+)ms"/);
+      if (m) {
+        const d = parseFloat(m[1]);
+        const s = slowUrlMap.get(url) || { count: 0, total: 0, max: 0 };
+        s.count++; s.total += d; s.max = Math.max(s.max, d);
+        slowUrlMap.set(url, s);
+      }
+    }
+  });
+  const slowEndpointsTop = Array.from(slowUrlMap.entries())
+    .map(([url, s]) => ({ url, avg: s.total / s.count, max: s.max, count: s.count }))
+    .sort((a, b) => b.avg - a.avg)
+    .slice(0, 10);
+
   const analysis = {
     summary: {
       totalLogEntries: logBuffer.length,
@@ -1473,7 +1527,10 @@ function analyzeCallPatterns() {
       timestamp: e.timestamp,
       message: e.message,
       level: e.level
-    }))
+    })),
+    categoryCounts,
+    slowFunctionsTop,
+    slowEndpointsTop
   };
   
   enhancedLog('INFO', 'ANALYSIS', 'Call pattern analysis completed', analysis);
@@ -1484,6 +1541,8 @@ function analyzeCallPatterns() {
   console.log('Most Duplicate URLs:', analysis.duplicateUrls);
   console.log('Rapid Fire Calls:', analysis.rapidCalls);
   console.log('Tool Discovery Pattern:', analysis.toolDiscoveryPattern);
+  console.log('Slow Functions (avg ms):', analysis.slowFunctionsTop);
+  console.log('Slow Endpoints (avg ms):', analysis.slowEndpointsTop);
   console.groupEnd();
   
   return endCall(callId, analysis);
@@ -2572,6 +2631,8 @@ function processToolExecutionResponse(result) {
   }
   
   const { toolName, params, displayResult = true } = requestInfo;
+  const rttMs = (typeof requestInfo.sentAt === 'number') ? (performance.now() - requestInfo.sentAt) : null;
+  try { enhancedLog('INFO','TOOLS','Tool result', { id: result.id, toolName, elapsedMs: rttMs !== null ? rttMs.toFixed(2) : null, hasError: !!result.error }); } catch {}
   pendingToolRequests.delete(result.id); // Clean up
   
   // List of developer tools that should show toast notifications
@@ -2686,6 +2747,7 @@ function processToolsResponse(result) {
     completeLoaded: window.__completeToolsLoaded,
     phase: CLIENT_PHASE
   });
+  const prevTools = Array.isArray(discoveredTools) ? discoveredTools : [];
 
   // New: visibility diagnostics
   const toolsListEl = document.getElementById('tools-list');
@@ -2712,6 +2774,16 @@ function processToolsResponse(result) {
       discoveredTools = tools; // Store tools globally
       try { console.debug('[Tools] discoveredTools set', { count: (discoveredTools || []).length, source }); } catch {}
     }
+    
+    // Diff logging between previous and new discoveredTools
+    try {
+      const prevMap = new Map((prevTools || []).map(t => [String(t.name || t.Name), t]));
+      const nextMap = new Map((discoveredTools || []).map(t => [String(t.name || t.Name), t]));
+      const added = [...nextMap.keys()].filter(k => !prevMap.has(k));
+      const removed = [...prevMap.keys()].filter(k => !nextMap.has(k));
+      const toggled = [...nextMap.keys()].filter(k => prevMap.has(k) && ((nextMap.get(k).Enabled !== false) !== (prevMap.get(k).Enabled !== false)));
+      enhancedLog('INFO','TOOLS','tool set diff', { added, removed, enabledFlips: toggled });
+    } catch {}
     
     // Separate developer tools from connection tools
     const developerTools = tools.filter(tool => DEVELOPER_TOOL_NAMES.includes(tool.name))
@@ -3301,7 +3373,7 @@ function callToolInternal(toolName, params = {}, displayResult = true, returnPro
       rejectFn = reject;
     });
   }
-  pendingToolRequests.set(requestId, { toolName, params, displayResult, resolve: resolveFn, reject: rejectFn });
+  pendingToolRequests.set(requestId, { toolName, params, displayResult, resolve: resolveFn, reject: rejectFn, sentAt: performance.now() });
   
   logMessage(`Executing tool: ${toolName}`, "info");
   
@@ -5728,7 +5800,9 @@ async function openToolsDrawer(ctxId) {
 
     // If a context id was provided, make it the active selection for tools
     if (ctxId) {
+      const prevCtx = CTX_ID;
       CTX_ID = String(ctxId);
+      enhancedLog('INFO','PHASE','CTX_ID changed', { previous: prevCtx, next: CTX_ID, source: 'drawer' });
       updateContextUIIndicators();
     }
 
@@ -5851,7 +5925,12 @@ function closeToolsDrawer() {
     drawer.classList.remove('open');
   }
   // Close any drawer-scoped SSE session and reset drawer tools
-  try { if (drawerSession && drawerSession.reader) drawerSession.reader.cancel(); } catch {}
+  try { 
+    if (drawerSession) { 
+      try { enhancedLog('INFO','DRAWER','drawer session closed', { ctxId: drawerSession.ctxId, sseUrl: drawerSession.sseUrl }); } catch {}
+      if (drawerSession.reader) drawerSession.reader.cancel(); 
+    } 
+  } catch {}
   drawerSession = null;
   drawerTools = [];
   drawerCompleteToolsLoaded = false;
@@ -6228,6 +6307,7 @@ async function ensureDrawerSessionForContext(ctxDetails, ctxId) {
   }
 
   const fullSseUrl = `${MCP_BASE()}${ssePath}`;
+  const t0 = Date.now();
   // Reuse existing drawer session if it's already for this context/SSE
   if (drawerSession && drawerSession.ctxId === String(ctxId) && drawerSession.sseUrl === fullSseUrl) {
     return true;
@@ -6316,6 +6396,7 @@ async function ensureDrawerSessionForContext(ctxDetails, ctxId) {
     }, 50);
   });
   if (!ok) throw new Error('Drawer sessionId not received');
+  try { enhancedLog('INFO','DRAWER','drawer session open', { ctxId: String(ctxId), msToSessionId: Date.now() - t0, sseUrl: fullSseUrl }); } catch {}
   return true;
 }
 
@@ -6447,7 +6528,12 @@ async function fetchContextToolsViaREST(ctxId) {
 }
 
 async function closeDrawerSession() {
-  try { if (drawerSession && drawerSession.reader) await drawerSession.reader.cancel(); } catch {}
+  try { 
+    if (drawerSession) { 
+      try { enhancedLog('INFO','DRAWER','drawer session closed', { ctxId: drawerSession.ctxId, sseUrl: drawerSession.sseUrl }); } catch {}
+      if (drawerSession.reader) await drawerSession.reader.cancel(); 
+    } 
+  } catch {}
   drawerSession = null;
   drawerTools = [];
   drawerCompleteToolsLoaded = false;
