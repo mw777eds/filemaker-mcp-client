@@ -3122,18 +3122,27 @@ function editToolById(toolId, toolName) {
 
 // Show tool schema
 function showToolSchema(toolName) {
-  const tool = discoveredTools.find(t => t.name === toolName);
+  const tool = discoveredTools.find(t => (t.name === toolName || t.Name === toolName));
   if (!tool) return;
-  
-  const inspector = document.getElementById('tool-inspector');
+
+  // Prefer management inspector; fall back to drawer inspector.
+  let inspector = document.getElementById('tool-inspector') || document.getElementById('drawer-inspector');
+  if (!inspector) {
+    // If neither inspector exists yet, try opening the drawer (if we have a context) and retry shortly.
+    try { if (CTX_ID) openToolsDrawer(CTX_ID); } catch {}
+    setTimeout(() => showToolSchema(toolName), 100);
+    return;
+  }
+
+  const schema = tool.inputSchema || tool.InputSchema || {};
   inspector.innerHTML = `
     <div class="tool-info">
-      <h4>${tool.name}</h4>
-      <p class="tool-description">${tool.description}</p>
+      <h4>${tool.name || tool.Name}</h4>
+      <p class="tool-description">${tool.description || tool.Description || ''}</p>
     </div>
     <div class="schema-viewer">
       <h5>Input Schema:</h5>
-      <div class="json-viewer">${createCollapsibleJSON(tool.inputSchema)}</div>
+      <div class="json-viewer">${createCollapsibleJSON(schema)}</div>
       <button onclick="showTool('${toolName}')">Back to Form</button>
     </div>
   `;
