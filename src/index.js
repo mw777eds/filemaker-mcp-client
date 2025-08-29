@@ -5268,6 +5268,11 @@ async function openToolsDrawer(ctxId) {
     // Clear previous inspector content
     const insp = document.getElementById('drawer-inspector');
     if (insp) insp.innerHTML = `<div class="no-selection" style="color:#6c757d;font-size:12px;">Select a tool to view details</div>`;
+
+    // After opening a context, schedule the same refresh cycle used after toggling a tool
+    // to ensure ALL connection tools (including inactive) are shown.
+    setTimeout(() => { try { callGetToolsForComplete(); } catch {} }, 500);
+    setTimeout(async () => { try { await discoverToolsInDrawer(CLIENT_PHASE); renderToolsListsInDrawer(); } catch {} }, 500);
   } catch (e) {
     showToast(`Failed to open drawer: ${e.message}`, 'error');
   }
