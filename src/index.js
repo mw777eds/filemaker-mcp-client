@@ -366,9 +366,9 @@ async function renderOverviewMatrix() {
         dndLog('render branch card', { parentCtxId: ctxId, branchId: bId, branchPhase, branchDraggable });
         branchCardHtml = `
           <div class="branch-card${branchDraggable ? '' : ' not-draggable'}" data-branch-id="${bId}" ${branchDragAttrs}>
-            <div class="ctx-card-head" data-open-drawer="${bId}" title="Open tools for this branch">MCP Context (Branch)</div>
+            <div class="ctx-card-head" data-open-drawer="${ctxId}" title="Open tools for this context (branch)">MCP Context (Branch)</div>
             <div class="card-footer">
-              <div class="ctx-id-pill id-pill" data-open-drawer="${bId}" title="Open tools for this branch">${bId}</div>
+              <div class="ctx-id-pill id-pill" data-open-drawer="${ctxId}" title="Open tools for this context (branch)">${bId}</div>
               <button class="trash-btn" title="Delete branch" onclick="onDeleteBranch('${ctxId}','${bId}')">
                 <span class="trash-icon" aria-hidden="true">🗑</span>
               </button>
