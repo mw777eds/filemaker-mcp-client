@@ -5473,10 +5473,13 @@ async function toggleDrawerToolEnabled(event, toolName) {
     return;
   }
 
-  // Ensure we have an ID; if missing, load the complete list in the drawer session first, then globally
+  // Ensure we have an ID; if missing, load the complete list in the drawer session first, then globally.
+  // Always re-resolve the tool after merges (even if a partial tool was found before).
   if (!tool || !tool.ID) {
     try {
+      // 1) Drawer-scoped complete list
       if (drawerSession && drawerSession.id) {
+        try { console.debug('[Toggle] no ID -> fetching drawer complete list for', name); } catch {}
         const full = await callDrawerTool('get_connection_based_tools', {});
         const contentArr = full?.result?.content || [];
         const textItem = Array.isArray(contentArr) ? contentArr.find(x => x && x.type === 'text' && x.text) : null;
@@ -5484,12 +5487,23 @@ async function toggleDrawerToolEnabled(event, toolName) {
           const parsed = JSON.parse(textItem.text);
           if (Array.isArray(parsed)) {
             drawerTools = mergeToolLists(drawerTools || [], parsed);
-            dataset = drawerTools;
-            tool = dataset.find(t => (t.name === name || t.Name === name));
           }
         }
       }
+
+      // Re-resolve after drawer merge (prefer drawer dataset)
+      {
+        const drawerAll = Array.isArray(drawerTools) ? drawerTools : [];
+        const globalAll = Array.isArray(discoveredTools) ? discoveredTools : [];
+        const prefer = drawerAll.length ? drawerAll : globalAll;
+        dataset = prefer;
+        tool = dataset.find(t => (t.name === name || t.Name === name));
+        try { console.debug('[Toggle] post-drawer-merge', { found: !!tool, hasId: !!(tool && tool.ID), drawerCount: drawerAll.length, globalCount: globalAll.length }); } catch {}
+      }
+
+      // 2) If still no ID, fetch global complete list
       if ((!tool || !tool.ID) && currentSessionId) {
+        try { console.debug('[Toggle] still no ID -> fetching GLOBAL complete list for', name); } catch {}
         const res = await callToolAndWait('get_connection_based_tools', {});
         const arr = res?.result?.content || [];
         const txt = Array.isArray(arr) ? arr.find(x => x && x.type === 'text' && x.text) : null;
@@ -5497,15 +5511,32 @@ async function toggleDrawerToolEnabled(event, toolName) {
           const parsed = JSON.parse(txt.text);
           if (Array.isArray(parsed)) {
             discoveredTools = mergeToolLists(discoveredTools || [], parsed);
-            if (!tool) {
-              dataset = (Array.isArray(drawerTools) && drawerTools.length) ? drawerTools : (discoveredTools || []);
-              tool = (discoveredTools || []).find(t => (t.name === name || t.Name === name));
-            }
           }
         }
+
+        // Re-resolve after global merge (prefer drawer dataset with IDs, else global)
+        const drawerAll = Array.isArray(drawerTools) ? drawerTools : [];
+        const globalAll = Array.isArray(discoveredTools) ? discoveredTools : [];
+        // If the drawer set has an entry with ID, prefer that, otherwise prefer whichever contains the tool with ID
+        const drawerCandidate = drawerAll.find(t => (t.name === name || t.Name === name));
+        const globalCandidate = globalAll.find(t => (t.name === name || t.Name === name));
+        if (drawerCandidate && drawerCandidate.ID) {
+          dataset = drawerAll;
+          tool = drawerCandidate;
+        } else if (globalCandidate && globalCandidate.ID) {
+          dataset = globalAll;
+          tool = globalCandidate;
+        } else {
+          // Fallback: merge and try once more
+          const merged = drawerAll.length && globalAll.length ? mergeToolLists(drawerAll, globalAll) : (drawerAll.length ? drawerAll : globalAll);
+          dataset = merged;
+          tool = merged.find(t => (t.name === name || t.Name === name));
+        }
+        try { console.debug('[Toggle] post-global-merge', { found: !!tool, hasId: !!(tool && tool.ID) }); } catch {}
       }
     } catch (e) {
-      // ignore; fall through to ID check
+      try { console.debug('[Toggle] error while resolving ID', e); } catch {}
+      // fall through to ID check
     }
   }
 
