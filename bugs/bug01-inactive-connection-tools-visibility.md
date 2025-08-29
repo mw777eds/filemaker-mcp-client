@@ -109,3 +109,35 @@ Observed impact:
 - Drawer logic is generally correct due to its own merge procedure; the management panel is more susceptible to the race/overwrite issue.
 - DEVELOPER_TOOL_NAMES in use: ensure no connection tools are misclassified.
 - No code changes in this bug note; this document guides the next safe, minimal changes to stabilize rendering without regressing other features.
+
+## Debugging instrumentation (console) added
+To avoid altering functionality while gathering evidence, we added console logs with clear tags:
+- [Phase] loadContextDetails: when a context’s phase is detected/updated (prev → next).
+- [Tools] discoverTools / callGetToolsForComplete / processToolsResponse:
+  - Tracks when LIST vs COMPLETE datasets are applied and their timestamps (__toolsListTs, __completeToolsTs).
+  - Notes when Implementation gating defers rendering until COMPLETE is available.
+  - Summarizes what will render (counts) for Implementation vs Non-Implementation paths.
+- [SSE] Received tools payload / tool execution payload: raw SSE routing events and payload summaries.
+
+These logs are in addition to the UI Activity Log entries and do not change behavior.
+
+## What to capture and share
+- Open DevTools Console before loading/choosing a context.
+- Steps:
+  1) Load the page and initialize the client (provide config as usual).
+  2) Select or auto-select an Implementation-phase context and wait ~10 seconds.
+- Copy the Console output around the first 10–15 seconds, especially lines containing:
+  - [Phase], [Tools], [SSE]
+- If, initially, disabled tools are missing and later appear, capture the logs spanning that transition.
+
+## Expected diagnostics from logs
+- Ordering between:
+  - [SSE] tools payload
+  - [Tools] processToolsResponse: LIST dataset applied
+  - [Tools] callGetToolsForComplete: posting request
+  - [SSE] tool execution payload (get_connection_based_tools)
+  - [Tools] processToolsResponse: COMPLETE dataset applied
+- Whether Implementation gating message appears before any partial render.
+- Whether a LIST dataset arrives after COMPLETE and triggers an overwrite/merge (we log merges too).
+
+Once we have this trace, we can confirm or reject Hypotheses 1–4 and lock down a robust, minimal fix.

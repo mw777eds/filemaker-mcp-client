@@ -850,6 +850,7 @@ async function loadContextDetails(ctxId) {
       const prev = CLIENT_PHASE;
       CLIENT_PHASE = phase;
       updateStatusBar();
+      try { console.debug('[Phase] loadContextDetails', { ctxId, prev, next: phase }); } catch {}
       // If Implementation, proactively load the complete tool list so disabled tools are visible
       if (phase === 'implementation') {
         ensureCompleteToolsList();
@@ -1701,9 +1702,11 @@ function connectSSE() {
                   const jsonData = JSON.parse(data);
                   if (jsonData.result && jsonData.result.tools && jsonData.method !== 'tools/list') {
                     // This is a tools/list response, process it
+                    try { console.debug('[SSE] Received tools payload', { hasMethod: !!jsonData.method, method: jsonData.method, tools: (jsonData.result.tools || []).length, phase: CLIENT_PHASE, completeLoaded: !!window.__completeToolsLoaded }); } catch {}
                     processToolsResponse(jsonData);
                   } else if (jsonData.result && jsonData.id && !jsonData.result.tools) {
                     // This is a tool execution response, process it
+                    try { console.debug('[SSE] Received tool execution payload', { id: jsonData.id, hasError: !!jsonData.error }); } catch {}
                     processToolExecutionResponse(jsonData);
                   }
                 } catch (e) {
@@ -2254,8 +2257,10 @@ function processToolsResponse(result) {
   if (source === 'complete') {
     window.__completeToolsLoaded = true;
     window.__completeToolsTs = nowTs;
+    try { console.debug('[Tools] processToolsResponse: COMPLETE dataset applied', { nowTs, __completeToolsTs: window.__completeToolsTs, phase: CLIENT_PHASE }); } catch {}
   } else {
     window.__toolsListTs = nowTs;
+    try { console.debug('[Tools] processToolsResponse: LIST dataset applied', { nowTs, __toolsListTs: window.__toolsListTs, phase: CLIENT_PHASE }); } catch {}
   }
 
   if (tools && Array.isArray(tools) && tools.length > 0) {
@@ -2268,6 +2273,7 @@ function processToolsResponse(result) {
     } else {
       // Initial list or authoritative complete dataset
       discoveredTools = tools; // Store tools globally
+      try { console.debug('[Tools] discoveredTools set', { count: (discoveredTools || []).length, source }); } catch {}
     }
     
     // Separate developer tools from connection tools
@@ -2334,6 +2340,7 @@ function processToolsResponse(result) {
       // If the complete list isn't loaded yet, request it and render a placeholder to avoid showing a partial list.
       if (isImplPhase && !window.__completeToolsLoaded) {
         logMessage('Implementation phase: requesting complete connection tool list before rendering', 'info');
+        try { console.debug('[Tools] Gate: Implementation phase without complete list; requesting and deferring render', { phase: CLIENT_PHASE, __completeToolsLoaded: !!window.__completeToolsLoaded }); } catch {}
         try { callGetToolsForComplete(); } catch (e) { logMessage(`callGetToolsForComplete error: ${e.message}`, 'error'); }
         toolsList.innerHTML = `
           <div class="tools-category">
@@ -2357,6 +2364,7 @@ function processToolsResponse(result) {
         effectiveConnList = discoveredTools.filter(t => !DEVELOPER_TOOL_NAMES.includes(t.name || t.Name))
                                            .sort((a, b) => (a.name || a.Name).localeCompare(b.name || b.Name));
         logMessage(`Implementation phase: rendering ALL connection tools (${effectiveConnList.length}) from merged list`, 'info');
+        try { console.debug('[Tools] Render (Implementation): using merged discoveredTools', { count: effectiveConnList.length, discoveredCount: (discoveredTools || []).length, __completeToolsLoaded: !!window.__completeToolsLoaded }); } catch {}
       } else {
         // Use the current response list, optionally filter to enabled for non-Implementation phases
         effectiveConnList = ((tools || []).filter(tool => !DEVELOPER_TOOL_NAMES.includes(tool.name || tool.Name)) || [])
@@ -2365,9 +2373,11 @@ function processToolsResponse(result) {
           const before = effectiveConnList.length;
           effectiveConnList = effectiveConnList.filter(t => t.Enabled !== false);
           logMessage(`Non-implementation phase: rendering ENABLED connection tools (${effectiveConnList.length}/${before})`, 'info');
+          try { console.debug('[Tools] Render (Non-Implementation): enabled-only list', { enabled: effectiveConnList.length, before }); } catch {}
         } else {
           // Implementation but complete list already included in 'tools' (merged path)
           logMessage(`Implementation phase: rendering connection tools from current payload (${effectiveConnList.length})`, 'info');
+          try { console.debug('[Tools] Render (Implementation): using current payload (may be partial)', { count: effectiveConnList.length, __completeToolsLoaded: !!window.__completeToolsLoaded }); } catch {}
         }
       }
 
@@ -2466,6 +2476,7 @@ function discoverTools() {
 
   // Reset complete tools flag until get_connection_based_tools arrives
   window.__completeToolsLoaded = false;
+  try { console.debug('[Tools] discoverTools: sent tools/list; marked __completeToolsLoaded=false'); } catch {}
   
   fetch(messagesUrl, {
     method: 'POST',
@@ -2525,6 +2536,7 @@ function callGetToolsForComplete() {
     }
   };
   
+  try { console.debug('[Tools] callGetToolsForComplete: posting request', { requestId: getToolsRequest.id, hasSession: !!sessionId }); } catch {}
   // Track this request
   pendingToolRequests.set(getToolsRequest.id, { toolName: 'get_connection_based_tools', params: {} });
   
@@ -2567,6 +2579,7 @@ function ensureCompleteToolsList({ retries = 20, delay = 250 } = {}) {
   const tryCall = () => {
     if (window.__completeToolsLoaded) return;
     if (currentSessionId) {
+      try { console.debug('[Tools] ensureCompleteToolsList: firing get_connection_based_tools', { attempts }); } catch {}
       try { callGetToolsForComplete(); } catch (e) { logMessage(`ensureCompleteToolsList error: ${e.message}`, 'error'); }
       return;
     }
