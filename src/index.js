@@ -2302,12 +2302,11 @@ function processToolsResponse(result) {
     }
     
     if (connectionTools.length > 0) {
-      // Show all in Implementation; otherwise only enabled
-      const showAllConn = (CLIENT_PHASE || '').toLowerCase() === 'implementation';
-      if (showAllConn && !window.__completeToolsLoaded) {
+      // Always show all connection tools; fetch complete list if not loaded yet
+      if (!window.__completeToolsLoaded) {
         try { callGetToolsForComplete(); } catch (e) {}
       }
-      const connectionToolsForDisplay = showAllConn ? connectionTools : connectionTools.filter(t => t.Enabled !== false);
+      const connectionToolsForDisplay = connectionTools;
 
       toolsHTML += `
         <div class="tools-category">
@@ -5366,10 +5365,8 @@ function renderToolsListsInDrawer() {
                             .sort((a,b) => (a.name||a.Name).localeCompare(b.name||b.Name));
   const allConnectionTools = all.filter(t => !DEVELOPER_TOOL_NAMES.includes(t.name || t.Name))
                                 .sort((a,b) => (a.name||a.Name).localeCompare(b.name||b.Name));
-  // Show all connection tools (enabled + disabled) only in Implementation; otherwise only enabled
-  const showAllConn = (CLIENT_PHASE || '').toLowerCase() === 'implementation';
-  // Drawer loads the complete list via drawer-scoped session when needed
-  const connectionTools = showAllConn ? allConnectionTools : allConnectionTools.filter(t => t.Enabled !== false);
+  // Always show all connection tools (enabled + disabled)
+  const connectionTools = allConnectionTools;
 
   const pill = (tool, kind) => {
     const name = tool.name || tool.Name;
@@ -5721,22 +5718,20 @@ async function discoverToolsInDrawer(phase = '') {
     const tools = (listResp?.result?.tools) || [];
     drawerTools = tools;
 
-    // In Implementation, also load the complete connection tool list (incl. disabled)
-    if ((phase || '').toLowerCase() === 'implementation') {
-      try {
-        const full = await callDrawerTool('get_connection_based_tools', {});
-        const contentArr = full?.result?.content || [];
-        const textItem = Array.isArray(contentArr) ? contentArr.find(x => x && x.type === 'text' && x.text) : null;
-        if (textItem && textItem.text) {
-          const parsedTools = JSON.parse(textItem.text);
-          if (Array.isArray(parsedTools)) {
-            drawerTools = mergeToolLists(drawerTools, parsedTools);
-            drawerCompleteToolsLoaded = true;
-          }
+    // Always load the complete connection tool list (incl. disabled) so disabled tools remain visible
+    try {
+      const full = await callDrawerTool('get_connection_based_tools', {});
+      const contentArr = full?.result?.content || [];
+      const textItem = Array.isArray(contentArr) ? contentArr.find(x => x && x.type === 'text' && x.text) : null;
+      if (textItem && textItem.text) {
+        const parsedTools = JSON.parse(textItem.text);
+        if (Array.isArray(parsedTools)) {
+          drawerTools = mergeToolLists(drawerTools, parsedTools);
+          drawerCompleteToolsLoaded = true;
         }
-      } catch {
-        // keep partial list
       }
+    } catch {
+      // keep partial list
     }
   } catch {
     // ignore errors; drawerTools remains as-is
