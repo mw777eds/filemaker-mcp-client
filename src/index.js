@@ -366,9 +366,9 @@ async function renderOverviewMatrix() {
         dndLog('render branch card', { parentCtxId: ctxId, branchId: bId, branchPhase, branchDraggable });
         branchCardHtml = `
           <div class="branch-card${branchDraggable ? '' : ' not-draggable'}" data-branch-id="${bId}" ${branchDragAttrs}>
-            <div class="ctx-card-head" data-open-drawer="${ctxId}" title="Open tools for this context (branch)">MCP Context (Branch)</div>
+            <div class="ctx-card-head" data-open-drawer="${ctxId}" data-branch-id="${bId}" data-branch-phase="${branchPhase}" title="Open tools for this context (branch)">MCP Context (Branch)</div>
             <div class="card-footer">
-              <div class="ctx-id-pill id-pill" data-open-drawer="${ctxId}" title="Open tools for this context (branch)">${bId}</div>
+              <div class="ctx-id-pill id-pill" data-open-drawer="${ctxId}" data-branch-id="${bId}" data-branch-phase="${branchPhase}" title="Open tools for this context (branch)">${bId}</div>
               <button class="trash-btn" title="Delete branch" onclick="onDeleteBranch('${ctxId}','${bId}')">
                 <span class="trash-icon" aria-hidden="true">🗑</span>
               </button>
@@ -2513,7 +2513,9 @@ document.addEventListener('DOMContentLoaded', () => {
       if (trigger) {
         const id = trigger.getAttribute('data-open-drawer');
         if (id) {
-          try { openToolsDrawer(id); } catch { try { window.openToolsDrawer && window.openToolsDrawer(id); } catch {} }
+          const branchPhase = trigger.getAttribute('data-branch-phase') || '';
+          const branchId = trigger.getAttribute('data-branch-id') || '';
+          try { openToolsDrawer(id, { branchPhase, branchId }); } catch { try { window.openToolsDrawer && window.openToolsDrawer(id, { branchPhase, branchId }); } catch {} }
           e.preventDefault();
         }
       }
@@ -3386,7 +3388,7 @@ async function executeToolInDrawer(event, toolName) {
   // Auth routing policy:
   // - Use Static token ONLY when context is in deployment AND executing a connection tool (non-developer).
   // - All other cases must use the global Bearer session (callTool) and/or REST.
-  const phaseLower = (CLIENT_PHASE || '').toLowerCase();
+  const phaseLower = (window.__drawerPhaseOverride || CLIENT_PHASE || '').toLowerCase();
   const isConnectionTool = !DEVELOPER_TOOL_NAMES.includes(tool.name || tool.Name);
 
   if (phaseLower === 'deployment' && isConnectionTool) {
@@ -5881,7 +5883,7 @@ function buildToolsDrawerIfNeeded() {
   })();
 }
 
-async function openToolsDrawer(ctxId) {
+async function openToolsDrawer(ctxId, options = {}) {
   const callId = trackCall('openToolsDrawer', { ctxId });
   
   try {
@@ -5916,29 +5918,41 @@ async function openToolsDrawer(ctxId) {
     let summary = 'No Context Selected';
     let drawerPhase = (CLIENT_PHASE || '').toLowerCase();
     let ctxDetails = null;
+    const overridePhase = (options.branchPhase || '').toLowerCase();
+    const overrideBranchId = options.branchId || '';
+
     if (ctxId) {
       try {
         ctxDetails = await apiFetch(`/ctx/${ctxId}`);
-        const phase = (extractPhaseFromObject(ctxDetails) || 'unknown').toLowerCase();
+        const detectedPhase = (extractPhaseFromObject(ctxDetails) || 'unknown').toLowerCase();
         const name = ctxDetails?.Name || 'MCP Context';
-        summary = `${name} (ID: ${ctxId}) • Phase: ${phase}`;
-        
-        // DEBUG: Log phase detection for Bug 01
+
+        // If opening from a branch card, prefer the branch's phase semantics in the drawer
+        if (overridePhase && (overridePhase === 'implementation' || overridePhase === 'evaluation' || overridePhase === 'maintenance')) {
+          summary = `${name} (ID: ${ctxId}) • Branch ${overrideBranchId || '—'} • Phase: ${overridePhase}`;
+          drawerPhase = overridePhase;
+          // Do NOT override global CLIENT_PHASE here; this is a drawer-scoped override
+          window.__drawerPhaseOverride = overridePhase;
+        } else {
+          summary = `${name} (ID: ${ctxId}) • Phase: ${detectedPhase}`;
+          // Sync global CLIENT_PHASE only when not overriding for branch context
+          if (detectedPhase && detectedPhase !== (CLIENT_PHASE || '').toLowerCase()) {
+            // Update status bar to reflect context baseline
+            CLIENT_PHASE = detectedPhase;
+            updateStatusBar();
+          }
+          drawerPhase = detectedPhase;
+          window.__drawerPhaseOverride = '';
+        }
+
+        // DEBUG: Log phase detection for diagnostics
         console.log('DEBUG Bug01: openToolsDrawer phase detection', {
           ctxId: ctxId,
           rawContextDetails: ctxDetails,
-          extractedPhase: phase,
-          previousCLIENT_PHASE: CLIENT_PHASE,
-          willUpdatePhase: phase && phase !== (CLIENT_PHASE || '').toLowerCase()
+          detectedPhase,
+          overridePhase,
+          previousCLIENT_PHASE: CLIENT_PHASE
         });
-        
-        // Sync global CLIENT_PHASE so Implementation shows disabled tools
-        if (phase && phase !== (CLIENT_PHASE || '').toLowerCase()) {
-          CLIENT_PHASE = phase;
-          updateStatusBar();
-          console.log('DEBUG Bug01: Updated CLIENT_PHASE from', (CLIENT_PHASE || '').toLowerCase(), 'to', phase);
-        }
-        drawerPhase = phase;
       } catch (e) {
         console.log('DEBUG Bug01: Error loading context details', e);
         summary = `MCP Context (ID: ${ctxId})`;
@@ -6010,6 +6024,7 @@ function closeToolsDrawer() {
   if (drawer) {
     drawer.classList.remove('open');
   }
+  window.__drawerPhaseOverride = '';
   // Close any drawer-scoped SSE session and reset drawer tools
   try { 
     if (drawerSession) { 
@@ -6121,7 +6136,7 @@ function renderToolsListsInDrawer() {
     return `<button class="${cls}" title="${titleEsc}" data-name="${nEsc}" draggable="true" ondragstart="onToolPillDragStart(event,'${grp}','${nEsc}')" onclick="showToolInDrawer('${nEsc}')"${ctxMenu}>${name}</button>`;
   };
 
-  if ((CLIENT_PHASE || '').toLowerCase() === 'deployment') {
+  if (phaseLower === 'deployment') {
     console.log('DEBUG Bug01: Hiding developer tools because CLIENT_PHASE is deployment');
     devEl.innerHTML = '<div class="no-tools" style="padding:6px 0;">Developer tools are hidden in deployment</div>';
   } else {
