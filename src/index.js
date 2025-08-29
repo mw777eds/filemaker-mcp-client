@@ -5142,6 +5142,7 @@ function buildToolsDrawerIfNeeded() {
     </div>
     <div class="drawer-header">
       <div class="ctx-summary" id="tools-drawer-summary">No Context Selected</div>
+      <button class="secondary" style="width:auto" onclick="getFMTools()">Get FM Tools</button>
       <button class="secondary" style="width:auto" onclick="closeToolsDrawer()">Close</button>
     </div>
     <div class="drawer-content">
