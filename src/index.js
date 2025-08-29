@@ -5348,7 +5348,7 @@ async function openToolsDrawer(ctxId) {
               await new Promise(resolve => setTimeout(resolve, 1000));
             } catch {}
           }
-          drawerTools = Array.isArray(discoveredTools) ? discoveredTools : [];
+          drawerTools = Array.isArray(discoveredTools) ? [...discoveredTools] : [];
           drawerCompleteToolsLoaded = window.__completeToolsLoaded || false;
           console.log('DEBUG Bug01: Using global tools for implementation context', {
             globalToolsCount: discoveredTools.length,
@@ -5356,19 +5356,17 @@ async function openToolsDrawer(ctxId) {
             completeLoaded: drawerCompleteToolsLoaded
           });
           try { logMessage(`[Drawer] Implementation context ${ctxId}: using global tools (count=${drawerTools.length})`, 'info'); } catch {}
-        } else {
+        } else if ((drawerPhase || '').toLowerCase() === 'evaluation' || (drawerPhase || '').toLowerCase() === 'maintenance') {
           // For evaluation and maintenance contexts, also prefer global tools over REST
-          if ((drawerPhase || '').toLowerCase() === 'evaluation' || (drawerPhase || '').toLowerCase() === 'maintenance') {
-            drawerTools = Array.isArray(discoveredTools) ? discoveredTools : [];
-            drawerCompleteToolsLoaded = window.__completeToolsLoaded || false;
-            try { logMessage(`[Drawer] ${drawerPhase} context ${ctxId}: using global tools (count=${drawerTools.length})`, 'info'); } catch {}
-          } else {
-            // Fallback to REST for unknown phases
-            const restTools = await fetchContextToolsViaREST(ctxId);
-            drawerTools = Array.isArray(restTools) ? restTools : [];
-            drawerCompleteToolsLoaded = true;
-            try { logMessage(`[Drawer] No context SSE; REST tool list for ${ctxId} (count=${drawerTools.length})`, 'info'); } catch {}
-          }
+          drawerTools = Array.isArray(discoveredTools) ? [...discoveredTools] : [];
+          drawerCompleteToolsLoaded = window.__completeToolsLoaded || false;
+          try { logMessage(`[Drawer] ${drawerPhase} context ${ctxId}: using global tools (count=${drawerTools.length})`, 'info'); } catch {}
+        } else {
+          // Fallback to REST for unknown phases only
+          const restTools = await fetchContextToolsViaREST(ctxId);
+          drawerTools = Array.isArray(restTools) ? restTools : [];
+          drawerCompleteToolsLoaded = true;
+          try { logMessage(`[Drawer] No context SSE; REST tool list for ${ctxId} (count=${drawerTools.length})`, 'info'); } catch {}
         }
       }
     }
