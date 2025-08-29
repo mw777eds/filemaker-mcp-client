@@ -549,6 +549,7 @@ Update — Critical Auth Routing Policy (Prominent)
   1) Implementation/Evaluation:
      - Open drawer, run get_connection_based_tools (should use Bearer).
      - Confirm connection tools appear (global merged list) and can be edited via update_connection_based_tool (Bearer).
+     - If get_connection_based_tools returns 0 in Global SSE, the UI will fall back to REST /ctx/{ctxId}/tool and merge results to populate connection tools.
   2) Deployment:
      - Open drawer, verify developer tools are hidden and REST /ctx/{ctxId}/tool matches displayed list.
      - Execute a connection tool: verify POST /messages uses Authorization: Static and drawer sessionId.
@@ -556,6 +557,24 @@ Update — Critical Auth Routing Policy (Prominent)
   3) Negative:
      - Ensure no Static SSE is established in non-deployment phases.
      - Verify no drawer tool execution uses Static outside deployment.
+
+⸻
+
+Update — Phase 3.5 Non‑Deployment Tool Fallback
+
+- Problem observed
+  - In some environments, Global SSE (Bearer) tools/list returns enabled tools, but get_connection_based_tools returns an empty array (0), while REST /ctx/{ctxId}/tool and Branch SSE (Bearer/Static) show connection tools.
+
+- Change
+  - For Implementation/Evaluation/Maintenance drawers, after loading the Global dataset, if there are zero connection tools, the client fetches REST /ctx/{ctxId}/tool and merges that result into the drawer dataset (using mergeToolLists). This ensures connection tools are visible even when the Global complete set is empty.
+
+- Rationale
+  - Aligns the UI with what the server exposes via REST and branch-scoped sessions, avoiding empty tool panes in non-deployment phases when Global complete discovery is inconsistent.
+
+- Verification
+  - With a context in Implementation/Evaluation:
+    - Global tools/list shows N tools; get_connection_based_tools returns 0.
+    - Opening the drawer now shows the connection tools (merged from REST), matching REST /ctx/{ctxId}/tool counts.
 
 - Why this matters
   - Prevents session/auth mismatches that caused empty results or “invalid token” errors.

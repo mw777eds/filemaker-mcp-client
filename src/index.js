@@ -5967,6 +5967,23 @@ async function openToolsDrawer(ctxId) {
       drawerTools = Array.isArray(discoveredTools) ? [...discoveredTools] : [];
       drawerCompleteToolsLoaded = !!window.__completeToolsLoaded;
       try { logMessage(`[Drawer] ${drawerPhase} context ${ctxId}: using global (Bearer) tools (count=${drawerTools.length})`, 'info'); } catch {}
+
+      // Fallback: if global complete set has no connection tools yet, merge REST /ctx/{ctx}/tool
+      try {
+        const connCount = (drawerTools || []).filter(t => !DEVELOPER_TOOL_NAMES.includes((t.name || t.Name))).length;
+        if (connCount === 0 && ctxId) {
+          const restTools = await fetchContextToolsViaREST(ctxId);
+          if (Array.isArray(restTools) && restTools.length) {
+            drawerTools = mergeToolLists(drawerTools || [], restTools);
+            drawerCompleteToolsLoaded = true;
+            try {
+              logMessage(`[Drawer] ${drawerPhase} context ${ctxId}: merged REST tools fallback (now ${drawerTools.length} total)`, 'info');
+            } catch {}
+          }
+        }
+      } catch (e) {
+        try { logMessage(`[Drawer] REST fallback merge failed: ${e.message}`, 'error'); } catch {}
+      }
     }
 
     // Render tools lists (developer vs connection)
