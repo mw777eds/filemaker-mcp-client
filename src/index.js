@@ -2302,11 +2302,50 @@ function processToolsResponse(result) {
     }
     
     if (connectionTools.length > 0) {
-      // Always show all connection tools; fetch complete list if not loaded yet
-      if (!window.__completeToolsLoaded) {
-        try { callGetToolsForComplete(); } catch (e) {}
+      const isImplPhase = (CLIENT_PHASE || '').toLowerCase() === 'implementation';
+
+      // In Implementation phase we MUST show ALL connection tools (incl. disabled).
+      // If the complete list isn't loaded yet, request it and render a placeholder to avoid showing a partial list.
+      if (isImplPhase && !window.__completeToolsLoaded) {
+        logMessage('Implementation phase: requesting complete connection tool list before rendering', 'info');
+        try { callGetToolsForComplete(); } catch (e) { logMessage(`callGetToolsForComplete error: ${e.message}`, 'error'); }
+        toolsList.innerHTML = `
+          <div class="tools-category">
+            <h4 onclick="toggleCategory('connection')">
+              <span class="category-toggle" id="connection-toggle">▼</span>
+              Connection Tools (loading complete list…)
+            </h4>
+          </div>
+          <div class="category-tools" id="connection-tools">
+            <div class="loading">Loading complete connection tool list…</div>
+          </div>
+        `;
+        return;
       }
-      const connectionToolsForDisplay = connectionTools;
+
+      // Decide the effective list to display:
+      // - Implementation: use the merged global discoveredTools (complete list incl. disabled) if available.
+      // - Other phases: show only enabled tools.
+      let effectiveConnList = [];
+      if (isImplPhase && window.__completeToolsLoaded && Array.isArray(discoveredTools) && discoveredTools.length) {
+        effectiveConnList = discoveredTools.filter(t => !DEVELOPER_TOOL_NAMES.includes(t.name || t.Name))
+                                           .sort((a, b) => (a.name || a.Name).localeCompare(b.name || b.Name));
+        logMessage(`Implementation phase: rendering ALL connection tools (${effectiveConnList.length}) from merged list`, 'info');
+      } else {
+        // Use the current response list, optionally filter to enabled for non-Implementation phases
+        effectiveConnList = ((tools || []).filter(tool => !DEVELOPER_TOOL_NAMES.includes(tool.name || tool.Name)) || [])
+          .sort((a, b) => (a.name || a.Name).localeCompare(b.name || b.Name));
+        if (!isImplPhase) {
+          const before = effectiveConnList.length;
+          effectiveConnList = effectiveConnList.filter(t => t.Enabled !== false);
+          logMessage(`Non-implementation phase: rendering ENABLED connection tools (${effectiveConnList.length}/${before})`, 'info');
+        } else {
+          // Implementation but complete list already included in 'tools' (merged path)
+          logMessage(`Implementation phase: rendering connection tools from current payload (${effectiveConnList.length})`, 'info');
+        }
+      }
+
+      const connectionToolsForDisplay = effectiveConnList;
 
       toolsHTML += `
         <div class="tools-category">
@@ -5365,8 +5404,12 @@ function renderToolsListsInDrawer() {
                             .sort((a,b) => (a.name||a.Name).localeCompare(b.name||b.Name));
   const allConnectionTools = all.filter(t => !DEVELOPER_TOOL_NAMES.includes(t.name || t.Name))
                                 .sort((a,b) => (a.name||a.Name).localeCompare(b.name||b.Name));
-  // Always show all connection tools (enabled + disabled)
-  const connectionTools = allConnectionTools;
+  // Show ALL connection tools in Implementation, otherwise only enabled
+  const isImplPhase = (CLIENT_PHASE || '').toLowerCase() === 'implementation';
+  const connectionTools = isImplPhase ? allConnectionTools : allConnectionTools.filter(t => t.Enabled !== false);
+  try {
+    logMessage(`Drawer tools render: phase=${CLIENT_PHASE} connTools=${connectionTools.length}/${allConnectionTools.length} (all/enabled)`, 'info');
+  } catch {}
 
   const pill = (tool, kind) => {
     const name = tool.name || tool.Name;
