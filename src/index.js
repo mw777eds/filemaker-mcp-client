@@ -1896,23 +1896,11 @@ let keepAliveInterval = null;
 let reconnectAttempts = 0;
 let maxReconnectAttempts = 5;
 
-// Centralized developer tool names (includes legacy and new names)
-const DEVELOPER_TOOL_NAMES = [
-  'get_user_profile', 'retrieve_profile', 'get_user_teams',
-  'get_connections',
-  'add_connection',
-  'remove_connection',
-  'get_connection_based_tools', 'get_tools',
-  'update_connection_based_tool', 'update_tool', 'update_context_team',
-  'refresh_connection',
-  'preflight_connection',
-  'create_static_token',
-  'remove_static_token',
-  'update_persona',
-  'transition_context', 'deploy_context',
-  'list_hubs',
-  'get_context_details'
-];
+/**
+ * Developer tool names are sourced from the phase policy module to avoid drift.
+ * Keep this alias for existing references while migrating usage to policy helpers.
+ */
+const DEVELOPER_TOOL_NAMES = POLICY_DEV_TOOLS.slice();
 
 // Track pending script calls for timeout handling
 let pendingScriptCalls = new Map();
@@ -6097,10 +6085,17 @@ function renderToolsListsInDrawer() {
     sourceTag = drawerAll.length ? 'drawer-partial' : 'global-partial';
   }
 
-  const developerTools = all.filter(t => DEVELOPER_TOOL_NAMES.includes(t.name || t.Name))
-                            .sort((a,b) => (a.name||a.Name).localeCompare(b.name||b.Name));
-  const allConnectionTools = all.filter(t => !DEVELOPER_TOOL_NAMES.includes(t.name || t.Name))
-                                .sort((a,b) => (a.name||a.Name).localeCompare(b.name||b.Name));
+  // Apply centralized phase policy: dev tools visibility depends on effective phase
+  const developerTools = all
+    .filter(t => {
+      const n = t.name || t.Name;
+      return isDevTool(n) && shouldShowDevTool(n, effectivePhase);
+    })
+    .sort((a,b) => (a.name||a.Name).localeCompare(b.name||b.Name));
+
+  const allConnectionTools = all
+    .filter(t => !isDevTool(t.name || t.Name))
+    .sort((a,b) => (a.name||a.Name).localeCompare(b.name||b.Name));
   
   // DEBUG: Log detailed tool filtering for Bug 01
   console.log('DEBUG Bug01: Tool filtering details', {

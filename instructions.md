@@ -580,3 +580,45 @@ Update — Phase 3.5 Non‑Deployment Tool Fallback
   - Prevents session/auth mismatches that caused empty results or “invalid token” errors.
   - Aligns execution context strictly with server rules: Static is a deployment-only transport for deployed connection tools; Bearer remains the default everywhere else.
 
+⸻
+
+Update — Phase Policy Module (Introduced)
+
+Goal
+Centralize phase and tool visibility rules to eliminate duplication and regressions.
+
+New module
+- File: src/policy/phasePolicy.js
+- Exports:
+  - DEV_TOOLS: string[] — canonical developer tool names:
+    - add_connection, create_static_token, get_connection_based_tools, get_connections, get_context_details, get_user_profile, get_user_teams, list_hubs, preflight_connection, refresh_connection, remove_connection, remove_static_token, transition_context, update_connection_based_tool, update_context_team, update_persona
+  - normalizePhase(p): string — lowercases and validates phase tokens.
+  - effectivePhase(override, client): string — returns drawer override if set; else client phase; defaults to evaluation.
+  - isDevTool(name): boolean — membership check in DEV_TOOLS.
+  - isConnectionTool(name): boolean — inverse of isDevTool.
+  - devToolAllowlistForPhase(phase): string[] — visibility policy:
+    - implementation → all DEV_TOOLS
+    - evaluation → ['transition_context'] only
+    - deployment/maintenance → []
+  - shouldShowDevTool(name, phase): boolean — name ∈ allowlist(phase)
+
+How to use (examples)
+- In drawer rendering (src/index.js), instead of ad-hoc checks:
+  - import { effectivePhase, isDevTool, shouldShowDevTool } from './policy/phasePolicy.js'
+  - const phase = effectivePhase(window.__drawerPhaseOverride, CLIENT_PHASE)
+  - const devTools = all.filter(t => isDevTool(t.name||t.Name) && shouldShowDevTool(t.name||t.Name, phase))
+  - const connTools = all.filter(t => !isDevTool(t.name||t.Name))
+- Keep the existing DEVELOPER_TOOL_NAMES alias temporarily:
+  - const DEVELOPER_TOOL_NAMES = POLICY_DEV_TOOLS.slice();
+  - Migrate call sites gradually to policy helpers to avoid drift.
+
+Why this change
+- We previously sprinkled phase/visibility logic across multiple functions, causing frequent regressions (e.g., dev tools hidden incorrectly when opening a branch in implementation).
+- Having a single source of truth prevents logic divergence and makes future changes safe and explicit.
+
+Follow‑up tasks for the next iteration
+- Replace remaining DEVELOPER_TOOL_NAMES checks with isDevTool/shouldShowDevTool.
+- Move logging to src/logger.js (enhancedLog, trackCall/endCall, export/analyze).
+- Move API helpers to src/net/api.js (MCP_BASE, apiFetch, fetch wrapper).
+- Consider a state holder (src/state.js) for shared configuration and session fields to reduce global leakage.
+
