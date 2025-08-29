@@ -6068,7 +6068,7 @@ function renderToolsListsInDrawer() {
   // DEBUG: Log phase information for Bug 01
   console.log('DEBUG Bug01: renderToolsListsInDrawer called', {
     CLIENT_PHASE: CLIENT_PHASE,
-    phaseLower: phaseLower,
+    phaseLower: effectivePhase,
     CTX_ID: CTX_ID,
     timestamp: new Date().toISOString()
   });
