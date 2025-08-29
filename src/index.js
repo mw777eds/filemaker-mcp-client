@@ -22,6 +22,8 @@
     - Keep search/replace patches small; prefer adding comments over refactors here
   =============================================================================
 */
+// Phase policy (centralized phase/tool rules)
+import { DEV_TOOLS as POLICY_DEV_TOOLS, effectivePhase, isDevTool, shouldShowDevTool } from './policy/phasePolicy.js';
 // Save Point!!
 // MCP Client Global Variables
 let MCP_SERVER = null;
