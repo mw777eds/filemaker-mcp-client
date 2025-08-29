@@ -1,0 +1,432 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>MCP Auth/Path Harness</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <style>
+    body { font-family: Arial, sans-serif; font-size: 14px; margin: 0; padding: 16px; color: #333; }
+    h1 { font-size: 18px; margin: 0 0 12px 0; }
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .row { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; flex-wrap: wrap; }
+    label { width: 140px; color: #495057; font-weight: 600; font-size: 12px; }
+    input[type="text"], input[type="password"] { flex: 1; padding: 8px; border: 1px solid #ced4da; border-radius: 4px; }
+    button { padding: 8px 12px; border: 1px solid #495057; background: #495057; color: #fff; border-radius: 4px; cursor: pointer; }
+    button.secondary { background: #6c757d; border-color: #6c757d; }
+    button:disabled { background: #e9ecef; border-color: #e9ecef; color: #6c757d; cursor: not-allowed; }
+    .panel { border: 1px solid #e9ecef; border-radius: 6px; padding: 12px; background: #fff; }
+    .panel h2 { font-size: 14px; margin: 0 0 10px 0; color: #495057; }
+    table { width: 100%; border-collapse: collapse; font-size: 12px; }
+    th, td { border: 1px solid #e9ecef; padding: 6px; text-align: left; vertical-align: top; }
+    th { background: #f8f9fa; }
+    .ok { color: #155724; }
+    .err { color: #721c24; }
+    .warn { color: #856404; }
+    .mono { font-family: monospace; }
+    .small { font-size: 11px; color: #6c757d; }
+    .logs { height: 220px; overflow: auto; background: #f8f9fa; border: 1px solid #e9ecef; border-radius: 4px; padding: 8px; font-family: monospace; font-size: 12px; white-space: pre-wrap; }
+    .flex { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+    .pill { display: inline-block; padding: 2px 6px; border-radius: 10px; font-size: 11px; border: 1px solid #e9ecef; background: #fff; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  </style>
+</head>
+<body>
+  <h1>MCP Auth/Path Harness</h1>
+
+  <div class="panel" style="margin-bottom:12px;">
+    <h2>Config</h2>
+    <div class="row">
+      <label for="mcp-server">MCP_SERVER (SSE)</label>
+      <input id="mcp-server" type="text" placeholder="https://mcp.connect.claris.com/sse" />
+    </div>
+    <div class="row">
+      <label for="auth-token">AUTH_TOKEN (Bearer)</label>
+      <input id="auth-token" type="password" placeholder="eyJhbGciOi..." />
+    </div>
+    <div class="grid">
+      <div class="row">
+        <label for="org-id">ORG_ID</label>
+        <input id="org-id" type="text" placeholder="Optional org id" />
+      </div>
+      <div class="row">
+        <label for="ctx-id">CTX_ID</label>
+        <input id="ctx-id" type="text" placeholder="Context ID (recommended)" />
+      </div>
+    </div>
+    <div class="row">
+      <label for="branch-id">BRANCH_ID</label>
+      <input id="branch-id" type="text" placeholder="Optional branch id" />
+    </div>
+    <div class="row">
+      <span class="small">Note: Static token is discovered via GET /ctx/{ctxId}.</span>
+    </div>
+    <div class="flex">
+      <button id="btn-run">Run Matrix</button>
+      <button id="btn-clear" class="secondary">Clear Log</button>
+    </div>
+  </div>
+
+  <div class="panel" style="margin-bottom:12px;">
+    <h2>Results</h2>
+    <table id="results">
+      <thead>
+        <tr>
+          <th>Case</th>
+          <th>URL/Path</th>
+          <th>Auth</th>
+          <th>Status</th>
+          <th>SessionId</th>
+          <th>tools/list</th>
+          <th>get_connection_based_tools</th>
+          <th>REST /ctx/{ctx}/tool</th>
+          <th>Notes</th>
+        </tr>
+      </thead>
+      <tbody id="results-body"></tbody>
+    </table>
+  </div>
+
+  <div class="panel">
+    <h2>Log</h2>
+    <div class="logs" id="logs"></div>
+  </div>
+
+  <script>
+    const $ = sel => document.querySelector(sel);
+    const logEl = $('#logs');
+    function log(msg, level='info', data=null) {
+      const ts = new Date().toISOString();
+      const line = `[${ts}] ${level.toUpperCase()} ${msg}` + (data ? `\n${safeJson(data)}` : '');
+      logEl.textContent += (logEl.textContent ? '\n' : '') + line;
+      logEl.scrollTop = logEl.scrollHeight;
+      console[level === 'error' ? 'error' : (level === 'warn' ? 'warn' : 'log')](msg, data||'');
+    }
+    function safeJson(obj) { try { return typeof obj === 'string' ? obj : JSON.stringify(obj, null, 2); } catch { return String(obj); } }
+    function MCP_BASE(mcp) { return (mcp || '').replace('/sse', ''); }
+    function bearerHeader(token) { return { Authorization: `Bearer ${token}` }; }
+    function staticHeader(token) { return { Authorization: `Static ${token}` }; }
+
+    async function apiFetch(base, path, { method='GET', headers={}, body=null }={}) {
+      const url = `${base}${path}`;
+      const hdrs = { ...(body ? { 'Content-Type': 'application/json' } : {}), ...headers };
+      const res = await fetch(url, { method, headers: hdrs, body });
+      const text = await res.text();
+      if (!res.ok) throw new Error(`HTTP ${res.status}: ${text || res.statusText}`);
+      try { return text ? JSON.parse(text) : null; } catch { return text; }
+    }
+
+    function parseCompleteToolsFromRpc(json) {
+      // Expect JSON-RPC envelope with result.content[{type:'text',text:'[...json...]'}]
+      const arr = json?.result?.content || [];
+      const text = Array.isArray(arr) ? (arr.find(x => x && x.type === 'text' && x.text)?.text || '') : '';
+      if (!text) return { count: 0, tools: [] };
+      try {
+        const parsed = JSON.parse(text);
+        return { count: Array.isArray(parsed) ? parsed.length : 0, tools: Array.isArray(parsed) ? parsed : [] };
+      } catch {
+        return { count: 0, tools: [] };
+      }
+    }
+
+    async function connectSSE(url, headers, { timeoutMs=8000 }={}) {
+      log(`SSE → GET ${url}`, 'info', headers);
+      const res = await fetch(url, { method: 'GET', headers: { Accept: 'text/event-stream', 'Cache-Control': 'no-cache', ...headers }});
+      if (!res.ok) throw new Error(`SSE HTTP ${res.status}`);
+      const reader = res.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = '';
+      let sessionId = null;
+      const listeners = new Map(); // id -> {resolve,reject}
+      let closed = false;
+
+      function notify(id, payload) {
+        const rec = listeners.get(id);
+        if (rec) {
+          listeners.delete(id);
+          if (payload && payload.error) rec.reject(payload);
+          else rec.resolve(payload);
+        }
+      }
+
+      const pump = (async () => {
+        try {
+          while (true) {
+            const { done, value } = await reader.read();
+            if (done) break;
+            buffer += decoder.decode(value, { stream: true });
+            const lines = buffer.split('\n');
+            buffer = lines.pop() || '';
+            for (const line of lines) {
+              if (!line.startsWith('data: ')) continue;
+              const data = line.slice(6);
+              if (!data.trim()) continue;
+              if (data.includes('/messages?sessionId=')) {
+                const m = data.match(/\/messages\?sessionId=([^"\s]+)/);
+                if (m) {
+                  sessionId = m[1].trim();
+                  log(`SSE sessionId: ${sessionId}`, 'info');
+                }
+                continue;
+              }
+              try {
+                const json = JSON.parse(data);
+                if (json?.id) notify(json.id, json);
+              } catch {
+                // ignore non-JSON
+              }
+            }
+          }
+        } catch (e) {
+          log(`SSE read error: ${e.message}`, 'error');
+        } finally {
+          closed = true;
+        }
+      })();
+
+      // Wait for sessionId or timeout
+      const ok = await new Promise(resolve => {
+        const start = Date.now();
+        const t = setInterval(() => {
+          if (sessionId) { clearInterval(t); resolve(true); }
+          else if (Date.now() - start > timeoutMs) { clearInterval(t); resolve(false); }
+        }, 50);
+      });
+      if (!ok) throw new Error('sessionId not received');
+
+      function postMessages(base, id, body, hdrs) {
+        const url = `${base}/messages?sessionId=${sessionId}`;
+        return fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Accept: 'application/json', ...hdrs },
+          body: JSON.stringify(body)
+        }).then(r => r.text());
+      }
+
+      function rpc(method, params, authHeader, base) {
+        const id = Date.now() + Math.floor(Math.random() * 1000);
+        const jsonrpc = { jsonrpc: '2.0', id, method, params };
+        const p = new Promise((resolve, reject) => {
+          listeners.set(id, { resolve, reject });
+        });
+        postMessages(base, id, jsonrpc, authHeader).then(text => {
+          if (text !== 'Accepted') {
+            listeners.delete(id);
+            log(`Unexpected response: ${text}`, 'warn');
+          }
+        }).catch(err => {
+          listeners.delete(id);
+        });
+        return p;
+      }
+
+      async function close() {
+        try { await reader.cancel(); } catch {}
+        closed = true;
+      }
+
+      return { sessionId, rpc, close, isClosed: () => closed };
+    }
+
+    function addResultRow({ caseName, url, auth, status, sessionId, listCount, completeCount, restCount, notes }) {
+      const tr = document.createElement('tr');
+      function td(text, cls='') { const el = document.createElement('td'); el.innerHTML = text == null ? '' : String(text); if (cls) el.className = cls; return el; }
+      tr.appendChild(td(caseName));
+      tr.appendChild(td(url || ''));
+      tr.appendChild(td(auth || ''));
+      tr.appendChild(td(status || '', status === 'OK' ? 'ok' : (status === 'WARN' ? 'warn' : 'err')));
+      tr.appendChild(td(sessionId || ''));
+      tr.appendChild(td(listCount != null ? listCount : ''));
+      tr.appendChild(td(completeCount != null ? completeCount : ''));
+      tr.appendChild(td(restCount != null ? restCount : ''));
+      tr.appendChild(td(notes || ''));
+      $('#results-body').appendChild(tr);
+    }
+
+    async function runMatrix() {
+      $('#results-body').innerHTML = '';
+      const MCP_SERVER = $('#mcp-server').value.trim();
+      const AUTH_TOKEN = $('#auth-token').value.trim();
+      const ORG_ID = $('#org-id').value.trim();
+      const CTX_ID = $('#ctx-id').value.trim();
+      const BRANCH_ID = $('#branch-id').value.trim();
+      if (!MCP_SERVER || !AUTH_TOKEN) {
+        alert('MCP_SERVER and AUTH_TOKEN are required.');
+        return;
+      }
+      const base = MCP_BASE(MCP_SERVER);
+
+      // 0) Context details (to discover ssePath + staticToken)
+      let ctxDetails = null, ctxSsePath = '', staticToken = '';
+      if (CTX_ID) {
+        try {
+          ctxDetails = await apiFetch(base, `/ctx/${CTX_ID}`, { headers: bearerHeader(AUTH_TOKEN) });
+          ctxSsePath = (ctxDetails?.Transports?.SSE || ctxDetails?.transports?.sse || '');
+          staticToken = (ctxDetails?.StaticToken || ctxDetails?.staticToken || '');
+          log('Context details loaded', 'info', { ctxSsePath, hasStatic: !!staticToken });
+        } catch (e) {
+          log(`GET /ctx/${CTX_ID} failed: ${e.message}`, 'error');
+        }
+      }
+
+      // CASE A: Global SSE + Bearer
+      try {
+        const sse = await connectSSE(MCP_SERVER, bearerHeader(AUTH_TOKEN));
+        const listResp = await sse.rpc('tools/list', {}, bearerHeader(AUTH_TOKEN), base);
+        const listCount = (listResp?.result?.tools || []).length || 0;
+        const completeResp = await sse.rpc('tools/call', { name: 'get_connection_based_tools', arguments: {} }, bearerHeader(AUTH_TOKEN), base);
+        const { count: completeCount } = parseCompleteToolsFromRpc(completeResp);
+        addResultRow({
+          caseName: 'Global SSE (Bearer)',
+          url: MCP_SERVER,
+          auth: 'Bearer',
+          status: 'OK',
+          sessionId: sse.sessionId,
+          listCount, completeCount,
+          notes: ''
+        });
+        try { await sse.close(); } catch {}
+      } catch (e) {
+        addResultRow({ caseName: 'Global SSE (Bearer)', url: MCP_SERVER, auth: 'Bearer', status: 'ERROR', sessionId: '', notes: e.message });
+      }
+
+      // CASE B: REST /ctx/{ctxId}/tool (Bearer)
+      if (CTX_ID) {
+        try {
+          const toolsPayload = await apiFetch(base, `/ctx/${CTX_ID}/tool`, { headers: bearerHeader(AUTH_TOKEN) });
+          const arr = Array.isArray(toolsPayload) ? toolsPayload : (toolsPayload?.Data || []);
+          addResultRow({
+            caseName: 'REST /ctx/{ctx}/tool (Bearer)',
+            url: `${base}/ctx/${CTX_ID}/tool`,
+            auth: 'Bearer',
+            status: 'OK',
+            restCount: Array.isArray(arr) ? arr.length : 0,
+            notes: ''
+          });
+        } catch (e) {
+          addResultRow({ caseName: 'REST /ctx/{ctx}/tool (Bearer)', url: `${base}/ctx/${CTX_ID}/tool`, auth: 'Bearer', status: 'ERROR', notes: e.message });
+        }
+      }
+
+      // CASE C: Context SSE (Static) if available
+      if (CTX_ID && ctxSsePath && staticToken) {
+        const url = `${base}${ctxSsePath}`;
+        try {
+          const sse = await connectSSE(url, staticHeader(staticToken));
+          const listResp = await sse.rpc('tools/list', {}, staticHeader(staticToken), base);
+          const listCount = (listResp?.result?.tools || []).length || 0;
+          const completeResp = await sse.rpc('tools/call', { name: 'get_connection_based_tools', arguments: {} }, staticHeader(staticToken), base);
+          const { count: completeCount } = parseCompleteToolsFromRpc(completeResp);
+          addResultRow({
+            caseName: 'Context SSE (Static)',
+            url,
+            auth: 'Static',
+            status: 'OK',
+            sessionId: sse.sessionId,
+            listCount, completeCount,
+            notes: ''
+          });
+          try { await sse.close(); } catch {}
+        } catch (e) {
+          addResultRow({ caseName: 'Context SSE (Static)', url, auth: 'Static', status: 'ERROR', notes: e.message });
+        }
+      } else if (CTX_ID) {
+        addResultRow({
+          caseName: 'Context SSE (Static)',
+          url: ctxSsePath ? `${base}${ctxSsePath}` : '(none)',
+          auth: 'Static',
+          status: 'WARN',
+          notes: 'No Transports.SSE or StaticToken on context'
+        });
+      }
+
+      // CASE D: Branch SSE (constructed) with Bearer
+      if (ORG_ID && CTX_ID && BRANCH_ID) {
+        const branchPath = `/org/${ORG_ID}/ctx/${CTX_ID}/branch/${BRANCH_ID}/sse`;
+        const url = `${base}${branchPath}`;
+        try {
+          const sse = await connectSSE(url, bearerHeader(AUTH_TOKEN));
+          const listResp = await sse.rpc('tools/list', {}, bearerHeader(AUTH_TOKEN), base);
+          const listCount = (listResp?.result?.tools || []).length || 0;
+          const completeResp = await sse.rpc('tools/call', { name: 'get_connection_based_tools', arguments: {} }, bearerHeader(AUTH_TOKEN), base);
+          const { count: completeCount } = parseCompleteToolsFromRpc(completeResp);
+          addResultRow({
+            caseName: 'Branch SSE (Bearer)',
+            url,
+            auth: 'Bearer',
+            status: 'OK',
+            sessionId: sse.sessionId,
+            listCount, completeCount,
+            notes: ''
+          });
+          try { await sse.close(); } catch {}
+        } catch (e) {
+          addResultRow({ caseName: 'Branch SSE (Bearer)', url, auth: 'Bearer', status: 'ERROR', notes: e.message });
+        }
+      }
+
+      // CASE E: Branch SSE (constructed) with Static (if token present)
+      if (ORG_ID && CTX_ID && BRANCH_ID) {
+        const branchPath = `/org/${ORG_ID}/ctx/${CTX_ID}/branch/${BRANCH_ID}/sse`;
+        const url = `${base}${branchPath}`;
+        if (staticToken) {
+          try {
+            const sse = await connectSSE(url, staticHeader(staticToken));
+            const listResp = await sse.rpc('tools/list', {}, staticHeader(staticToken), base);
+            const listCount = (listResp?.result?.tools || []).length || 0;
+            const completeResp = await sse.rpc('tools/call', { name: 'get_connection_based_tools', arguments: {} }, staticHeader(staticToken), base);
+            const { count: completeCount } = parseCompleteToolsFromRpc(completeResp);
+            addResultRow({
+              caseName: 'Branch SSE (Static)',
+              url,
+              auth: 'Static',
+              status: 'OK',
+              sessionId: sse.sessionId,
+              listCount, completeCount,
+              notes: ''
+            });
+            try { await sse.close(); } catch {}
+          } catch (e) {
+            addResultRow({ caseName: 'Branch SSE (Static)', url, auth: 'Static', status: 'ERROR', notes: e.message });
+          }
+        } else {
+          addResultRow({ caseName: 'Branch SSE (Static)', url, auth: 'Static', status: 'WARN', notes: 'No StaticToken from context' });
+        }
+      }
+
+      log('Matrix complete', 'info');
+    }
+
+    $('#btn-run').addEventListener('click', () => {
+      try { runMatrix(); } catch (e) { log(`Run failed: ${e.message}`, 'error'); }
+    });
+    $('#btn-clear').addEventListener('click', () => { $('#results-body').innerHTML = ''; $('#logs').textContent = ''; });
+
+    // Prefill from localStorage if present
+    (function preload() {
+      try {
+        const saved = JSON.parse(localStorage.getItem('mcp-auth-harness') || '{}');
+        if (saved.MCP_SERVER) $('#mcp-server').value = saved.MCP_SERVER;
+        if (saved.AUTH_TOKEN) $('#auth-token').value = saved.AUTH_TOKEN;
+        if (saved.ORG_ID) $('#org-id').value = saved.ORG_ID;
+        if (saved.CTX_ID) $('#ctx-id').value = saved.CTX_ID;
+        if (saved.BRANCH_ID) $('#branch-id').value = saved.BRANCH_ID;
+      } catch {}
+    })();
+
+    // Persist on change
+    ['mcp-server','auth-token','org-id','ctx-id','branch-id'].forEach(id => {
+      const el = document.getElementById(id);
+      el.addEventListener('input', () => {
+        const data = {
+          MCP_SERVER: $('#mcp-server').value.trim(),
+          AUTH_TOKEN: $('#auth-token').value.trim(),
+          ORG_ID: $('#org-id').value.trim(),
+          CTX_ID: $('#ctx-id').value.trim(),
+          BRANCH_ID: $('#branch-id').value.trim()
+        };
+        try { localStorage.setItem('mcp-auth-harness', JSON.stringify(data)); } catch {}
+      });
+    });
+  </script>
+</body>
+</html>
