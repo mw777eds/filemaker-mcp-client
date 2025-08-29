@@ -3319,6 +3319,97 @@ function executeTool(event, toolName) {
   callTool(toolName, params);
 }
 
+function executeToolInDrawer(event, toolName) {
+  event.preventDefault();
+
+  // Gather form data
+  const formData = new FormData(event.target);
+
+  // Prefer drawer dataset (context-scoped) for schema; fall back to global
+  const globalAll = Array.isArray(discoveredTools) ? discoveredTools : [];
+  const drawerAll = Array.isArray(drawerTools) ? drawerTools : [];
+  const dataset = (drawerCompleteToolsLoaded && drawerAll.length)
+    ? drawerAll
+    : (window.__completeToolsLoaded && globalAll.length)
+      ? globalAll
+      : (drawerAll.length ? drawerAll : globalAll);
+
+  const tool =
+    (dataset.find(t => (t.name === toolName || t.Name === toolName))) ||
+    (discoveredTools.find(t => t.name === toolName));
+
+  if (!tool) {
+    logMessage("Error: Tool not found for drawer execution", "error");
+    return;
+  }
+
+  // Build params using the tool's schema for correct typing
+  const schema = tool.inputSchema || tool.InputSchema || { properties: {}, required: [] };
+  const properties = schema.properties || {};
+  const required = schema.required || [];
+  const params = {};
+
+  for (const [key, value] of formData.entries()) {
+    if (value === '') continue; // Skip empty values
+
+    const fieldSchema = properties[key] || {};
+    const fieldType = fieldSchema.type || 'string';
+
+    try {
+      switch (fieldType) {
+        case 'boolean':
+          params[key] = value === 'true';
+          break;
+        case 'number':
+          params[key] = parseFloat(value);
+          break;
+        case 'integer':
+          params[key] = parseInt(value, 10);
+          break;
+        case 'array':
+        case 'object': {
+          const trimmed = value.trim();
+          if (!trimmed) break;
+          params[key] = JSON.parse(trimmed);
+          break;
+        }
+        default:
+          params[key] = value;
+      }
+    } catch (e) {
+      logMessage(`Error parsing ${key}: ${e.message}`, "error");
+      showToast(`Error parsing ${key}: ${e.message}`, "error");
+      return;
+    }
+  }
+
+  // Route via drawer session when available; otherwise fall back to global execution
+  if (drawerSession && drawerSession.id) {
+    enhancedLog('INFO', 'TOOLS', 'Executing tool in drawer context', {
+      toolName,
+      ctxId: drawerSession.ctxId,
+      route: 'drawer',
+      hasSchema: !!(tool.inputSchema || tool.InputSchema)
+    });
+    callDrawerTool(toolName, params)
+      .then(result => {
+        // Render result into the same inspector container (#tool-result inside drawer-inspector)
+        displayToolResult(toolName, result);
+        showToast(`${toolName} executed (drawer)`, "success");
+      })
+      .catch(error => {
+        logMessage(`Drawer tool execution failed: ${error.message || error}`, "error");
+        showToast(`Drawer tool failed: ${error.message || error}`, "error");
+      });
+  } else {
+    enhancedLog('WARN', 'TOOLS', 'Drawer execution fallback to global (no drawer session)', {
+      toolName,
+      route: 'global-fallback'
+    });
+    callTool(toolName, params);
+  }
+}
+
  // Call a tool via JSON-RPC
 function callTool(toolName, params = {}) {
   return callToolInternal(toolName, params, true, false);
@@ -6087,6 +6178,14 @@ function showToolInDrawer(toolName) {
     name: tool.name || tool.Name,
     description: tool.description || tool.Description || ''
   });
+
+  // Route form submissions in drawer to drawer session (Static) instead of global
+  try {
+    const form = insp.querySelector('#tool-form');
+    if (form) {
+      form.onsubmit = (ev) => executeToolInDrawer(ev, tool.name || tool.Name);
+    }
+  } catch {}
 
   // Highlight selected pill in either list
   try {

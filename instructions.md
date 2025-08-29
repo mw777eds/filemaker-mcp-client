@@ -506,3 +506,22 @@ Next Steps (Phase 3.4+)
 - Call chain visualization (parent/child) in analysis output.
 - UI metrics chip/panel to surface analysis summary and slow hotspots within the app.
 
+⸻
+
+Update — Phase 3.4 Drawer Tool Execution Routing
+
+- Problem addressed
+  - Running get_connection_based_tools from the Tools Drawer could return an empty array even when REST /ctx/{ctxId}/tool shows the correct tools. Root cause: tool execution inside the drawer was routed through the global (Bearer) session instead of the drawer’s context-scoped (Static) session, causing mismatched auth/session context.
+
+- Change
+  - When a tool form is rendered inside the drawer, submissions are routed through the drawer session (Static token) via callDrawerTool. If no drawer session exists, execution falls back to the global route.
+  - This ensures get_connection_based_tools and other drawer-executed tools reflect the context/branch accurately after phase changes (implementation ↔ evaluation).
+
+- Developer notes
+  - generateToolForm remains shared; showToolInDrawer now overrides the form submit handler to call executeToolInDrawer, which mirrors executeTool’s schema-aware parameter parsing but posts via drawer SSE.
+  - displayToolResult is reused; drawer RPC resolves with the SSE JSON-RPC envelope and renders identically.
+
+- Expected outcomes
+  - No more empty results from get_connection_based_tools when invoked from the drawer for a branch/context that clearly has tools.
+  - REST parity: drawer-executed tools now align with /ctx/{ctxId}/tool responses for that context.
+
