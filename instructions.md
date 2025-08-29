@@ -19,7 +19,7 @@ The current Web Viewer client implements:
   - Separates developer tools from connection tools and renders categories in the left pane.
 - Tool inspector and execution
   - Generates dynamic forms from inputSchema; executes tools via JSON-RPC tools/call.
-  - Renders results with collapsible JSON, provides a tabbed view for get_tools, and a preflight connection builder.
+  - Renders results with collapsible JSON, provides a tabbed view for get_connection_based_tools, and a preflight connection builder.
   - Supports update_connection_based_tool via inline editors, right-click enable/disable, and FM-driven updates.
 - FileMaker integration
   - fmCallScript bridges to FileMaker via PerformScript/PerformScriptWithOption and webkit messageHandlers.

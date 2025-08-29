@@ -2651,8 +2651,8 @@ function processToolExecutionResponse(result) {
       logMessage(`Tool ${toolName} executed successfully`, "success");
       showToast(`${toolName} updated successfully`, "success");
       
-      // Special handling for get_tools when loading for update_tool
-      if ((toolName === 'get_connection_based_tools' || toolName === 'get_tools') && window.loadingForUpdateTool) {
+      // Special handling for get_connection_based_tools when loading for update_connection_based_tool
+      if ((toolName === 'get_connection_based_tools') && window.loadingForUpdateTool) {
         window.loadingForUpdateTool = false;
         
         // Parse the tools data and populate the update_tool selector
@@ -3066,8 +3066,8 @@ function generateToolForm(tool) {
     <form id="tool-form" onsubmit="executeTool(event, '${tool.name}')">
   `;
   
-  // Special handling for update_tool - replace entire form with selector
-  if (tool.name === 'update_connection_based_tool' || tool.name === 'update_tool') {
+  // Special handling for update_connection_based_tool - replace entire form with selector
+  if (tool.name === 'update_connection_based_tool') {
     return `
       <div class="tool-info">
         <h4>${tool.name}</h4>
@@ -3540,7 +3540,7 @@ function displayToolResult(toolName, result) {
           
           // Log specific messages based on tool type
           if (toolName === 'get_connection_based_tools' || toolName === 'get_tools') {
-            logMessage(`Found ${parsedContent.length} tools in get_tools response`, "info");
+            logMessage(`Found ${parsedContent.length} tools in get_connection_based_tools response`, "info");
             
             // Log tool names for debugging
             const toolNames = parsedContent.map(tool => tool.name || tool.Name).filter(Boolean);
@@ -3553,9 +3553,9 @@ function displayToolResult(toolName, result) {
               // Parsed tool list received; proceeding to merge and display
               
               // Log all tools found including their enabled status
-              logMessage(`get_tools found ${parsedContent.length} tools: ${parsedContent.map(t => `${t.name}(${t.Enabled !== false ? 'enabled' : 'disabled'})`).join(', ')}`, "info");
+              logMessage(`get_connection_based_tools found ${parsedContent.length} tools: ${parsedContent.map(t => `${t.name}(${t.Enabled !== false ? 'enabled' : 'disabled'})`).join(', ')}`, "info");
               
-              // Use get_tools as the authoritative source and merge with basic tools from tools/list
+              // Use get_connection_based_tools as the authoritative source and merge with basic tools from tools/list
               const mergedTools = mergeToolLists(discoveredTools, parsedContent);
               discoveredTools = mergedTools;
               window.__completeToolsLoaded = true;
@@ -3607,8 +3607,8 @@ function displayToolResult(toolName, result) {
       }
     }
     
-    // Special tabbed interface for get_tools
-    if ((toolName === 'get_connection_based_tools' || toolName === 'get_tools') && Array.isArray(parsedContent)) {
+    // Special tabbed interface for get_connection_based_tools
+    if ((toolName === 'get_connection_based_tools') && Array.isArray(parsedContent)) {
       // Check if there's already a tab selection to preserve
       const existingActiveTab = document.querySelector('.tab-btn.active');
       const isToolListActive = existingActiveTab && existingActiveTab.textContent.includes('Tool List');
@@ -4074,7 +4074,7 @@ function mergeToolLists(basicTools, completeTools) {
   });
   
   
-  // Start with ALL tools from get_tools (complete list) as the authoritative source
+  // Start with ALL tools from get_connection_based_tools (complete list) as the authoritative source
   completeTools.forEach(completeTool => {
     const toolName = completeTool.name || completeTool.Name;
     const basicTool = basicToolsMap.get(toolName);
@@ -4113,7 +4113,7 @@ function mergeToolLists(basicTools, completeTools) {
       
       merged.push(mergedTool);
     } else {
-      // This tool exists in get_tools but not in tools/list (likely auto-generated)
+      // This tool exists in get_connection_based_tools but not in tools/list (likely auto-generated)
       const standaloneToolName = completeTool.name || completeTool.Name;
       const standaloneTool = {
         // Use both naming conventions for compatibility
@@ -4139,7 +4139,7 @@ function mergeToolLists(basicTools, completeTools) {
           },
           additionalProperties: false
         },
-        // CRITICAL: Preserve all fields from get_tools
+        // CRITICAL: Preserve all fields from get_connection_based_tools
         ID: completeTool.ID,
         Enabled: completeTool.Enabled !== undefined ? completeTool.Enabled : true, // Preserve boolean false, default to true if undefined
         Title: completeTool.Title || standaloneToolName
@@ -4153,7 +4153,7 @@ function mergeToolLists(basicTools, completeTools) {
       }
       
       merged.push(standaloneTool);
-      logMessage(`Added missing tool from get_tools: ${standaloneToolName} (ID: ${completeTool.ID}, Enabled: ${completeTool.Enabled})`, "info");
+      logMessage(`Added missing tool from get_connection_based_tools: ${standaloneToolName} (ID: ${completeTool.ID}, Enabled: ${completeTool.Enabled})`, "info");
     }
   });
   
@@ -5486,7 +5486,7 @@ function populateUpdateToolForm() {
   }
 }
 
-// Load connection tools for update_tool using get_tools
+/* Load connection tools for update_connection_based_tool using get_connection_based_tools */
 function loadConnectionToolsForUpdate() {
   logMessage("Loading connection tools for update...", "info");
   
@@ -5497,7 +5497,7 @@ function loadConnectionToolsForUpdate() {
   window.loadingForUpdateTool = true;
 }
 
-// Process get_tools response specifically for update_tool
+/* Process get_connection_based_tools response specifically for update_connection_based_tool */
 function processGetToolsForUpdate(tools) {
   const selectorContainer = document.getElementById('tool-selector-container');
   const toolSelector = document.getElementById('tool-selector');
