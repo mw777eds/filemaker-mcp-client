@@ -734,14 +734,14 @@ button:disabled {
   width: auto;
   padding: 4px 8px;
   font-size: 11px;
-  background-color: #17a2b8;
-  border-color: #17a2b8;
+  background-color: #88A9C3;
+  border-color: #88A9C3;
   color: #fff;
 }
 
 .edit-tool-btn:hover {
-  background-color: #138496;
-  border-color: #138496;
+  background-color: #6f8fa8;
+  border-color: #6f8fa8;
 }
 
 .tool-title {

@@ -3609,7 +3609,7 @@ function generateToolEditor(tool) {
   if (matchingFMTool) {
     formHTML += `
       <div class="editor-field">
-        <button type="button" onclick="updateToolFromFM('${toolId}', '${toolName}')" style="width: 100%; background-color: #17a2b8; color: white; border: 1px solid #17a2b8; padding: 8px 12px; border-radius: 4px; font-size: 12px; cursor: pointer; margin-bottom: 12px;">
+        <button type="button" onclick="updateToolFromFM('${toolId}', '${toolName}')" style="width: 100%; background-color: #88A9C3; color: white; border: 1px solid #88A9C3; padding: 8px 12px; border-radius: 4px; font-size: 12px; cursor: pointer; margin-bottom: 12px;">
           Update Tool from FM
         </button>
       </div>
@@ -4760,7 +4760,7 @@ function generateUpdateToolSelector() {
       <strong>Note:</strong> Click "Load Connection Tools" to fetch all available tools with IDs for updating.
     </div>
     <div class="form-field">
-      <button type="button" onclick="loadConnectionToolsForUpdate()" style="width: 100%; background-color: #17a2b8; color: white; border: 1px solid #17a2b8; padding: 8px 12px; border-radius: 4px; font-size: 12px; cursor: pointer; margin-bottom: 12px;">
+      <button type="button" onclick="loadConnectionToolsForUpdate()" style="width: 100%; background-color: #88A9C3; color: white; border: 1px solid #88A9C3; padding: 8px 12px; border-radius: 4px; font-size: 12px; cursor: pointer; margin-bottom: 12px;">
         Load Connection Tools
       </button>
     </div>
@@ -4815,7 +4815,7 @@ function populateUpdateToolForm() {
     if (matchingFMTool) {
       fieldsHTML += `
         <div class="form-field">
-          <button type="button" onclick="updateToolFromFM('${toolId}', '${toolName}')" style="width: 100%; background-color: #17a2b8; color: white; border: 1px solid #17a2b8; padding: 8px 12px; border-radius: 4px; font-size: 12px; cursor: pointer; margin-bottom: 12px;">
+          <button type="button" onclick="updateToolFromFM('${toolId}', '${toolName}')" style="width: 100%; background-color: #88A9C3; color: white; border: 1px solid #88A9C3; padding: 8px 12px; border-radius: 4px; font-size: 12px; cursor: pointer; margin-bottom: 12px;">
             Update Tool from FM
           </button>
         </div>
