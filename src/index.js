@@ -5426,6 +5426,19 @@ function renderToolsListsInDrawer() {
                             .sort((a,b) => (a.name||a.Name).localeCompare(b.name||b.Name));
   const allConnectionTools = all.filter(t => !DEVELOPER_TOOL_NAMES.includes(t.name || t.Name))
                                 .sort((a,b) => (a.name||a.Name).localeCompare(b.name||b.Name));
+  
+  // DEBUG: Log detailed tool filtering for Bug 01
+  console.log('DEBUG Bug01: Tool filtering details', {
+    totalTools: all.length,
+    allToolNames: all.map(t => t.name || t.Name),
+    developerToolsFound: developerTools.length,
+    developerToolNames: developerTools.map(t => t.name || t.Name),
+    connectionToolsFound: allConnectionTools.length,
+    connectionToolNames: allConnectionTools.map(t => t.name || t.Name),
+    DEVELOPER_TOOL_NAMES: DEVELOPER_TOOL_NAMES,
+    sourceTag: sourceTag,
+    CLIENT_PHASE: CLIENT_PHASE
+  });
   // Show ALL connection tools in Implementation, and in Deployment show EXACTLY the REST result set
   const phaseLower2 = (CLIENT_PHASE || '').toLowerCase();
   const isImplPhase = phaseLower2 === 'implementation';
@@ -5454,8 +5467,19 @@ function renderToolsListsInDrawer() {
   } else {
     console.log('DEBUG Bug01: Showing developer tools because CLIENT_PHASE is not deployment', {
       developerToolsCount: developerTools.length,
-      developerToolNames: developerTools.map(t => t.name || t.Name)
+      developerToolNames: developerTools.map(t => t.name || t.Name),
+      willShowNoTools: developerTools.length === 0
     });
+    if (developerTools.length === 0) {
+      console.log('DEBUG Bug01: No developer tools found - checking data sources', {
+        globalDiscoveredTools: (discoveredTools || []).length,
+        globalDevTools: (discoveredTools || []).filter(t => DEVELOPER_TOOL_NAMES.includes(t.name || t.Name)).length,
+        drawerTools: (drawerTools || []).length,
+        drawerDevTools: (drawerTools || []).filter(t => DEVELOPER_TOOL_NAMES.includes(t.name || t.Name)).length,
+        completeToolsLoaded: window.__completeToolsLoaded,
+        drawerCompleteToolsLoaded: drawerCompleteToolsLoaded
+      });
+    }
     devEl.innerHTML = developerTools.map(t => pill(t, 'dev')).join('') || '<div class="no-tools" style="padding:6px 0;">No developer tools</div>';
   }
   conEl.innerHTML = connectionTools.map(t => pill(t, 'conn')).join('') || '<div class="no-tools" style="padding:6px 0;">No connection tools</div>';
