@@ -3564,10 +3564,12 @@ function generateToolListView(tools) {
     const toolName = tool.name || tool.Name;
     const toolId = tool.ID;
     const isEnabled = tool.Enabled !== false;
+    const desc = tool.Description || tool.description || '';
+    const titleEsc = String(desc || toolName).replace(/"/g, '&quot;');
     
     html += `
       <div class="tool-result-item">
-        <div class="tool-result-header" onclick="toggleToolEditor('${toolId}', '${toolName}')">
+        <div class="tool-result-header" title="${titleEsc}" onclick="toggleToolEditor('${toolId}', '${toolName}')">
           <div class="tool-result-info">
             <span class="tool-result-name">${toolName}</span>
             <span class="tool-result-id">${toolId}</span>
@@ -5372,12 +5374,14 @@ function renderToolsListsInDrawer() {
 
   const pill = (tool, kind) => {
     const name = tool.name || tool.Name;
+    const desc = tool.description || tool.Description || name;
     const enabled = (tool.Enabled !== false);
     const nEsc = String(name).replace(/'/g, "\\'");
+    const titleEsc = String(desc).replace(/"/g, '&quot;');
     const cls = `tool-pill ${kind} ${enabled ? 'enabled' : 'disabled'}`;
     const grp = kind === 'dev' ? 'dev' : 'conn';
     const ctxMenu = grp === 'conn' ? ` oncontextmenu="toggleDrawerToolEnabled(event,'${nEsc}')"` : '';
-    return `<button class="${cls}" title="${name}" data-name="${nEsc}" draggable="true" ondragstart="onToolPillDragStart(event,'${grp}','${nEsc}')" onclick="showToolInDrawer('${nEsc}')"${ctxMenu}>${name}</button>`;
+    return `<button class="${cls}" title="${titleEsc}" data-name="${nEsc}" draggable="true" ondragstart="onToolPillDragStart(event,'${grp}','${nEsc}')" onclick="showToolInDrawer('${nEsc}')"${ctxMenu}>${name}</button>`;
   };
 
   if ((CLIENT_PHASE || '').toLowerCase() === 'deployment') {
