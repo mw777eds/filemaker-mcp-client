@@ -19,7 +19,10 @@
   <body>
     <div id="mcp-container">
       <div class="status-bar">
-        <span id="connection-status">Initializing...</span>
+        <div class="status-left">
+          <button class="secondary" style="width:auto" onclick="openAuthRoutingHarness()" title="Open Auth/Path Harness" aria-label="Open Auth/Path Harness">Auth Harness</button>
+          <span id="connection-status">Initializing...</span>
+        </div>
         <span id="phase-indicator"></span>
         <button class="hamburger-menu" onclick="toggleLogDrawer()" title="Activity Log" aria-label="Activity Log">
           <span class="hamburger-line"></span>

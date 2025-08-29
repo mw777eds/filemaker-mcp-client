@@ -6750,3 +6750,14 @@ function toggleLogDrawer() {
 window.openLogDrawer = openLogDrawer;
 window.closeLogDrawer = closeLogDrawer;
 window.toggleLogDrawer = toggleLogDrawer;
+
+function openAuthRoutingHarness() {
+  const url = './tests/auth-routing-harness.html';
+  try {
+    window.open(url, '_blank', 'noopener');
+  } catch (e) {
+    // Fallback to same-tab navigation
+    location.href = url;
+  }
+}
+window.openAuthRoutingHarness = openAuthRoutingHarness;

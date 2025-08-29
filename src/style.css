@@ -47,6 +47,12 @@ body {
   border-bottom: 1px solid #e9ecef;
 }
 
+.status-bar .status-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
 #connection-status {
   padding: 2px 8px;
   border-radius: 3px;
