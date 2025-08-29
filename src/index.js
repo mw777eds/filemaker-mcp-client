@@ -4495,6 +4495,8 @@ function toggleToolEnabled(event, toolId, toolName, currentEnabled) {
   
   // Call update_tool but don't display the result in the inspector
   callToolSilently('update_connection_based_tool', params);
+  // Schedule a global complete tools refresh after propagation delay
+  setTimeout(() => { try { callGetToolsForComplete(); } catch {} }, 500);
 
   // Indicate pending state and wait for SSE response to refresh lists
   const enabledSpan = event.target;
@@ -5481,6 +5483,10 @@ async function toggleDrawerToolEnabled(event, toolName) {
     await discoverToolsInDrawer(CLIENT_PHASE);
     renderToolsListsInDrawer();
   } catch {}
+
+  // Also schedule a global and drawer refresh after a short propagation delay
+  setTimeout(() => { try { callGetToolsForComplete(); } catch {} }, 500);
+  setTimeout(async () => { try { await discoverToolsInDrawer(CLIENT_PHASE); renderToolsListsInDrawer(); } catch {} }, 500);
 
   showToast(`${name} ${newEnabled ? 'enabled' : 'disabled'}`, 'success', 1200);
 }
