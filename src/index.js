@@ -854,6 +854,19 @@ async function loadContextDetails(ctxId) {
       // If Implementation, proactively load the complete tool list so disabled tools are visible
       if (phase === 'implementation') {
         ensureCompleteToolsList();
+        // Additionally, after a short delay, force a complete tools refresh
+        // to ensure disabled tools appear even if initial discovery races.
+        setTimeout(() => { try { callGetToolsForComplete(); } catch {} }, 600);
+        // If the drawer is open, also refresh its context-scoped tool list after the same delay
+        setTimeout(async () => {
+          try {
+            const drawer = document.getElementById('tools-drawer');
+            if (drawer && drawer.classList.contains('open')) {
+              await discoverToolsInDrawer(CLIENT_PHASE);
+              renderToolsListsInDrawer();
+            }
+          } catch {}
+        }, 650);
       }
       if (phase !== prev) {
         logMessage(`Context ${ctxId} phase updated: ${prev} -> ${phase}`, 'success');
