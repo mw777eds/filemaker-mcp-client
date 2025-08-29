@@ -2466,7 +2466,18 @@ function callGetToolsForComplete() {
   };
   
   window.__completeInFlight = true;
-  try { console.debug('[Tools] callGetToolsForComplete: posting request', { requestId: getToolsRequest.id, hasSession: !!sessionId, inFlight: true }); } catch {}
+  try {
+    console.debug('[Tools] callGetToolsForComplete: posting get_connection_based_tools', {
+      url: messagesUrl,
+      sessionId,
+      auth: (getAuthHeader() || '').split(' ')[0],
+      CTX_ID,
+      phase: CLIENT_PHASE,
+      requestId: getToolsRequest.id,
+      hasSession: !!sessionId,
+      inFlight: true
+    });
+  } catch {}
   // Track this request
   pendingToolRequests.set(getToolsRequest.id, { toolName: 'get_connection_based_tools', params: {} });
   
@@ -5559,6 +5570,16 @@ async function toggleDrawerToolEnabled(event, toolName) {
       // 2) If still no ID, fetch global complete list
       if ((!tool || !tool.ID) && currentSessionId) {
         try { console.debug('[Toggle] still no ID -> fetching GLOBAL complete list for', name); } catch {}
+        try {
+          const url = `${MCP_SERVER.replace('/sse', '')}/messages?sessionId=${currentSessionId}`;
+          console.debug('[Toggle] GLOBAL get_connection_based_tools', {
+            url,
+            sessionId: currentSessionId,
+            auth: (getAuthHeader() || '').split(' ')[0],
+            CTX_ID,
+            phase: CLIENT_PHASE
+          });
+        } catch {}
         const res = await callToolAndWait('get_connection_based_tools', {});
         const arr = res?.result?.content || [];
         const txt = Array.isArray(arr) ? arr.find(x => x && x.type === 'text' && x.text) : null;
@@ -5778,6 +5799,19 @@ function callDrawerMethod(method, params = {}) {
 function callDrawerTool(toolName, args = {}) {
   const id = Date.now() + Math.floor(Math.random() * 1000);
   const rpc = { jsonrpc: '2.0', id, method: 'tools/call', params: { name: toolName, arguments: args } };
+  if (toolName === 'get_connection_based_tools') {
+    try {
+      console.debug('[Drawer] callDrawerTool get_connection_based_tools', {
+        url: drawerMessagesUrl(),
+        drawerCtxId: drawerSession?.ctxId,
+        drawerSessionId: drawerSession?.id,
+        auth: 'Static',
+        args
+      });
+    } catch {
+      // ignore logging errors
+    }
+  }
   return postDrawerRPC(rpc);
 }
 
@@ -5793,6 +5827,14 @@ async function discoverToolsInDrawer(phase = '') {
 
     // Always load the complete connection tool list (incl. disabled) so disabled tools remain visible
     try {
+      try {
+        console.debug('[Drawer] requesting get_connection_based_tools', {
+          url: drawerMessagesUrl(),
+          drawerCtxId: drawerSession?.ctxId,
+          drawerSessionId: drawerSession?.id,
+          auth: 'Static'
+        });
+      } catch {}
       const full = await callDrawerTool('get_connection_based_tools', {});
       const contentArr = full?.result?.content || [];
       const textItem = Array.isArray(contentArr) ? contentArr.find(x => x && x.type === 'text' && x.text) : null;
