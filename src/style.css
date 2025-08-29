@@ -2123,7 +2123,9 @@ button.secondary:hover {
 }
 .log-drawer-actions {
   display: flex;
-  gap: 8px;
+  gap: 4px;
+  align-items: center;
+  flex-wrap: wrap;
 }
 .log-drawer-content {
   flex: 1;

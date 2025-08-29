@@ -5442,14 +5442,6 @@ function buildToolsDrawerIfNeeded() {
     <div class="drawer-header">
       <div class="ctx-summary" id="tools-drawer-summary">No Context Selected</div>
       <div class="drawer-controls">
-        <select id="log-level-select" onchange="setLogLevel(this.value)" style="width:auto;font-size:11px;padding:4px 6px;margin-right:4px;" title="Log Level">
-          <option value="DEBUG">Debug</option>
-          <option value="INFO">Info</option>
-          <option value="WARN">Warn</option>
-          <option value="ERROR">Error</option>
-        </select>
-        <button class="secondary" style="width:auto;font-size:11px;padding:4px 8px;" onclick="analyzeCallPatterns()" title="Analyze Call Patterns">Analyze</button>
-        <button class="secondary" style="width:auto;font-size:11px;padding:4px 8px;" onclick="exportLogs()" title="Export Debug Logs">Export</button>
         <button class="secondary" style="width:auto" onclick="getFMTools()">Get FM Tools</button>
         <button class="secondary" style="width:auto" onclick="closeToolsDrawer()">Close</button>
       </div>
@@ -6413,6 +6405,14 @@ function buildLogDrawerIfNeeded() {
     <div class="log-drawer-header">
       <div class="log-drawer-title">Activity Log</div>
       <div class="log-drawer-actions">
+        <select id="log-level-select" onchange="setLogLevel(this.value)" style="width:auto;font-size:11px;padding:4px 6px;margin-right:4px;" title="Log Level">
+          <option value="DEBUG">Debug</option>
+          <option value="INFO">Info</option>
+          <option value="WARN">Warn</option>
+          <option value="ERROR">Error</option>
+        </select>
+        <button class="secondary" style="width:auto;font-size:11px;padding:4px 8px;" onclick="analyzeCallPatterns()" title="Analyze Call Patterns">Analyze</button>
+        <button class="secondary" style="width:auto;font-size:11px;padding:4px 8px;" onclick="exportLogs()" title="Export Debug Logs">Export</button>
         <button class="secondary" style="width:auto" onclick="clearLog()">Clear</button>
         <button class="secondary" style="width:auto" onclick="closeLogDrawer()">Close</button>
       </div>
