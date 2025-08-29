@@ -6054,12 +6054,12 @@ function renderToolsListsInDrawer() {
     return endCall(callId, false);
   }
 
-  const phaseLower = (CLIENT_PHASE || '').toLowerCase();
+  const effectivePhase = (window.__drawerPhaseOverride || CLIENT_PHASE || '').toLowerCase();
   
   enhancedLog('DEBUG', 'DRAWER', 'renderToolsListsInDrawer: starting render', {
     callId,
     CLIENT_PHASE,
-    phaseLower,
+    phaseLower: effectivePhase,
     CTX_ID,
     drawerToolsCount: (drawerTools || []).length,
     globalToolsCount: (discoveredTools || []).length
@@ -6080,7 +6080,7 @@ function renderToolsListsInDrawer() {
   let sourceTag = 'fallback';
 
   // STRICT mode for deployment: use ONLY the drawer tools (populated via REST), no global merge
-  if (phaseLower === 'deployment') {
+  if (effectivePhase === 'deployment') {
     all = drawerAll;
     sourceTag = 'deployment-strict';
   } else if (drawerCompleteToolsLoaded && drawerAll.length) {
@@ -6115,7 +6115,7 @@ function renderToolsListsInDrawer() {
     CLIENT_PHASE: CLIENT_PHASE
   });
   // Show ALL connection tools in Implementation, and in Deployment show EXACTLY the REST result set
-  const phaseLower2 = (CLIENT_PHASE || '').toLowerCase();
+  const phaseLower2 = effectivePhase;
   const isImplPhase = phaseLower2 === 'implementation';
   const connectionTools = isImplPhase
     ? allConnectionTools
@@ -6136,7 +6136,7 @@ function renderToolsListsInDrawer() {
     return `<button class="${cls}" title="${titleEsc}" data-name="${nEsc}" draggable="true" ondragstart="onToolPillDragStart(event,'${grp}','${nEsc}')" onclick="showToolInDrawer('${nEsc}')"${ctxMenu}>${name}</button>`;
   };
 
-  if (phaseLower === 'deployment') {
+  if (effectivePhase === 'deployment') {
     console.log('DEBUG Bug01: Hiding developer tools because CLIENT_PHASE is deployment');
     devEl.innerHTML = '<div class="no-tools" style="padding:6px 0;">Developer tools are hidden in deployment</div>';
   } else {
