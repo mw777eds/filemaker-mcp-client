@@ -850,6 +850,10 @@ async function loadContextDetails(ctxId) {
       const prev = CLIENT_PHASE;
       CLIENT_PHASE = phase;
       updateStatusBar();
+      // If Implementation, proactively load the complete tool list so disabled tools are visible
+      if (phase === 'implementation') {
+        ensureCompleteToolsList();
+      }
       if (phase !== prev) {
         logMessage(`Context ${ctxId} phase updated: ${prev} -> ${phase}`, 'success');
         showToast(`Context phase: ${phase}`, 'success', 2000);
@@ -2529,6 +2533,29 @@ function callGetToolsForComplete() {
   .catch(error => {
     logMessage(`get_connection_based_tools error: ${error.message}`, "error");
   });
+}
+
+/**
+ * Ensure the complete connection tool list (incl. disabled) is loaded for the global session.
+ * Useful when a context enters Implementation so inactive tools are visible without manual action.
+ */
+function ensureCompleteToolsList({ retries = 20, delay = 250 } = {}) {
+  if (window.__completeToolsLoaded) return;
+  let attempts = 0;
+  const tryCall = () => {
+    if (window.__completeToolsLoaded) return;
+    if (currentSessionId) {
+      try { callGetToolsForComplete(); } catch (e) { logMessage(`ensureCompleteToolsList error: ${e.message}`, 'error'); }
+      return;
+    }
+    attempts++;
+    if (attempts < retries) {
+      setTimeout(tryCall, delay);
+    } else {
+      logMessage('ensureCompleteToolsList: sessionId not available; giving up', 'error');
+    }
+  };
+  tryCall();
 }
 
 // Generate dynamic form for tool input schema
