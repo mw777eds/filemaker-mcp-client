@@ -2255,6 +2255,11 @@ function processToolsResponse(result) {
   // Determine source for debugging/merge policy: 'complete' comes from get_connection_based_tools merges
   const source = (result && result.meta && result.meta.source === 'complete') ? 'complete' : 'list';
   const nowTs = Date.now();
+
+  // New: visibility diagnostics
+  const toolsListEl = document.getElementById('tools-list');
+  const isImplPhase = (CLIENT_PHASE || '').toLowerCase() === 'implementation';
+  try { console.debug('[Tools] processToolsResponse: pre-render state', { source, isImplPhase, completeLoaded: !!window.__completeToolsLoaded, toolsListMounted: !!toolsListEl }); } catch {}
   if (source === 'complete') {
     window.__completeToolsLoaded = true;
     window.__completeToolsTs = nowTs;
@@ -2341,7 +2346,7 @@ function processToolsResponse(result) {
       // If the complete list isn't loaded yet, request it and render a placeholder to avoid showing a partial list.
       if (isImplPhase && !window.__completeToolsLoaded) {
         logMessage('Implementation phase: requesting complete connection tool list before rendering', 'info');
-        try { console.debug('[Tools] Gate: Implementation phase without complete list; requesting and deferring render', { phase: CLIENT_PHASE, __completeToolsLoaded: !!window.__completeToolsLoaded }); } catch {}
+        try { console.debug('[Tools] Gate: Implementation phase without complete list; requesting and deferring render', { phase: CLIENT_PHASE, __completeToolsLoaded: !!window.__completeToolsLoaded, toolsListMounted: !!toolsList }); } catch {}
         try { callGetToolsForComplete(); } catch (e) { logMessage(`callGetToolsForComplete error: ${e.message}`, 'error'); }
         toolsList.innerHTML = `
           <div class="tools-category">
@@ -2507,7 +2512,12 @@ function discoverTools() {
       
       // After tools/list is sent, also call get_tools to get ALL tools including disabled ones
       setTimeout(() => {
-        callGetToolsForComplete();
+        if (!window.__completeToolsLoaded && !window.__completeInFlight) {
+          try { console.debug('[Tools] discoverTools: scheduling COMPLETE fetch'); } catch {}
+          callGetToolsForComplete();
+        } else {
+          try { console.debug('[Tools] discoverTools: skipping scheduled COMPLETE (completeLoaded or inFlight)', { completeLoaded: !!window.__completeToolsLoaded, inFlight: !!window.__completeInFlight }); } catch {}
+        }
       }, 1000); // Wait 1 second for the first request to process
     } else {
       logMessage(`Unexpected response: ${text}`, "error");

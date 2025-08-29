@@ -64,10 +64,19 @@ Observed impact:
   - `mergeToolLists(basicTools, completeTools)` preserves IDs, Enabled=false, and adds missing tools.
 
 ## Current evidence and logs
-- Logs show:
-  - tools/list arrives, UI shows enabled tools.
-  - get_connection_based_tools arrives after; manual invocation reliably shows disabled tools afterward.
-  - Phase logs sometimes update after the first tools render, indicating a potential ordering issue.
+Latest run (timestamps elided):
+- Phase set early: [Phase] loadContextDetails prev=management → next=implementation (before tools traffic).
+- ensureCompleteToolsList fired immediately; get_connection_based_tools posted (inFlight=true).
+- discoverTools then posted tools/list; we intentionally skipped resetting __completeToolsLoaded due to inFlight=true.
+- tools/list payload applied: LIST dataset (count=21).
+- A second get_connection_based_tools was still posted by discoverTools (duplicate; inFlight was true).
+- COMPLETE dataset merged (count=23); applied twice (as expected when we re-process to ensure render).
+
+Implications:
+- Phase detection timing (H3) appears OK (DISPROVEN for this run).
+- Post-merge overwrite (H2) not observed; after COMPLETE, we didn’t see a LIST overwriting it (DISPROVEN for this run).
+- Race/order (H1) persists: LIST applied before COMPLETE, which matches expected behavior; UI still needs to reliably gate partial renders in Implementation until COMPLETE is ready (PARTIALLY CONFIRMED).
+- Gating signal did not appear in logs (“Gate: Implementation … deferring render”), suggesting the management-panel tools list may not have been mounted yet or an alternate render path bypassed gating (H5 remains POSSIBLE).
 
 ## Proposed plan (next steps)
 1. Guard against post-merge overwrite:
