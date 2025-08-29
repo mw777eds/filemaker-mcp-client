@@ -1432,6 +1432,7 @@ let currentSessionId = null;
 // Debugging instrumentation: timestamps for dataset provenance
 window.__toolsListTs = window.__toolsListTs || 0;     // last time a tools/list payload was applied
 window.__completeToolsTs = window.__completeToolsTs || 0; // last time a complete (get_connection_based_tools) merge was applied
+window.__completeInFlight = window.__completeInFlight || false; // true while get_connection_based_tools request is in-flight
 // Drawer-scoped session and tools (context-specific)
 let drawerSession = null; // { ctxId, id, reader, authHeader, pending: Map, sseUrl }
 let drawerTools = [];
@@ -2474,9 +2475,13 @@ function discoverTools() {
     params: {}
   };
 
-  // Reset complete tools flag until get_connection_based_tools arrives
-  window.__completeToolsLoaded = false;
-  try { console.debug('[Tools] discoverTools: sent tools/list; marked __completeToolsLoaded=false'); } catch {}
+  // Reset complete tools flag only if we don't already have or are fetching a complete dataset
+  if (!window.__completeToolsLoaded && !window.__completeInFlight) {
+    window.__completeToolsLoaded = false;
+    try { console.debug('[Tools] discoverTools: sent tools/list; marked __completeToolsLoaded=false'); } catch {}
+  } else {
+    try { console.debug('[Tools] discoverTools: skipping __completeToolsLoaded reset (completeLoaded or inFlight)', { completeLoaded: !!window.__completeToolsLoaded, inFlight: !!window.__completeInFlight }); } catch {}
+  }
   
   fetch(messagesUrl, {
     method: 'POST',
@@ -2536,7 +2541,8 @@ function callGetToolsForComplete() {
     }
   };
   
-  try { console.debug('[Tools] callGetToolsForComplete: posting request', { requestId: getToolsRequest.id, hasSession: !!sessionId }); } catch {}
+  window.__completeInFlight = true;
+  try { console.debug('[Tools] callGetToolsForComplete: posting request', { requestId: getToolsRequest.id, hasSession: !!sessionId, inFlight: true }); } catch {}
   // Track this request
   pendingToolRequests.set(getToolsRequest.id, { toolName: 'get_connection_based_tools', params: {} });
   
@@ -2566,6 +2572,8 @@ function callGetToolsForComplete() {
   })
   .catch(error => {
     logMessage(`get_connection_based_tools error: ${error.message}`, "error");
+    window.__completeInFlight = false;
+    try { console.debug('[Tools] callGetToolsForComplete: error -> clear inFlight', { error: error.message }); } catch {}
   });
 }
 
@@ -2574,7 +2582,10 @@ function callGetToolsForComplete() {
  * Useful when a context enters Implementation so inactive tools are visible without manual action.
  */
 function ensureCompleteToolsList({ retries = 20, delay = 250 } = {}) {
-  if (window.__completeToolsLoaded) return;
+  if (window.__completeToolsLoaded || window.__completeInFlight) {
+    try { console.debug('[Tools] ensureCompleteToolsList: skip (completeLoaded or inFlight)', { completeLoaded: !!window.__completeToolsLoaded, inFlight: !!window.__completeInFlight }); } catch {}
+    return;
+  }
   let attempts = 0;
   const tryCall = () => {
     if (window.__completeToolsLoaded) return;
@@ -3003,6 +3014,8 @@ function displayToolResult(toolName, result) {
               discoveredTools = mergedTools;
               window.__completeToolsLoaded = true;
               window.__completeToolsTs = Date.now();
+              window.__completeInFlight = false;
+              try { console.debug('[Tools] COMPLETE dataset merged via tool result', { count: mergedTools.length }); } catch {}
               
               // Re-process the tools display to show ALL tools including disabled ones
               processToolsResponse({ result: { tools: mergedTools }, meta: { source: 'complete' } });
