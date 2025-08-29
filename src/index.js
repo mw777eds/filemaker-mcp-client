@@ -2064,6 +2064,17 @@ document.addEventListener('DOMContentLoaded', () => {
         }
       }
     });
+    // Delegate right-click on connection tool pills in the drawer to toggle enable/disable
+    document.addEventListener('contextmenu', (e) => {
+      const pill = e.target.closest('.drawer-tools-list .tool-pill');
+      if (pill && pill.closest('#drawer-conn-tools')) {
+        const name = pill.getAttribute('data-name');
+        if (name) {
+          try { e.preventDefault(); e.stopPropagation(); } catch {}
+          try { toggleDrawerToolEnabled(e, name); } catch { try { window.toggleDrawerToolEnabled && window.toggleDrawerToolEnabled(e, name); } catch {} }
+        }
+      }
+    });
     window.__drawerClickDelegateInstalled = true;
   }
 });
@@ -3418,7 +3429,8 @@ function mergeToolLists(basicTools, completeTools) {
     const basicTool = basicToolsMap.get(toolName);
     
     // CRITICAL: Always ensure ID is preserved from completeTool
-    if (!completeTool.ID) {
+    // Warn only for non-developer (connection) tools; developer tools often lack IDs by design
+    if (!completeTool.ID && !DEVELOPER_TOOL_NAMES.includes(toolName)) {
       console.warn(`Tool ${toolName} from get_tools has no ID field:`, completeTool);
       logMessage(`WARNING: Tool ${toolName} from get_tools has no ID field`, "error");
     }
@@ -3442,7 +3454,8 @@ function mergeToolLists(basicTools, completeTools) {
       
       
       // Validate the merged tool has required fields
-      if (!mergedTool.ID) {
+      // Skip error for developer tools which may legitimately have no IDs
+      if (!mergedTool.ID && !DEVELOPER_TOOL_NAMES.includes(toolName)) {
         console.error(`Merged tool ${toolName} still has no ID:`, mergedTool);
         logMessage(`ERROR: Merged tool ${toolName} still has no ID`, "error");
       }
@@ -3482,8 +3495,8 @@ function mergeToolLists(basicTools, completeTools) {
       };
       
       
-      // Validate the standalone tool has required fields
-      if (!standaloneTool.ID) {
+      // Validate the standalone tool has required fields (ignore developer tools without IDs)
+      if (!standaloneTool.ID && !DEVELOPER_TOOL_NAMES.includes(standaloneToolName)) {
         console.error(`Standalone tool ${standaloneToolName} has no ID:`, standaloneTool);
         logMessage(`ERROR: Standalone tool ${standaloneToolName} has no ID`, "error");
       }
