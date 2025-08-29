@@ -5272,8 +5272,27 @@ async function openToolsDrawer(ctxId) {
     if (headerEl) headerEl.textContent = summary;
 
     // Establish context-scoped drawer session and load tools for this context
-    await ensureDrawerSessionForContext(ctxDetails || {}, ctxId);
-    await discoverToolsInDrawer(drawerPhase);
+    // Deployment contexts must show ONLY the tools returned by the REST API for that context.
+    if ((drawerPhase || '').toLowerCase() === 'deployment') {
+      const restTools = await fetchContextToolsViaREST(ctxId);
+      // Ensure no drawer-scoped SSE bleeds into deployment view
+      try { if (drawerSession && drawerSession.reader) await drawerSession.reader.cancel(); } catch {}
+      drawerSession = null;
+      drawerTools = Array.isArray(restTools) ? restTools : [];
+      drawerCompleteToolsLoaded = true;
+      try { logMessage(`[Drawer] Deployment context ${ctxId}: using REST tool list (count=${drawerTools.length})`, 'info'); } catch {}
+    } else {
+      const hasDrawerSession = await ensureDrawerSessionForContext(ctxDetails || {}, ctxId);
+      if (hasDrawerSession) {
+        await discoverToolsInDrawer(drawerPhase);
+      } else {
+        // Fallback to REST if no context-scoped SSE is available
+        const restTools = await fetchContextToolsViaREST(ctxId);
+        drawerTools = Array.isArray(restTools) ? restTools : [];
+        drawerCompleteToolsLoaded = true;
+        try { logMessage(`[Drawer] No context SSE; REST tool list for ${ctxId} (count=${drawerTools.length})`, 'info'); } catch {}
+      }
+    }
 
     // Render tools lists (developer vs connection)
     renderToolsListsInDrawer();
@@ -5308,13 +5327,19 @@ function renderToolsListsInDrawer() {
   const conEl = document.getElementById('drawer-conn-tools');
   if (!devEl || !conEl) return;
 
+  const phaseLower = (CLIENT_PHASE || '').toLowerCase();
+
   // Prefer the most complete dataset available for rendering drawer pills
   const globalAll = Array.isArray(discoveredTools) ? discoveredTools : [];
   const drawerAll = Array.isArray(drawerTools) ? drawerTools : [];
   let all = [];
   let sourceTag = 'fallback';
 
-  if (drawerCompleteToolsLoaded && drawerAll.length) {
+  // STRICT mode for deployment: use ONLY the drawer tools (populated via REST), no global merge
+  if (phaseLower === 'deployment') {
+    all = drawerAll;
+    sourceTag = 'deployment-strict';
+  } else if (drawerCompleteToolsLoaded && drawerAll.length) {
     all = drawerAll;
     sourceTag = 'drawer-complete';
   } else if (window.__completeToolsLoaded && globalAll.length) {
@@ -5332,11 +5357,14 @@ function renderToolsListsInDrawer() {
                             .sort((a,b) => (a.name||a.Name).localeCompare(b.name||b.Name));
   const allConnectionTools = all.filter(t => !DEVELOPER_TOOL_NAMES.includes(t.name || t.Name))
                                 .sort((a,b) => (a.name||a.Name).localeCompare(b.name||b.Name));
-  // Show ALL connection tools in Implementation, otherwise only enabled
-  const isImplPhase = (CLIENT_PHASE || '').toLowerCase() === 'implementation';
-  const connectionTools = isImplPhase ? allConnectionTools : allConnectionTools.filter(t => t.Enabled !== false);
+  // Show ALL connection tools in Implementation, and in Deployment show EXACTLY the REST result set
+  const phaseLower2 = (CLIENT_PHASE || '').toLowerCase();
+  const isImplPhase = phaseLower2 === 'implementation';
+  const connectionTools = isImplPhase
+    ? allConnectionTools
+    : (phaseLower2 === 'deployment' ? allConnectionTools : allConnectionTools.filter(t => t.Enabled !== false));
   try {
-    logMessage(`Drawer tools render: phase=${CLIENT_PHASE} src=${sourceTag} connTools=${connectionTools.length}/${allConnectionTools.length} (all/enabled)`, 'info');
+    logMessage(`Drawer tools render: phase=${CLIENT_PHASE} src=${sourceTag} connTools=${connectionTools.length}/${allConnectionTools.length} (all/enabled-or-exact)`, 'info');
   } catch {}
 
   const pill = (tool, kind) => {
@@ -5349,7 +5377,11 @@ function renderToolsListsInDrawer() {
     return `<button class="${cls}" title="${name}" data-name="${nEsc}" draggable="true" ondragstart="onToolPillDragStart(event,'${grp}','${nEsc}')" onclick="showToolInDrawer('${nEsc}')"${ctxMenu}>${name}</button>`;
   };
 
-  devEl.innerHTML = developerTools.map(t => pill(t, 'dev')).join('') || '<div class="no-tools" style="padding:6px 0;">No developer tools</div>';
+  if ((CLIENT_PHASE || '').toLowerCase() === 'deployment') {
+    devEl.innerHTML = '<div class="no-tools" style="padding:6px 0;">Developer tools are hidden in deployment</div>';
+  } else {
+    devEl.innerHTML = developerTools.map(t => pill(t, 'dev')).join('') || '<div class="no-tools" style="padding:6px 0;">No developer tools</div>';
+  }
   conEl.innerHTML = connectionTools.map(t => pill(t, 'conn')).join('') || '<div class="no-tools" style="padding:6px 0;">No connection tools</div>';
 }
 
@@ -5754,6 +5786,38 @@ async function discoverToolsInDrawer(phase = '') {
     }
   } catch {
     // ignore errors; drawerTools remains as-is
+  }
+}
+
+// REST fallback to fetch tools for a context (e.g., deployment) using global REST API
+async function fetchContextToolsViaREST(ctxId) {
+  try {
+    const payload = await apiFetch(`/ctx/${ctxId}/tool`);
+    const raw = Array.isArray(payload) ? payload : (payload && payload.Data) || [];
+    const arr = Array.isArray(raw) ? raw : [];
+    const normalized = arr.map(t => {
+      const id = t?.ID ?? t?.Id ?? t?.id ?? '';
+      const name = t?.Name ?? t?.name ?? '';
+      const desc = t?.Description ?? t?.description ?? '';
+      const title = t?.Title ?? t?.title ?? name;
+      const enabled = t?.Enabled !== false;
+      return {
+        ID: id || undefined,
+        Name: name,
+        name: name,
+        Title: title,
+        Description: desc,
+        description: desc,
+        Enabled: enabled,
+        InputSchema: t?.InputSchema || t?.inputSchema || { type: 'object', properties: {}, additionalProperties: true },
+        inputSchema: t?.InputSchema || t?.inputSchema || { type: 'object', properties: {}, additionalProperties: true }
+      };
+    });
+    try { console.debug('[Drawer] REST tools fetched', { ctxId, count: normalized.length }); } catch {}
+    return normalized;
+  } catch (e) {
+    try { logMessage(`[Drawer] Failed to fetch REST tools for ${ctxId}: ${e.message}`, 'error'); } catch {}
+    return [];
   }
 }
 
