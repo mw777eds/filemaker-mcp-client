@@ -2335,7 +2335,7 @@ function processToolsResponse(result) {
     
     // Legacy management panel rendering removed; only update global dataset and refresh drawers/overview
     try {
-      if (APP_VIEW === 'overview') { renderApp(); }
+      // Avoid re-rendering the Overview on tool payloads to prevent context list refetch loops
       const drawer = document.getElementById('tools-drawer');
       if (drawer && drawer.classList.contains('open')) { renderToolsListsInDrawer(); }
     } catch {}
