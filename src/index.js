@@ -216,8 +216,11 @@ async function renderApp() {
  * - Enable drag-and-drop between phase cells with guardrails
  */
 async function renderOverviewMatrix() {
+  const callId = trackCall('renderOverviewMatrix');
   const host = document.getElementById('content-area');
-  if (!host) return;
+  if (!host) {
+    return endCall(callId, false);
+  }
 
   // Fetch normalized list of contexts
   const ctxList = await listContexts();
@@ -339,6 +342,8 @@ async function renderOverviewMatrix() {
 
   // Draw the horizontal track and dots for each row
   drawOverviewGraphs();
+  
+  return endCall(callId, true);
 }
 
 /**
@@ -902,11 +907,23 @@ if (!window.__mcpClientFetchWrapped) {
 // Minimal Phase 2 — Context helpers
 
 function updateStatusBar() {
+  const callId = trackCall('updateStatusBar', { CLIENT_PHASE, ORG_ID, CTX_ID });
+  
   const text = `Phase: ${CLIENT_PHASE}${ORG_ID ? ' | Org: ' + ORG_ID : ''}${CTX_ID ? ' | Context: ' + CTX_ID : ''}`;
   const bottom = document.getElementById('phase-info');
   if (bottom) bottom.textContent = text;
   const top = document.getElementById('phase-indicator');
   if (top) top.textContent = text;
+  
+  enhancedLog('DEBUG', 'PHASE', 'Status bar updated', {
+    callId,
+    phase: CLIENT_PHASE,
+    orgId: ORG_ID,
+    ctxId: CTX_ID,
+    text
+  });
+  
+  return endCall(callId, true);
 }
 
 // Also reflect selection in quick-access controls
@@ -991,13 +1008,28 @@ function extractPhaseFromObject(obj) {
 }
 
 async function loadContextDetails(ctxId) {
-  if (!ctxId) return;
+  const callId = trackCall('loadContextDetails', { ctxId });
+  
+  if (!ctxId) {
+    enhancedLog('WARN', 'PHASE', 'loadContextDetails: no ctxId provided', { callId });
+    return endCall(callId, false);
+  }
+  
   try {
     const data = await apiFetch(`/ctx/${ctxId}`);
     const phase = extractPhaseFromObject(data);
     if (phase) {
       const prev = CLIENT_PHASE;
       CLIENT_PHASE = phase;
+      
+      enhancedLog('INFO', 'PHASE', 'CLIENT_PHASE updated', {
+        callId,
+        ctxId,
+        previousPhase: prev,
+        newPhase: phase,
+        source: 'loadContextDetails'
+      });
+      
       updateStatusBar();
       try { console.debug('[Phase] loadContextDetails', { ctxId, prev, next: phase }); } catch {}
       // If Implementation, proactively load the complete tool list so disabled tools are visible
@@ -2578,11 +2610,25 @@ function processToolExecutionResponse(result) {
  * - Legacy panel rendering is no-op if not present
  */
 function processToolsResponse(result) {
+  const callId = trackCall('processToolsResponse', { 
+    hasResult: !!result,
+    toolCount: (result.result?.tools || []).length,
+    source: (result && result.meta && result.meta.source === 'complete') ? 'complete' : 'list'
+  });
+  
   // Handle JSON-RPC response format
   const tools = result.result?.tools || [];
   // Determine source for debugging/merge policy: 'complete' comes from get_connection_based_tools merges
   const source = (result && result.meta && result.meta.source === 'complete') ? 'complete' : 'list';
   const nowTs = Date.now();
+  
+  enhancedLog('DEBUG', 'TOOLS', 'processToolsResponse: processing', {
+    callId,
+    source,
+    toolCount: tools.length,
+    completeLoaded: window.__completeToolsLoaded,
+    phase: CLIENT_PHASE
+  });
 
   // New: visibility diagnostics
   const toolsListEl = document.getElementById('tools-list');
@@ -2649,16 +2695,32 @@ function processToolsResponse(result) {
  * - Then calls get_connection_based_tools to enrich with IDs and disabled tools
  */
 function discoverTools() {
+  const callId = trackCall('discoverTools', { 
+    isInitialized, 
+    hasMCP_SERVER: !!MCP_SERVER, 
+    hasAUTH_TOKEN: !!AUTH_TOKEN,
+    currentSessionId: !!currentSessionId,
+    completeToolsLoaded: window.__completeToolsLoaded,
+    completeInFlight: window.__completeInFlight
+  });
+  
   if (!isInitialized || !MCP_SERVER || !AUTH_TOKEN) {
-    return;
+    enhancedLog('ERROR', 'TOOLS', 'discoverTools: Missing initialization', {
+      isInitialized, hasMCP_SERVER: !!MCP_SERVER, hasAUTH_TOKEN: !!AUTH_TOKEN
+    });
+    return endCall(callId, false);
   }
   
   if (!currentSessionId) {
+    enhancedLog('WARN', 'TOOLS', 'discoverTools: No sessionId, retrying', { 
+      retryDelay: 500,
+      callId 
+    });
     logMessage("No session ID available for tools discovery, retrying shortly…", "info");
     setTimeout(() => {
       discoverTools();
     }, 500);
-    return;
+    return endCall(callId, 'retry');
   }
   
   // First get the standard tools list (enabled tools)
@@ -2699,23 +2761,33 @@ function discoverTools() {
   })
   .then(text => {
     if (text === "Accepted") {
+      enhancedLog('INFO', 'TOOLS', 'discoverTools: tools/list accepted', { callId });
       logMessage("Tools discovery request sent, waiting for SSE response...", "info");
       
       // After tools/list is sent, also call get_tools to get ALL tools including disabled ones
       setTimeout(() => {
         if (!window.__completeToolsLoaded && !window.__completeInFlight) {
-          try { console.debug('[Tools] discoverTools: scheduling COMPLETE fetch'); } catch {}
-          callGetToolsForComplete();
+          enhancedLog('DEBUG', 'TOOLS', 'discoverTools: scheduling complete fetch', { callId });
+          try { callGetToolsForComplete(); } catch {}
         } else {
-          try { console.debug('[Tools] discoverTools: skipping scheduled COMPLETE (completeLoaded or inFlight)', { completeLoaded: !!window.__completeToolsLoaded, inFlight: !!window.__completeInFlight }); } catch {}
+          enhancedLog('DEBUG', 'TOOLS', 'discoverTools: skipping complete fetch', { 
+            callId,
+            completeLoaded: !!window.__completeToolsLoaded, 
+            inFlight: !!window.__completeInFlight 
+          });
         }
-      }, 1000); // Wait 1 second for the first request to process
+      }, 1000);
+      endCall(callId, true);
     } else {
+      enhancedLog('ERROR', 'TOOLS', 'discoverTools: unexpected response', { callId, response: text });
       logMessage(`Unexpected response: ${text}`, "error");
+      endCall(callId, false);
     }
   })
   .catch(error => {
+    enhancedLog('ERROR', 'TOOLS', 'discoverTools: request failed', { callId, error: error.message });
     logMessage(`Tools discovery error: ${error.message}`, "error");
+    endCall(callId, false);
   });
 }
 
@@ -2725,9 +2797,16 @@ function discoverTools() {
  * - Results are merged into discoveredTools via processToolExecutionResponse path
  */
 function callGetToolsForComplete() {
+  const callId = trackCall('callGetToolsForComplete', {
+    hasSessionId: !!currentSessionId,
+    completeInFlight: window.__completeInFlight,
+    completeLoaded: window.__completeToolsLoaded
+  });
+  
   if (!currentSessionId) {
+    enhancedLog('ERROR', 'TOOLS', 'callGetToolsForComplete: no sessionId', { callId });
     logMessage("No session ID available for get_tools", "error");
-    return;
+    return endCall(callId, false);
   }
   
   const sessionId = currentSessionId;
@@ -2743,6 +2822,17 @@ function callGetToolsForComplete() {
   };
   
   window.__completeInFlight = true;
+  
+  enhancedLog('INFO', 'TOOLS', 'callGetToolsForComplete: requesting complete tools', {
+    callId,
+    url: messagesUrl,
+    sessionId,
+    auth: (getAuthHeader() || '').split(' ')[0],
+    CTX_ID,
+    phase: CLIENT_PHASE,
+    requestId: getToolsRequest.id
+  });
+  
   try {
     console.debug('[Tools] callGetToolsForComplete: posting get_connection_based_tools', {
       url: messagesUrl,
@@ -5548,10 +5638,22 @@ function buildToolsDrawerIfNeeded() {
 }
 
 async function openToolsDrawer(ctxId) {
+  const callId = trackCall('openToolsDrawer', { ctxId });
+  
   try {
     buildToolsDrawerIfNeeded();
     const drawer = document.getElementById('tools-drawer');
-    if (!drawer) return;
+    if (!drawer) {
+      enhancedLog('ERROR', 'DRAWER', 'openToolsDrawer: drawer element not found', { callId });
+      return endCall(callId, false);
+    }
+    
+    enhancedLog('INFO', 'DRAWER', 'Opening tools drawer', {
+      callId,
+      ctxId,
+      currentCTX_ID: CTX_ID,
+      currentPhase: CLIENT_PHASE
+    });
     // Default height
     if (!drawer.style.height) {
       drawer.style.height = `${Math.round(window.innerHeight * 0.6)}px`;
@@ -5690,11 +5792,32 @@ function closeToolsDrawer() {
 }
 
 function renderToolsListsInDrawer() {
+  const callId = trackCall('renderToolsListsInDrawer', {
+    CLIENT_PHASE,
+    CTX_ID,
+    drawerToolsCount: (drawerTools || []).length,
+    globalToolsCount: (discoveredTools || []).length,
+    drawerCompleteLoaded: drawerCompleteToolsLoaded,
+    globalCompleteLoaded: window.__completeToolsLoaded
+  });
+  
   const devEl = document.getElementById('drawer-dev-tools');
   const conEl = document.getElementById('drawer-conn-tools');
-  if (!devEl || !conEl) return;
+  if (!devEl || !conEl) {
+    enhancedLog('ERROR', 'DRAWER', 'renderToolsListsInDrawer: missing elements', { callId });
+    return endCall(callId, false);
+  }
 
   const phaseLower = (CLIENT_PHASE || '').toLowerCase();
+  
+  enhancedLog('DEBUG', 'DRAWER', 'renderToolsListsInDrawer: starting render', {
+    callId,
+    CLIENT_PHASE,
+    phaseLower,
+    CTX_ID,
+    drawerToolsCount: (drawerTools || []).length,
+    globalToolsCount: (discoveredTools || []).length
+  });
   
   // DEBUG: Log phase information for Bug 01
   console.log('DEBUG Bug01: renderToolsListsInDrawer called', {
