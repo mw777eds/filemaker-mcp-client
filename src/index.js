@@ -45,9 +45,94 @@ function dndLog(...args) {
   if (DEBUG_DND) console.log('[DND]', ...args);
 }
 
-// Debug logging function (disabled for bug testing)
+// Enhanced Logging System for Debugging and Call Pattern Analysis
+const LOG_LEVELS = { DEBUG: 0, INFO: 1, WARN: 2, ERROR: 3 };
+const LOG_CATEGORIES = ['SSE', 'API', 'TOOLS', 'DRAWER', 'OVERVIEW', 'PHASE', 'DND', 'CALLS', 'ANALYSIS'];
+let currentLogLevel = LOG_LEVELS.DEBUG;
+let logBuffer = [];
+const MAX_LOG_ENTRIES = 1000;
+
+function enhancedLog(level, category, message, data = null) {
+  if (LOG_LEVELS[level] < currentLogLevel) return;
+  
+  const entry = {
+    timestamp: new Date().toISOString(),
+    level,
+    category,
+    message,
+    data: data ? (typeof data === 'string' ? data : JSON.stringify(data, null, 2)) : null,
+    stack: new Error().stack.split('\n').slice(2, 5).join('\n'), // Skip enhancedLog and caller
+    id: `${level}-${Date.now()}-${Math.random().toString(36).substr(2, 5)}`
+  };
+  
+  logBuffer.push(entry);
+  if (logBuffer.length > MAX_LOG_ENTRIES) {
+    logBuffer.shift();
+  }
+  
+  // Also log to console for immediate debugging
+  const consoleMethod = level === 'ERROR' ? 'error' : level === 'WARN' ? 'warn' : 'log';
+  const consoleMsg = `[${category}] ${message}`;
+  if (data) {
+    console[consoleMethod](consoleMsg, data);
+  } else {
+    console[consoleMethod](consoleMsg);
+  }
+  
+  // Update UI log (use existing logMessage for now, will enhance later)
+  try {
+    const displayMsg = data ? `${message}\n${typeof data === 'string' ? data : JSON.stringify(data, null, 2)}` : message;
+    logMessage(`[${category}] ${displayMsg}`, level.toLowerCase());
+  } catch (e) {
+    // Fallback if logMessage fails
+    console.error('Failed to update UI log:', e);
+  }
+}
+
+// Call tracking utilities
+const callTracker = new Map();
+
+function trackCall(functionName, args = {}) {
+  const callId = `${functionName}-${Date.now()}-${Math.random().toString(36).substr(2, 5)}`;
+  const stack = new Error().stack.split('\n').slice(2, 6);
+  
+  callTracker.set(callId, {
+    function: functionName,
+    args,
+    stack,
+    startTime: performance.now(),
+    children: []
+  });
+  
+  enhancedLog('DEBUG', 'CALLS', `→ ${functionName}`, {
+    callId,
+    args: Object.keys(args).length > 0 ? args : undefined,
+    calledFrom: stack[0]?.trim()
+  });
+  
+  return callId;
+}
+
+function endCall(callId, result = null) {
+  const call = callTracker.get(callId);
+  if (call) {
+    call.duration = performance.now() - call.startTime;
+    call.result = result;
+    
+    enhancedLog('DEBUG', 'CALLS', `← ${call.function}`, {
+      callId,
+      duration: `${call.duration.toFixed(2)}ms`,
+      success: result !== null && result !== false
+    });
+    
+    callTracker.delete(callId);
+  }
+  return result;
+}
+
+// Legacy debug function (now redirects to enhanced logging)
 function debugLog(message, data = null) {
-  // Disabled to reduce console noise during bug testing
+  enhancedLog('DEBUG', 'LEGACY', message, data);
 }
 
 // Helper function to get authorization header
@@ -742,28 +827,76 @@ window.onChangeBranchPhase = async (ctxId, branchId) => {
   }
 };
 
-// Global fetch logger — surface 4xx/5xx with URL and body to the Activity Log
+// Enhanced fetch wrapper with detailed logging and call tracking
 if (!window.__mcpClientFetchWrapped) {
   const __origFetch = window.fetch.bind(window);
   window.fetch = async (input, init = {}) => {
-    const method = (init?.method || 'GET').toUpperCase();
     const url = typeof input === 'string' ? input : (input && input.url) || '';
+    const method = (init?.method || 'GET').toUpperCase();
+    const callId = `${method}-${Date.now()}-${Math.random().toString(36).substr(2, 5)}`;
+    
+    // Log request start
+    enhancedLog('DEBUG', 'API', `→ ${method} ${url}`, {
+      callId,
+      headers: init?.headers ? Object.fromEntries(Object.entries(init.headers)) : undefined,
+      hasBody: !!init?.body,
+      bodyPreview: init?.body ? String(init.body).substring(0, 200) + (String(init.body).length > 200 ? '...' : '') : undefined
+    });
+    
+    const startTime = performance.now();
+    
     try {
       const res = await __origFetch(input, init);
+      const duration = performance.now() - startTime;
+      
+      // Log response
+      const logLevel = res.ok ? 'INFO' : 'WARN';
+      enhancedLog(logLevel, 'API', `← ${method} ${url} [${res.status}]`, {
+        callId,
+        status: res.status,
+        statusText: res.statusText,
+        duration: `${duration.toFixed(2)}ms`,
+        ok: res.ok,
+        contentType: res.headers.get('content-type')
+      });
+      
+      // Enhanced error logging for non-OK responses
       if (!res.ok) {
         let body = '';
-        try { body = await res.clone().text(); } catch {}
+        try { 
+          body = await res.clone().text(); 
+          enhancedLog('ERROR', 'API', `HTTP ${res.status} Error Body`, {
+            callId,
+            url,
+            method,
+            errorBody: body.substring(0, 500) + (body.length > 500 ? '...' : '')
+          });
+        } catch {}
+        
+        // Keep legacy log for UI compatibility
         logMessage(`[NET] ${method} ${url} -> HTTP ${res.status} ${body}`, 'error');
       } else if (/\/(sse|branch\/[^/]+\/sse)$/.test(url)) {
+        enhancedLog('INFO', 'SSE', `SSE connection established: ${url}`, { callId });
         logMessage(`[NET] SSE open OK: ${url}`, 'success');
       }
+      
       return res;
     } catch (e) {
+      const duration = performance.now() - startTime;
+      enhancedLog('ERROR', 'API', `✗ ${method} ${url} failed`, {
+        callId,
+        error: e.message,
+        duration: `${duration.toFixed(2)}ms`,
+        stack: e.stack?.split('\n').slice(0, 3).join('\n')
+      });
+      
+      // Keep legacy log for UI compatibility
       logMessage(`[NET] ${method} ${url} fetch error: ${e.message}`, 'error');
       throw e;
     }
   };
   window.__mcpClientFetchWrapped = true;
+  enhancedLog('INFO', 'API', 'Enhanced fetch wrapper installed', { timestamp: new Date().toISOString() });
 }
 
 // Minimal Phase 2 — Context helpers
@@ -1149,10 +1282,154 @@ function renderContextSelectOptions(selectEl, contexts, selectedId) {
   }
 }
 
+// Enhanced Logging Export and Analysis Functions
+function exportLogs(filterCategory = null, filterLevel = null) {
+  const callId = trackCall('exportLogs', { filterCategory, filterLevel });
+  
+  let filteredLogs = logBuffer;
+  if (filterCategory) {
+    filteredLogs = filteredLogs.filter(entry => entry.category === filterCategory);
+  }
+  if (filterLevel) {
+    filteredLogs = filteredLogs.filter(entry => entry.level === filterLevel);
+  }
+  
+  const logText = filteredLogs.map(entry => {
+    const dataSection = entry.data ? `\nData: ${entry.data}` : '';
+    const stackSection = entry.stack ? `\nStack: ${entry.stack}` : '';
+    return `[${entry.timestamp}] ${entry.level} ${entry.category}: ${entry.message}${dataSection}${stackSection}`;
+  }).join('\n' + '='.repeat(80) + '\n');
+  
+  const summary = `MCP Client Debug Log Export
+Generated: ${new Date().toISOString()}
+Total Entries: ${filteredLogs.length}
+Filter Category: ${filterCategory || 'All'}
+Filter Level: ${filterLevel || 'All'}
+${'='.repeat(80)}
+
+${logText}`;
+  
+  const blob = new Blob([summary], { type: 'text/plain' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `mcp-debug-${filterCategory || 'all'}-${new Date().toISOString().slice(0, 19).replace(/:/g, '-')}.txt`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+  
+  enhancedLog('INFO', 'ANALYSIS', `Exported ${filteredLogs.length} log entries`, {
+    filterCategory,
+    filterLevel,
+    filename: a.download
+  });
+  
+  return endCall(callId, true);
+}
+
+function analyzeCallPatterns() {
+  const callId = trackCall('analyzeCallPatterns');
+  
+  const apiCalls = logBuffer.filter(entry => entry.category === 'API');
+  const toolCalls = logBuffer.filter(entry => entry.category === 'TOOLS');
+  const drawerCalls = logBuffer.filter(entry => entry.category === 'DRAWER');
+  
+  // Find duplicate API calls
+  const urlCounts = {};
+  const rapidCalls = [];
+  let lastCallTime = 0;
+  
+  apiCalls.forEach(call => {
+    const urlMatch = call.message.match(/[→←] \w+ (.+?)(?:\s|$)/);
+    const url = urlMatch ? urlMatch[1] : 'unknown';
+    urlCounts[url] = (urlCounts[url] || 0) + 1;
+    
+    const callTime = new Date(call.timestamp).getTime();
+    if (callTime - lastCallTime < 100) { // Calls within 100ms
+      rapidCalls.push({
+        message: call.message,
+        timestamp: call.timestamp,
+        gap: callTime - lastCallTime
+      });
+    }
+    lastCallTime = callTime;
+  });
+  
+  const duplicateUrls = Object.entries(urlCounts)
+    .filter(([url, count]) => count > 1)
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 10); // Top 10 most called URLs
+  
+  // Analyze tool discovery patterns
+  const toolDiscoveryEvents = logBuffer.filter(entry => 
+    entry.message.includes('discoverTools') || 
+    entry.message.includes('processToolsResponse') ||
+    entry.message.includes('get_connection_based_tools')
+  );
+  
+  const analysis = {
+    summary: {
+      totalLogEntries: logBuffer.length,
+      apiCalls: apiCalls.length,
+      toolCalls: toolCalls.length,
+      drawerCalls: drawerCalls.length,
+      duplicateUrls: duplicateUrls.length,
+      rapidCalls: rapidCalls.length,
+      toolDiscoveryEvents: toolDiscoveryEvents.length
+    },
+    duplicateUrls,
+    rapidCalls: rapidCalls.slice(0, 10),
+    toolDiscoveryPattern: toolDiscoveryEvents.map(e => ({
+      timestamp: e.timestamp,
+      message: e.message,
+      level: e.level
+    }))
+  };
+  
+  enhancedLog('INFO', 'ANALYSIS', 'Call pattern analysis completed', analysis);
+  
+  // Also show in console for immediate review
+  console.group('🔍 MCP Client Call Pattern Analysis');
+  console.log('Summary:', analysis.summary);
+  console.log('Most Duplicate URLs:', analysis.duplicateUrls);
+  console.log('Rapid Fire Calls:', analysis.rapidCalls);
+  console.log('Tool Discovery Pattern:', analysis.toolDiscoveryPattern);
+  console.groupEnd();
+  
+  return endCall(callId, analysis);
+}
+
+function clearLogBuffer() {
+  const previousCount = logBuffer.length;
+  logBuffer.length = 0;
+  callTracker.clear();
+  
+  enhancedLog('INFO', 'ANALYSIS', `Log buffer cleared (${previousCount} entries removed)`);
+  showToast(`Cleared ${previousCount} log entries`, 'info', 2000);
+}
+
+function setLogLevel(level) {
+  const oldLevel = Object.keys(LOG_LEVELS).find(key => LOG_LEVELS[key] === currentLogLevel);
+  currentLogLevel = LOG_LEVELS[level] || LOG_LEVELS.DEBUG;
+  
+  enhancedLog('INFO', 'ANALYSIS', `Log level changed from ${oldLevel} to ${level}`);
+  showToast(`Log level: ${level}`, 'info', 1500);
+}
+
 // Expose helpers
 window.updateStatusBar = updateStatusBar;
 window.listContexts = listContexts;
 window.selectContext = selectContext;
+
+// Expose enhanced logging functions
+window.enhancedLog = enhancedLog;
+window.trackCall = trackCall;
+window.endCall = endCall;
+window.exportLogs = exportLogs;
+window.analyzeCallPatterns = analyzeCallPatterns;
+window.clearLogBuffer = clearLogBuffer;
+window.setLogLevel = setLogLevel;
 
 // Branches data structures and functions
 let branchesById = new Map();
@@ -5074,8 +5351,18 @@ function buildToolsDrawerIfNeeded() {
     </div>
     <div class="drawer-header">
       <div class="ctx-summary" id="tools-drawer-summary">No Context Selected</div>
-      <button class="secondary" style="width:auto" onclick="getFMTools()">Get FM Tools</button>
-      <button class="secondary" style="width:auto" onclick="closeToolsDrawer()">Close</button>
+      <div class="drawer-controls">
+        <select id="log-level-select" onchange="setLogLevel(this.value)" style="width:auto;font-size:11px;padding:4px 6px;margin-right:4px;" title="Log Level">
+          <option value="DEBUG">Debug</option>
+          <option value="INFO">Info</option>
+          <option value="WARN">Warn</option>
+          <option value="ERROR">Error</option>
+        </select>
+        <button class="secondary" style="width:auto;font-size:11px;padding:4px 8px;" onclick="analyzeCallPatterns()" title="Analyze Call Patterns">Analyze</button>
+        <button class="secondary" style="width:auto;font-size:11px;padding:4px 8px;" onclick="exportLogs()" title="Export Debug Logs">Export</button>
+        <button class="secondary" style="width:auto" onclick="getFMTools()">Get FM Tools</button>
+        <button class="secondary" style="width:auto" onclick="closeToolsDrawer()">Close</button>
+      </div>
     </div>
     <div class="drawer-content">
       <div class="drawer-top">

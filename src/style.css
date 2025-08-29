@@ -1945,6 +1945,20 @@ button.secondary:hover {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  flex: 1;
+}
+.drawer-controls {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+.drawer-controls select {
+  min-width: 0;
+  margin: 0;
+}
+.drawer-controls button {
+  margin: 0;
 }
 .drawer-content {
   flex: 1;

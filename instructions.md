@@ -389,13 +389,86 @@ Deliverables
 
 ⸻
 
+Phase 3: Enhanced Debugging and Call Pattern Analysis
+
+Goal
+Implement comprehensive text-based logging to identify redundant API calls, inconsistent refresh patterns, and performance bottlenecks in the MCP client.
+
+Current Issues Identified
+- Too many redundant calls during tool discovery and refresh cycles
+- Inconsistent UI refresh behavior (tools not appearing/disappearing correctly)
+- Race conditions between global and drawer-scoped tool loading
+- Unclear call chains and state change triggers
+- Performance issues from excessive network requests
+
+Enhanced Logging System Components
+
+1. Multi-Level Logging Infrastructure
+- Log levels: DEBUG, INFO, WARN, ERROR with configurable filtering
+- Categories: SSE, API, TOOLS, DRAWER, OVERVIEW, PHASE, DND for organized tracking
+- Persistent log buffer (1000 entries) with overflow management
+- Real-time console output + UI log display
+- Stack trace capture for call origin tracking
+
+2. Network Call Interception
+- Wrap all fetch() calls with detailed request/response logging
+- Track call duration, status codes, and error conditions
+- Assign unique call IDs for correlation across async operations
+- Log request headers, body content, and response data
+- Identify duplicate/redundant API calls automatically
+
+3. Function Call Tracking
+- Instrument key functions (discoverTools, processToolsResponse, renderApp, etc.)
+- Track call chains and nested function invocations
+- Measure execution time and performance bottlenecks
+- Log function arguments and return values
+- Detect rapid-fire or recursive calling patterns
+
+4. State Change Monitoring
+- Log all CLIENT_PHASE transitions with source attribution
+- Track CTX_ID changes and context selection events
+- Monitor drawerSession lifecycle and tool list updates
+- Log UI refresh triggers and their outcomes
+- Track drag-and-drop state changes and phase transitions
+
+5. Tool Discovery Analysis
+- Detailed logging of tools/list vs get_connection_based_tools flows
+- Track merge operations between basic and complete tool datasets
+- Monitor __completeToolsLoaded and __completeInFlight flags
+- Log tool enable/disable operations and their propagation
+- Identify when tools appear/disappear unexpectedly
+
+6. Export and Analysis Tools
+- Export logs as downloadable text files with timestamps
+- Analyze call patterns to identify redundant operations
+- Generate reports on API call frequency and timing
+- Detect performance bottlenecks and slow operations
+- Provide call chain visualization for debugging
+
+Implementation Plan
+- Phase 3.1: Enhanced logging infrastructure and network interception
+- Phase 3.2: Function call tracking and state change monitoring  
+- Phase 3.3: Tool discovery analysis and UI refresh debugging
+- Phase 3.4: Export tools and automated pattern analysis
+- Phase 3.5: Performance optimization based on findings
+
+UI Integration
+- Add logging controls to drawer header (log level, export, analyze, clear)
+- Real-time log filtering by category and level
+- Expandable log entries with full context data
+- Performance metrics dashboard
+- Call pattern visualization
+
+Expected Outcomes
+- Identify and eliminate redundant API calls
+- Fix inconsistent tool refresh behavior
+- Optimize tool discovery and loading performance
+- Improve state synchronization between global and drawer contexts
+- Provide actionable debugging data for future development
+
+⸻
+
 Optional Improvements
-- Enhance error payload details (include correlation IDs, timings).
-- Expand UI-based logging (filters, export).
-- Document JSON payloads and responses explicitly with sample schemas.
-- Persist selected Context/Branch across sessions (e.g., via FileMaker or localStorage).
-- Add Context deletion and optional Context SSE viewer.
-- Provide REST-based Tool CRUD as an advanced alternative to JSON-RPC when appropriate.
 - Enhance error payload details (include correlation IDs, timings).
 - Expand UI-based logging (filters, export).
 - Document JSON payloads and responses explicitly with sample schemas.
