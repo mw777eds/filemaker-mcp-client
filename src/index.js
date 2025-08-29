@@ -5323,15 +5323,32 @@ async function openToolsDrawer(ctxId) {
       drawerCompleteToolsLoaded = true;
       try { logMessage(`[Drawer] Deployment context ${ctxId}: using REST tool list (count=${drawerTools.length})`, 'info'); } catch {}
     } else {
+      // For non-deployment contexts (implementation, evaluation, maintenance), prefer context-scoped SSE
       const hasDrawerSession = await ensureDrawerSessionForContext(ctxDetails || {}, ctxId);
+      console.log('DEBUG Bug01: ensureDrawerSessionForContext result', {
+        hasDrawerSession,
+        ctxId,
+        phase: drawerPhase,
+        hasTransportSSE: !!(ctxDetails && (ctxDetails.Transports?.SSE || ctxDetails.transports?.sse)),
+        hasStaticToken: !!(ctxDetails && (ctxDetails.StaticToken || ctxDetails.staticToken))
+      });
+      
       if (hasDrawerSession) {
         await discoverToolsInDrawer(drawerPhase);
+        try { logMessage(`[Drawer] ${drawerPhase} context ${ctxId}: using context-scoped SSE (count=${drawerTools.length})`, 'info'); } catch {}
       } else {
-        // Fallback to REST if no context-scoped SSE is available
-        const restTools = await fetchContextToolsViaREST(ctxId);
-        drawerTools = Array.isArray(restTools) ? restTools : [];
-        drawerCompleteToolsLoaded = true;
-        try { logMessage(`[Drawer] No context SSE; REST tool list for ${ctxId} (count=${drawerTools.length})`, 'info'); } catch {}
+        // For implementation contexts without context-scoped SSE, use global tools instead of REST
+        if ((drawerPhase || '').toLowerCase() === 'implementation') {
+          drawerTools = Array.isArray(discoveredTools) ? discoveredTools : [];
+          drawerCompleteToolsLoaded = window.__completeToolsLoaded || false;
+          try { logMessage(`[Drawer] Implementation context ${ctxId}: using global tools (count=${drawerTools.length})`, 'info'); } catch {}
+        } else {
+          // Fallback to REST for other non-deployment contexts
+          const restTools = await fetchContextToolsViaREST(ctxId);
+          drawerTools = Array.isArray(restTools) ? restTools : [];
+          drawerCompleteToolsLoaded = true;
+          try { logMessage(`[Drawer] No context SSE; REST tool list for ${ctxId} (count=${drawerTools.length})`, 'info'); } catch {}
+        }
       }
     }
 

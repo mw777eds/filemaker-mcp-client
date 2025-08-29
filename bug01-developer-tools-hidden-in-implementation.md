@@ -13,23 +13,28 @@ The drawer only shows connection tools, not developer tools, despite the context
 
 1. **Hypothesis**: The CLIENT_PHASE global variable is being set incorrectly or not updated properly when switching contexts
    - **Null Hypothesis**: CLIENT_PHASE accurately reflects the actual context phase from the server
-   - **Status**: TESTING
-   - **Evidence**: Need to add logging to verify CLIENT_PHASE value during drawer rendering
+   - **Status**: DISPROVEN
+   - **Evidence**: Console logs show CLIENT_PHASE is correctly set to "implementation". The issue is elsewhere.
 
 2. **Hypothesis**: There's a race condition between context loading and drawer rendering where phase detection happens before context details are fully loaded
    - **Null Hypothesis**: Phase detection and drawer rendering happen in the correct sequence with complete data
-   - **Status**: UNTESTED
-   - **Evidence**: [To be gathered]
+   - **Status**: DISPROVEN
+   - **Evidence**: Console logs show proper sequence: context details loaded, phase set to implementation, then drawer opened.
 
 3. **Hypothesis**: The extractPhaseFromObject function is not correctly parsing the phase from the context details response
    - **Null Hypothesis**: extractPhaseFromObject correctly identifies the phase from server responses
-   - **Status**: UNTESTED
-   - **Evidence**: [To be gathered]
+   - **Status**: DISPROVEN
+   - **Evidence**: Console logs show phase correctly extracted as "implementation".
 
 4. **Hypothesis**: Multiple parts of the code are updating CLIENT_PHASE simultaneously, causing the wrong phase to be set during drawer rendering
    - **Null Hypothesis**: CLIENT_PHASE is only updated by the intended code paths and maintains consistency
-   - **Status**: UNTESTED
-   - **Evidence**: [To be gathered]
+   - **Status**: DISPROVEN
+   - **Evidence**: Console logs show CLIENT_PHASE remains consistently "implementation".
+
+5. **Hypothesis**: The drawer is incorrectly using REST tools for implementation contexts instead of context-scoped SSE sessions
+   - **Null Hypothesis**: The drawer correctly uses context-scoped SSE for implementation contexts and only uses REST for deployment contexts
+   - **Status**: CONFIRMED
+   - **Evidence**: Console logs show "[Drawer] REST tools fetched" for an implementation context (8bw672z5c51bn), when it should be using context-scoped SSE session. The openToolsDrawer function has incorrect logic that treats implementation contexts like deployment contexts for tool fetching.
 
 ## Additional Notes
 The issue specifically affects the renderToolsListsInDrawer() function which checks `(CLIENT_PHASE || '').toLowerCase() === 'deployment'` to decide whether to hide developer tools. The logic is correct for deployment phase, but something is causing implementation phase contexts to be treated as deployment.
