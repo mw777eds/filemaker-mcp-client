@@ -2301,8 +2301,8 @@ function processToolsResponse(result) {
       toolsHTML += `</div>`;
     }
     
-    if (connectionTools.length > 0) {
-      const isImplPhase = (CLIENT_PHASE || '').toLowerCase() === 'implementation';
+    const isImplPhase = (CLIENT_PHASE || '').toLowerCase() === 'implementation';
+    if (isImplPhase || connectionTools.length > 0) {
 
       // In Implementation phase we MUST show ALL connection tools (incl. disabled).
       // If the complete list isn't loaded yet, request it and render a placeholder to avoid showing a partial list.
