@@ -1427,6 +1427,10 @@ window.loadAndShowContextDetails = loadAndShowContextDetails;
 let discoveredTools = [];
 let fmToolsData = []; // Store FileMaker tools data
 let currentSessionId = null;
+
+// Debugging instrumentation: timestamps for dataset provenance
+window.__toolsListTs = window.__toolsListTs || 0;     // last time a tools/list payload was applied
+window.__completeToolsTs = window.__completeToolsTs || 0; // last time a complete (get_connection_based_tools) merge was applied
 // Drawer-scoped session and tools (context-specific)
 let drawerSession = null; // { ctxId, id, reader, authHeader, pending: Map, sseUrl }
 let drawerTools = [];
@@ -2244,9 +2248,27 @@ function processToolExecutionResponse(result) {
 function processToolsResponse(result) {
   // Handle JSON-RPC response format
   const tools = result.result?.tools || [];
-  
+  // Determine source for debugging/merge policy: 'complete' comes from get_connection_based_tools merges
+  const source = (result && result.meta && result.meta.source === 'complete') ? 'complete' : 'list';
+  const nowTs = Date.now();
+  if (source === 'complete') {
+    window.__completeToolsLoaded = true;
+    window.__completeToolsTs = nowTs;
+  } else {
+    window.__toolsListTs = nowTs;
+  }
+
   if (tools && Array.isArray(tools) && tools.length > 0) {
-    discoveredTools = tools; // Store tools globally
+    // If a basic list arrives after we have a complete dataset, merge instead of overwriting
+    if (source === 'list' && window.__completeToolsLoaded) {
+      discoveredTools = mergeToolLists(tools, discoveredTools || []);
+      try {
+        logMessage(`processToolsResponse: merged basic tools/list into complete set (after completeTs=${window.__completeToolsTs}, listTs=${window.__toolsListTs})`, 'info');
+      } catch {}
+    } else {
+      // Initial list or authoritative complete dataset
+      discoveredTools = tools; // Store tools globally
+    }
     
     // Separate developer tools from connection tools
     const developerTools = tools.filter(tool => DEVELOPER_TOOL_NAMES.includes(tool.name))
@@ -2967,13 +2989,14 @@ function displayToolResult(toolName, result) {
               const mergedTools = mergeToolLists(discoveredTools, parsedContent);
               discoveredTools = mergedTools;
               window.__completeToolsLoaded = true;
+              window.__completeToolsTs = Date.now();
               
               // Re-process the tools display to show ALL tools including disabled ones
-              processToolsResponse({ result: { tools: mergedTools } });
+              processToolsResponse({ result: { tools: mergedTools }, meta: { source: 'complete' } });
               
               // Force update the left panel with the merged tools that include IDs
               setTimeout(() => {
-                processToolsResponse({ result: { tools: mergedTools } });
+                processToolsResponse({ result: { tools: mergedTools }, meta: { source: 'complete' } });
               }, 100);
               
               // Check for orphaned tools (tools that exist but have no parent connection)
