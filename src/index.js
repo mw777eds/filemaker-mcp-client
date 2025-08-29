@@ -3319,7 +3319,7 @@ function executeTool(event, toolName) {
   callTool(toolName, params);
 }
 
-function executeToolInDrawer(event, toolName) {
+async function executeToolInDrawer(event, toolName) {
   event.preventDefault();
 
   // Gather form data
@@ -3383,31 +3383,46 @@ function executeToolInDrawer(event, toolName) {
     }
   }
 
-  // Route via drawer session when available; otherwise fall back to global execution
-  if (drawerSession && drawerSession.id) {
-    enhancedLog('INFO', 'TOOLS', 'Executing tool in drawer context', {
-      toolName,
-      ctxId: drawerSession.ctxId,
-      route: 'drawer',
-      hasSchema: !!(tool.inputSchema || tool.InputSchema)
-    });
-    callDrawerTool(toolName, params)
-      .then(result => {
-        // Render result into the same inspector container (#tool-result inside drawer-inspector)
-        displayToolResult(toolName, result);
-        showToast(`${toolName} executed (drawer)`, "success");
-      })
-      .catch(error => {
-        logMessage(`Drawer tool execution failed: ${error.message || error}`, "error");
-        showToast(`Drawer tool failed: ${error.message || error}`, "error");
+  // Auth routing policy:
+  // - Use Static token ONLY when context is in deployment AND executing a connection tool (non-developer).
+  // - All other cases must use the global Bearer session (callTool) and/or REST.
+  const phaseLower = (CLIENT_PHASE || '').toLowerCase();
+  const isConnectionTool = !DEVELOPER_TOOL_NAMES.includes(tool.name || tool.Name);
+
+  if (phaseLower === 'deployment' && isConnectionTool) {
+    // Ensure a drawer session exists for deployment; open on-demand using Static
+    if ((!drawerSession || !drawerSession.id || drawerSession.ctxId !== String(CTX_ID)) && CTX_ID) {
+      try {
+        const details = await apiFetch(`/ctx/${CTX_ID}`);
+        await ensureDrawerSessionForContext(details || {}, CTX_ID);
+      } catch (e) {
+        enhancedLog('WARN', 'TOOLS', 'Failed to ensure drawer session; falling back to Bearer', { error: e.message });
+      }
+    }
+    if (drawerSession && drawerSession.id) {
+      enhancedLog('INFO', 'TOOLS', 'Executing tool in drawer context (Static, deployment)', {
+        toolName,
+        ctxId: drawerSession.ctxId,
+        route: 'drawer-static',
+        hasSchema: !!(tool.inputSchema || tool.InputSchema)
       });
-  } else {
-    enhancedLog('WARN', 'TOOLS', 'Drawer execution fallback to global (no drawer session)', {
-      toolName,
-      route: 'global-fallback'
-    });
-    callTool(toolName, params);
+      callDrawerTool(toolName, params)
+        .then(result => {
+          // Render result into the same inspector container (#tool-result inside drawer-inspector)
+          displayToolResult(toolName, result);
+          showToast(`${toolName} executed (deployment)`, "success");
+        })
+        .catch(error => {
+          logMessage(`Drawer tool execution failed: ${error.message || error}`, "error");
+          showToast(`Drawer tool failed: ${error.message || error}`, "error");
+        });
+      return;
+    }
   }
+
+  // Default route: global Bearer
+  enhancedLog('INFO', 'TOOLS', 'Executing tool via global session (Bearer)', { toolName, route: 'global-bearer' });
+  callTool(toolName, params);
 }
 
  // Call a tool via JSON-RPC
@@ -5943,52 +5958,15 @@ async function openToolsDrawer(ctxId) {
       drawerCompleteToolsLoaded = true;
       try { logMessage(`[Drawer] Deployment context ${ctxId}: using REST tool list (count=${drawerTools.length})`, 'info'); } catch {}
     } else {
-      // For non-deployment contexts (implementation, evaluation, maintenance), prefer context-scoped SSE
-      const hasDrawerSession = await ensureDrawerSessionForContext(ctxDetails || {}, ctxId);
-      console.log('DEBUG Bug01: ensureDrawerSessionForContext result', {
-        hasDrawerSession,
-        ctxId,
-        phase: drawerPhase,
-        hasTransportSSE: !!(ctxDetails && (ctxDetails.Transports?.SSE || ctxDetails.transports?.sse)),
-        hasStaticToken: !!(ctxDetails && (ctxDetails.StaticToken || ctxDetails.staticToken))
-      });
-      
-      if (hasDrawerSession) {
-        await discoverToolsInDrawer(drawerPhase);
-        try { logMessage(`[Drawer] ${drawerPhase} context ${ctxId}: using context-scoped SSE (count=${drawerTools.length})`, 'info'); } catch {}
-      } else {
-        // For implementation contexts without context-scoped SSE, use global tools instead of REST
-        if ((drawerPhase || '').toLowerCase() === 'implementation') {
-          // Ensure we have global tools loaded
-          if (!discoveredTools || discoveredTools.length === 0) {
-            try { 
-              console.log('DEBUG Bug01: No global tools available, triggering discovery');
-              discoverTools(); 
-              // Wait briefly for tools to load
-              await new Promise(resolve => setTimeout(resolve, 1000));
-            } catch {}
-          }
-          drawerTools = Array.isArray(discoveredTools) ? [...discoveredTools] : [];
-          drawerCompleteToolsLoaded = window.__completeToolsLoaded || false;
-          console.log('DEBUG Bug01: Using global tools for implementation context', {
-            globalToolsCount: discoveredTools.length,
-            drawerToolsCount: drawerTools.length,
-            completeLoaded: drawerCompleteToolsLoaded
-          });
-          try { logMessage(`[Drawer] Implementation context ${ctxId}: using global tools (count=${drawerTools.length})`, 'info'); } catch {}
-        } else if ((drawerPhase || '').toLowerCase() === 'evaluation' || (drawerPhase || '').toLowerCase() === 'maintenance') {
-          // For evaluation and maintenance contexts, also prefer global tools over REST
-          drawerTools = Array.isArray(discoveredTools) ? [...discoveredTools] : [];
-          drawerCompleteToolsLoaded = window.__completeToolsLoaded || false;
-          try { logMessage(`[Drawer] ${drawerPhase} context ${ctxId}: using global tools (count=${drawerTools.length})`, 'info'); } catch {}
-        } else {
-          // Fallback to REST for unknown phases only
-          const restTools = await fetchContextToolsViaREST(ctxId);
-          drawerTools = Array.isArray(restTools) ? restTools : [];
-          drawerCompleteToolsLoaded = true;
-          try { logMessage(`[Drawer] No context SSE; REST tool list for ${ctxId} (count=${drawerTools.length})`, 'info'); } catch {}
-        }
+      // Non-deployment (implementation/evaluation/maintenance): ALWAYS use Bearer/global session and dataset
+      // Ensure global tools are loaded
+      if (!discoveredTools || discoveredTools.length === 0) {
+        try { discoverTools(); await new Promise(r => setTimeout(r, 800)); } catch {}
       }
+      drawerSession = null; // Do not open Static sessions outside deployment
+      drawerTools = Array.isArray(discoveredTools) ? [...discoveredTools] : [];
+      drawerCompleteToolsLoaded = !!window.__completeToolsLoaded;
+      try { logMessage(`[Drawer] ${drawerPhase} context ${ctxId}: using global (Bearer) tools (count=${drawerTools.length})`, 'info'); } catch {}
     }
 
     // Render tools lists (developer vs connection)
@@ -6395,6 +6373,12 @@ async function toggleDrawerToolEnabled(event, toolName) {
  * - All drawer tool lists and executions use this isolated session
  */
 async function ensureDrawerSessionForContext(ctxDetails, ctxId) {
+  // Only establish a Static (context-scoped) SSE in DEPLOYMENT phase per auth policy.
+  const phaseLower = (extractPhaseFromObject(ctxDetails) || '').toLowerCase();
+  if (phaseLower !== 'deployment') {
+    drawerSession = null;
+    return false;
+  }
   const ssePath = (ctxDetails && (ctxDetails.Transports?.SSE || ctxDetails.transports?.sse)) || '';
   const token = (ctxDetails && (ctxDetails.StaticToken || ctxDetails.staticToken)) || '';
   if (!ssePath || !token) {
@@ -6557,6 +6541,11 @@ function callDrawerTool(toolName, args = {}) {
 }
 
 async function discoverToolsInDrawer(phase = '') {
+  const p = (phase || '').toLowerCase();
+  if (p && p !== 'deployment') { 
+    // Only fetch via drawer session in deployment per auth policy
+    return; 
+  }
   if (!drawerSession || !drawerSession.id) {
     // No drawer session; keep existing drawerTools (e.g., REST-populated for deployment)
     return;

@@ -525,3 +525,39 @@ Update — Phase 3.4 Drawer Tool Execution Routing
   - No more empty results from get_connection_based_tools when invoked from the drawer for a branch/context that clearly has tools.
   - REST parity: drawer-executed tools now align with /ctx/{ctxId}/tool responses for that context.
 
+⸻
+
+Update — Critical Auth Routing Policy (Prominent)
+
+- Policy
+  - Always use the Bearer token (global session) for:
+    - All tools in implementation, evaluation, and maintenance phases.
+    - All developer tools (e.g., tools/list, get_connection_based_tools, update_connection_based_tool) in any phase.
+    - REST endpoints (/ctx, /branch, /tool).
+  - Use the Static token only when BOTH conditions are true:
+    - The context is in deployment phase, AND
+    - You are executing a connection tool (non-developer, e.g., table/script-backed tool) that should run in the deployed context.
+
+- Client behavior changes
+  - The Tools Drawer no longer opens a Static drawer session for non-deployment contexts; it uses the global Bearer session and dataset.
+  - Drawer tool execution routes:
+    - Deployment + connection tool → Static (drawer) session.
+    - Otherwise → Bearer (global) session.
+  - discoverToolsInDrawer now only runs for deployment (Static); non-deployment discovery continues via global Bearer.
+
+- Testing checklist
+  1) Implementation/Evaluation:
+     - Open drawer, run get_connection_based_tools (should use Bearer).
+     - Confirm connection tools appear (global merged list) and can be edited via update_connection_based_tool (Bearer).
+  2) Deployment:
+     - Open drawer, verify developer tools are hidden and REST /ctx/{ctxId}/tool matches displayed list.
+     - Execute a connection tool: verify POST /messages uses Authorization: Static and drawer sessionId.
+     - Execute a developer tool (if surfaced intentionally): verify it uses Bearer (global).
+  3) Negative:
+     - Ensure no Static SSE is established in non-deployment phases.
+     - Verify no drawer tool execution uses Static outside deployment.
+
+- Why this matters
+  - Prevents session/auth mismatches that caused empty results or “invalid token” errors.
+  - Aligns execution context strictly with server rules: Static is a deployment-only transport for deployed connection tools; Bearer remains the default everywhere else.
+
