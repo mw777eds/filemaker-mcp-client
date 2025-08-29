@@ -1,0 +1,1053 @@
+MCP Client Debug Log Export
+Generated: 2025-08-29T19:43:06.300Z
+Total Entries: 98
+Filter Category: All
+Filter Level: All
+================================================================================
+
+[2025-08-29T19:42:34.439Z] INFO API: Enhanced fetch wrapper installed
+Data: {
+  "timestamp": "2025-08-29T19:42:34.439Z"
+}
+================================================================================
+[2025-08-29T19:42:35.405Z] DEBUG CALLS: → renderOverviewMatrix
+Data: {
+  "callId": "renderOverviewMatrix-1756496555405-0b43z",
+  "calledFrom": "renderOverviewMatrix@http://localhost:1234/src/index.js:270:37"
+}
+Stack: @http://localhost:1234/src/index.js:271:27
+renderOverviewMatrix@http://localhost:1234/src/index.js:270:37
+@http://localhost:1234/src/index.js:253:33
+================================================================================
+[2025-08-29T19:42:35.405Z] DEBUG OVERVIEW: render start
+Stack: renderOverviewMatrix@http://localhost:1234/src/index.js:270:37
+@http://localhost:1234/src/index.js:253:33
+renderApp@http://localhost:1234/src/index.js:250:26
+================================================================================
+[2025-08-29T19:42:35.405Z] DEBUG API: → GET https://mcp.connect.claris.com/ctx
+Data: {
+  "callId": "GET-1756496555405-ez8tp",
+  "headers": {
+    "Authorization": "Bearer eyJhbGciOiJSUzI1NiIsImtpZCI6IjJSMHV3NnBIZEVDZzlHQ0pTc0dCVncrSnJuWlJZNjEyeVlJVjhCbTFpc2siLCJ0eXAiOiJKV1QifQ.eyJhdF9oYXNoIjoiJTJCbXFvTk1xZWVuYXl0JTJCSE5EQWU5IiwiYXVkIjpbIjQzMmhib2tmcTltZ2Jzc2MzdHQ5NWs0NW51Il0sImN1c3RvbTptYWcudXNlcklkIjo2OTgsImVtYWlsIjoibWljaGFlbC53YWxsYWNlQGVtcG93ZXJlZGRzLmNvbSIsImV4cCI6MTc1NjQ5NzIyNywiaWF0IjoxNzU2NDkzNjI3LCJpc3MiOiJjbGFyaXMuY29tIiwibm9uY2UiOiJCSk5NMlJKcDNnc1FqdnZ2NGdUWnRBJTNEJTNEIiwic3ViIjoiMzg3YzkwNzgtMmFiZS00ZWUzLTk5MTAtZjdkOTI3YWU4ODE5IiwidG9rZW5fdXNlIjoiaWQifQ.k1Sgi8FL-vjx-j8kFrmU1DHuM2yCQrUym9wn5-6kB1Mb1uthQvd9E9_NJYJJMODwmHAVW2DymgmulXmr2HeKud536SmNZjZ0LcVIx6IDPhHYcxH3phdLxsykNffp3Wi1Uc372AthIFUBXIxyc0gfVhcpQGvRvd3ec13LjoD_pr188gN2HT1wvW1Ysgrt9O9Va_2hTHMUIpa-8hgYh8HfIz6CRg-caNvhU8jd3mCzVbU01qF0d7ImLMWXWLuGP0lqqVbeBRHqTCEBewTRSTWwulU6JjbrK0RTxmNop56-Uuvzy75U3NSy57HnWyPxzDJ0eNbwC7ybzkLwgj5GIXXlDJMc0Gj-iUjaTet0uIhaM0o5put0EfOOEJtra1v9CFgm48La9wIv6tyEdeULb0yRjMz5f44elKM8uhCmxzuWmljBEYwiN4ScYBmtZrayzYM9t4NGgh44-5uNsmAqY0l1MgAjlzhqHGKKJBh3XKTYUuk7Ps3japjYzz0glwzGQns5VXiImorZLDhD3nBk5o2Y0wihwQsGpJ5g9ZIj5mCzW6W_5ETHrhL6uUuwZ41FsdBDkY2JVmFJgQ5gKoFIovTF9Mu-BLW8_biTaEPzFHYMmpFFofBkCrtWDnqWWjQ25mrOcDKY3qGuZFfJzzdkxExN3g3oMDraSUkU-VZG_s7KNtY\r"
+  },
+  "hasBody": false
+}
+Stack: @http://localhost:1234/src/index.js:904:27
+@http://localhost:1234/src/index.js:193:33
+@http://localhost:1234/src/index.js:192:26
+================================================================================
+[2025-08-29T19:42:35.406Z] DEBUG CALLS: → updateStatusBar
+Data: {
+  "callId": "updateStatusBar-1756496555406-dy40f",
+  "args": {
+    "CLIENT_PHASE": "management",
+    "ORG_ID": "1252",
+    "CTX_ID": null
+  },
+  "calledFrom": "updateContextUIIndicators@http://localhost:1234/src/index.js:997:18"
+}
+Stack: updateStatusBar@http://localhost:1234/src/index.js:976:27
+updateContextUIIndicators@http://localhost:1234/src/index.js:997:18
+initializeUI@http://localhost:1234/src/index.js:1975:30
+================================================================================
+[2025-08-29T19:42:35.406Z] DEBUG PHASE: Status bar updated
+Data: {
+  "callId": "updateStatusBar-1756496555406-dy40f",
+  "phase": "management",
+  "orgId": "1252",
+  "ctxId": null,
+  "text": "Phase: management | Org: 1252"
+}
+Stack: updateContextUIIndicators@http://localhost:1234/src/index.js:997:18
+initializeUI@http://localhost:1234/src/index.js:1975:30
+@http://localhost:1234/src/index.js:1945:17
+================================================================================
+[2025-08-29T19:42:35.406Z] DEBUG CALLS: ← updateStatusBar
+Data: {
+  "callId": "updateStatusBar-1756496555406-dy40f",
+  "duration": "1.00ms",
+  "success": true
+}
+Stack: updateContextUIIndicators@http://localhost:1234/src/index.js:997:18
+initializeUI@http://localhost:1234/src/index.js:1975:30
+@http://localhost:1234/src/index.js:1945:17
+================================================================================
+[2025-08-29T19:42:35.406Z] DEBUG API: DEDUP PENDING GET /ctx
+Stack: apiFetch@http://localhost:1234/src/index.js:159:25
+@http://localhost:1234/src/index.js:1139:32
+autoSelectImplementationContext@http://localhost:1234/src/index.js:1136:48
+================================================================================
+[2025-08-29T19:42:35.407Z] DEBUG API: → GET https://mcp.connect.claris.com/sse
+Data: {
+  "callId": "GET-1756496555407-b7iec",
+  "headers": {
+    "Accept": "text/event-stream",
+    "Cache-Control": "no-cache",
+    "Authorization": "Bearer eyJhbGciOiJSUzI1NiIsImtpZCI6IjJSMHV3NnBIZEVDZzlHQ0pTc0dCVncrSnJuWlJZNjEyeVlJVjhCbTFpc2siLCJ0eXAiOiJKV1QifQ.eyJhdF9oYXNoIjoiJTJCbXFvTk1xZWVuYXl0JTJCSE5EQWU5IiwiYXVkIjpbIjQzMmhib2tmcTltZ2Jzc2MzdHQ5NWs0NW51Il0sImN1c3RvbTptYWcudXNlcklkIjo2OTgsImVtYWlsIjoibWljaGFlbC53YWxsYWNlQGVtcG93ZXJlZGRzLmNvbSIsImV4cCI6MTc1NjQ5NzIyNywiaWF0IjoxNzU2NDkzNjI3LCJpc3MiOiJjbGFyaXMuY29tIiwibm9uY2UiOiJCSk5NMlJKcDNnc1FqdnZ2NGdUWnRBJTNEJTNEIiwic3ViIjoiMzg3YzkwNzgtMmFiZS00ZWUzLTk5MTAtZjdkOTI3YWU4ODE5IiwidG9rZW5fdXNlIjoiaWQifQ.k1Sgi8FL-vjx-j8kFrmU1DHuM2yCQrUym9wn5-6kB1Mb1uthQvd9E9_NJYJJMODwmHAVW2DymgmulXmr2HeKud536SmNZjZ0LcVIx6IDPhHYcxH3phdLxsykNffp3Wi1Uc372AthIFUBXIxyc0gfVhcpQGvRvd3ec13LjoD_pr188gN2HT1wvW1Ysgrt9O9Va_2hTHMUIpa-8hgYh8HfIz6CRg-caNvhU8jd3mCzVbU01qF0d7ImLMWXWLuGP0lqqVbeBRHqTCEBewTRSTWwulU6JjbrK0RTxmNop56-Uuvzy75U3NSy57HnWyPxzDJ0eNbwC7ybzkLwgj5GIXXlDJMc0Gj-iUjaTet0uIhaM0o5put0EfOOEJtra1v9CFgm48La9wIv6tyEdeULb0yRjMz5f44elKM8uhCmxzuWmljBEYwiN4ScYBmtZrayzYM9t4NGgh44-5uNsmAqY0l1MgAjlzhqHGKKJBh3XKTYUuk7Ps3japjYzz0glwzGQns5VXiImorZLDhD3nBk5o2Y0wihwQsGpJ5g9ZIj5mCzW6W_5ETHrhL6uUuwZ41FsdBDkY2JVmFJgQ5gKoFIovTF9Mu-BLW8_biTaEPzFHYMmpFFofBkCrtWDnqWWjQ25mrOcDKY3qGuZFfJzzdkxExN3g3oMDraSUkU-VZG_s7KNtY\r"
+  },
+  "hasBody": false
+}
+Stack: @http://localhost:1234/src/index.js:904:27
+connectSSE@http://localhost:1234/src/index.js:2096:8
+@http://localhost:1234/src/index.js:1952:15
+================================================================================
+[2025-08-29T19:42:35.707Z] INFO API: ← GET https://mcp.connect.claris.com/ctx [200]
+Data: {
+  "callId": "GET-1756496555405-ez8tp",
+  "status": 200,
+  "statusText": "",
+  "duration": "302.00ms",
+  "ok": true,
+  "contentType": "application/json; charset=utf-8"
+}
+================================================================================
+[2025-08-29T19:42:35.708Z] INFO PHASE: CTX_ID changed
+Data: {
+  "previous": null,
+  "next": "2ilzntplipt2d",
+  "source": "auto-select-list"
+}
+================================================================================
+[2025-08-29T19:42:35.708Z] DEBUG CALLS: → updateStatusBar
+Data: {
+  "callId": "updateStatusBar-1756496555708-whjy7",
+  "args": {
+    "CLIENT_PHASE": "management",
+    "ORG_ID": "1252",
+    "CTX_ID": "2ilzntplipt2d"
+  },
+  "calledFrom": "updateContextUIIndicators@http://localhost:1234/src/index.js:997:18"
+}
+Stack: updateStatusBar@http://localhost:1234/src/index.js:976:27
+updateContextUIIndicators@http://localhost:1234/src/index.js:997:18
+@http://localhost:1234/src/index.js:1152:34
+================================================================================
+[2025-08-29T19:42:35.708Z] DEBUG PHASE: Status bar updated
+Data: {
+  "callId": "updateStatusBar-1756496555708-whjy7",
+  "phase": "management",
+  "orgId": "1252",
+  "ctxId": "2ilzntplipt2d",
+  "text": "Phase: management | Org: 1252 | Context: 2ilzntplipt2d"
+}
+Stack: updateContextUIIndicators@http://localhost:1234/src/index.js:997:18
+@http://localhost:1234/src/index.js:1152:34
+================================================================================
+[2025-08-29T19:42:35.709Z] DEBUG CALLS: ← updateStatusBar
+Data: {
+  "callId": "updateStatusBar-1756496555708-whjy7",
+  "duration": "0.00ms",
+  "success": true
+}
+Stack: updateContextUIIndicators@http://localhost:1234/src/index.js:997:18
+@http://localhost:1234/src/index.js:1152:34
+================================================================================
+[2025-08-29T19:42:35.709Z] DEBUG CALLS: → loadContextDetails
+Data: {
+  "callId": "loadContextDetails-1756496555709-p3wiu",
+  "args": {
+    "ctxId": "2ilzntplipt2d"
+  },
+  "calledFrom": "loadContextDetails@http://localhost:1234/src/index.js:1076:35"
+}
+Stack: @http://localhost:1234/src/index.js:1077:27
+loadContextDetails@http://localhost:1234/src/index.js:1076:35
+@http://localhost:1234/src/index.js:1156:27
+================================================================================
+[2025-08-29T19:42:35.709Z] DEBUG API: → GET https://mcp.connect.claris.com/ctx/2ilzntplipt2d
+Data: {
+  "callId": "GET-1756496555709-wae8a",
+  "headers": {
+    "Authorization": "Bearer eyJhbGciOiJSUzI1NiIsImtpZCI6IjJSMHV3NnBIZEVDZzlHQ0pTc0dCVncrSnJuWlJZNjEyeVlJVjhCbTFpc2siLCJ0eXAiOiJKV1QifQ.eyJhdF9oYXNoIjoiJTJCbXFvTk1xZWVuYXl0JTJCSE5EQWU5IiwiYXVkIjpbIjQzMmhib2tmcTltZ2Jzc2MzdHQ5NWs0NW51Il0sImN1c3RvbTptYWcudXNlcklkIjo2OTgsImVtYWlsIjoibWljaGFlbC53YWxsYWNlQGVtcG93ZXJlZGRzLmNvbSIsImV4cCI6MTc1NjQ5NzIyNywiaWF0IjoxNzU2NDkzNjI3LCJpc3MiOiJjbGFyaXMuY29tIiwibm9uY2UiOiJCSk5NMlJKcDNnc1FqdnZ2NGdUWnRBJTNEJTNEIiwic3ViIjoiMzg3YzkwNzgtMmFiZS00ZWUzLTk5MTAtZjdkOTI3YWU4ODE5IiwidG9rZW5fdXNlIjoiaWQifQ.k1Sgi8FL-vjx-j8kFrmU1DHuM2yCQrUym9wn5-6kB1Mb1uthQvd9E9_NJYJJMODwmHAVW2DymgmulXmr2HeKud536SmNZjZ0LcVIx6IDPhHYcxH3phdLxsykNffp3Wi1Uc372AthIFUBXIxyc0gfVhcpQGvRvd3ec13LjoD_pr188gN2HT1wvW1Ysgrt9O9Va_2hTHMUIpa-8hgYh8HfIz6CRg-caNvhU8jd3mCzVbU01qF0d7ImLMWXWLuGP0lqqVbeBRHqTCEBewTRSTWwulU6JjbrK0RTxmNop56-Uuvzy75U3NSy57HnWyPxzDJ0eNbwC7ybzkLwgj5GIXXlDJMc0Gj-iUjaTet0uIhaM0o5put0EfOOEJtra1v9CFgm48La9wIv6tyEdeULb0yRjMz5f44elKM8uhCmxzuWmljBEYwiN4ScYBmtZrayzYM9t4NGgh44-5uNsmAqY0l1MgAjlzhqHGKKJBh3XKTYUuk7Ps3japjYzz0glwzGQns5VXiImorZLDhD3nBk5o2Y0wihwQsGpJ5g9ZIj5mCzW6W_5ETHrhL6uUuwZ41FsdBDkY2JVmFJgQ5gKoFIovTF9Mu-BLW8_biTaEPzFHYMmpFFofBkCrtWDnqWWjQ25mrOcDKY3qGuZFfJzzdkxExN3g3oMDraSUkU-VZG_s7KNtY\r"
+  },
+  "hasBody": false
+}
+Stack: @http://localhost:1234/src/index.js:904:27
+@http://localhost:1234/src/index.js:193:33
+@http://localhost:1234/src/index.js:192:26
+================================================================================
+[2025-08-29T19:42:35.710Z] DEBUG API: → GET https://mcp.connect.claris.com/ctx/2ilzntplipt2d/branch
+Data: {
+  "callId": "GET-1756496555710-8wci1",
+  "headers": {
+    "Authorization": "Bearer eyJhbGciOiJSUzI1NiIsImtpZCI6IjJSMHV3NnBIZEVDZzlHQ0pTc0dCVncrSnJuWlJZNjEyeVlJVjhCbTFpc2siLCJ0eXAiOiJKV1QifQ.eyJhdF9oYXNoIjoiJTJCbXFvTk1xZWVuYXl0JTJCSE5EQWU5IiwiYXVkIjpbIjQzMmhib2tmcTltZ2Jzc2MzdHQ5NWs0NW51Il0sImN1c3RvbTptYWcudXNlcklkIjo2OTgsImVtYWlsIjoibWljaGFlbC53YWxsYWNlQGVtcG93ZXJlZGRzLmNvbSIsImV4cCI6MTc1NjQ5NzIyNywiaWF0IjoxNzU2NDkzNjI3LCJpc3MiOiJjbGFyaXMuY29tIiwibm9uY2UiOiJCSk5NMlJKcDNnc1FqdnZ2NGdUWnRBJTNEJTNEIiwic3ViIjoiMzg3YzkwNzgtMmFiZS00ZWUzLTk5MTAtZjdkOTI3YWU4ODE5IiwidG9rZW5fdXNlIjoiaWQifQ.k1Sgi8FL-vjx-j8kFrmU1DHuM2yCQrUym9wn5-6kB1Mb1uthQvd9E9_NJYJJMODwmHAVW2DymgmulXmr2HeKud536SmNZjZ0LcVIx6IDPhHYcxH3phdLxsykNffp3Wi1Uc372AthIFUBXIxyc0gfVhcpQGvRvd3ec13LjoD_pr188gN2HT1wvW1Ysgrt9O9Va_2hTHMUIpa-8hgYh8HfIz6CRg-caNvhU8jd3mCzVbU01qF0d7ImLMWXWLuGP0lqqVbeBRHqTCEBewTRSTWwulU6JjbrK0RTxmNop56-Uuvzy75U3NSy57HnWyPxzDJ0eNbwC7ybzkLwgj5GIXXlDJMc0Gj-iUjaTet0uIhaM0o5put0EfOOEJtra1v9CFgm48La9wIv6tyEdeULb0yRjMz5f44elKM8uhCmxzuWmljBEYwiN4ScYBmtZrayzYM9t4NGgh44-5uNsmAqY0l1MgAjlzhqHGKKJBh3XKTYUuk7Ps3japjYzz0glwzGQns5VXiImorZLDhD3nBk5o2Y0wihwQsGpJ5g9ZIj5mCzW6W_5ETHrhL6uUuwZ41FsdBDkY2JVmFJgQ5gKoFIovTF9Mu-BLW8_biTaEPzFHYMmpFFofBkCrtWDnqWWjQ25mrOcDKY3qGuZFfJzzdkxExN3g3oMDraSUkU-VZG_s7KNtY\r"
+  },
+  "hasBody": false
+}
+Stack: @http://localhost:1234/src/index.js:904:27
+@http://localhost:1234/src/index.js:193:33
+@http://localhost:1234/src/index.js:192:26
+================================================================================
+[2025-08-29T19:42:35.710Z] DEBUG API: → GET https://mcp.connect.claris.com/ctx/8pzxwokhl3851
+Data: {
+  "callId": "GET-1756496555710-r75ef",
+  "headers": {
+    "Authorization": "Bearer eyJhbGciOiJSUzI1NiIsImtpZCI6IjJSMHV3NnBIZEVDZzlHQ0pTc0dCVncrSnJuWlJZNjEyeVlJVjhCbTFpc2siLCJ0eXAiOiJKV1QifQ.eyJhdF9oYXNoIjoiJTJCbXFvTk1xZWVuYXl0JTJCSE5EQWU5IiwiYXVkIjpbIjQzMmhib2tmcTltZ2Jzc2MzdHQ5NWs0NW51Il0sImN1c3RvbTptYWcudXNlcklkIjo2OTgsImVtYWlsIjoibWljaGFlbC53YWxsYWNlQGVtcG93ZXJlZGRzLmNvbSIsImV4cCI6MTc1NjQ5NzIyNywiaWF0IjoxNzU2NDkzNjI3LCJpc3MiOiJjbGFyaXMuY29tIiwibm9uY2UiOiJCSk5NMlJKcDNnc1FqdnZ2NGdUWnRBJTNEJTNEIiwic3ViIjoiMzg3YzkwNzgtMmFiZS00ZWUzLTk5MTAtZjdkOTI3YWU4ODE5IiwidG9rZW5fdXNlIjoiaWQifQ.k1Sgi8FL-vjx-j8kFrmU1DHuM2yCQrUym9wn5-6kB1Mb1uthQvd9E9_NJYJJMODwmHAVW2DymgmulXmr2HeKud536SmNZjZ0LcVIx6IDPhHYcxH3phdLxsykNffp3Wi1Uc372AthIFUBXIxyc0gfVhcpQGvRvd3ec13LjoD_pr188gN2HT1wvW1Ysgrt9O9Va_2hTHMUIpa-8hgYh8HfIz6CRg-caNvhU8jd3mCzVbU01qF0d7ImLMWXWLuGP0lqqVbeBRHqTCEBewTRSTWwulU6JjbrK0RTxmNop56-Uuvzy75U3NSy57HnWyPxzDJ0eNbwC7ybzkLwgj5GIXXlDJMc0Gj-iUjaTet0uIhaM0o5put0EfOOEJtra1v9CFgm48La9wIv6tyEdeULb0yRjMz5f44elKM8uhCmxzuWmljBEYwiN4ScYBmtZrayzYM9t4NGgh44-5uNsmAqY0l1MgAjlzhqHGKKJBh3XKTYUuk7Ps3japjYzz0glwzGQns5VXiImorZLDhD3nBk5o2Y0wihwQsGpJ5g9ZIj5mCzW6W_5ETHrhL6uUuwZ41FsdBDkY2JVmFJgQ5gKoFIovTF9Mu-BLW8_biTaEPzFHYMmpFFofBkCrtWDnqWWjQ25mrOcDKY3qGuZFfJzzdkxExN3g3oMDraSUkU-VZG_s7KNtY\r"
+  },
+  "hasBody": false
+}
+Stack: @http://localhost:1234/src/index.js:904:27
+@http://localhost:1234/src/index.js:193:33
+@http://localhost:1234/src/index.js:192:26
+================================================================================
+[2025-08-29T19:42:35.710Z] DEBUG API: DEDUP PENDING GET /ctx/2ilzntplipt2d
+Stack: apiFetch@http://localhost:1234/src/index.js:159:25
+map@[native code]
+@http://localhost:1234/src/index.js:290:44
+================================================================================
+[2025-08-29T19:42:35.710Z] DEBUG API: → GET https://mcp.connect.claris.com/ctx/fr2t59cb2q0y7
+Data: {
+  "callId": "GET-1756496555710-q3exs",
+  "headers": {
+    "Authorization": "Bearer eyJhbGciOiJSUzI1NiIsImtpZCI6IjJSMHV3NnBIZEVDZzlHQ0pTc0dCVncrSnJuWlJZNjEyeVlJVjhCbTFpc2siLCJ0eXAiOiJKV1QifQ.eyJhdF9oYXNoIjoiJTJCbXFvTk1xZWVuYXl0JTJCSE5EQWU5IiwiYXVkIjpbIjQzMmhib2tmcTltZ2Jzc2MzdHQ5NWs0NW51Il0sImN1c3RvbTptYWcudXNlcklkIjo2OTgsImVtYWlsIjoibWljaGFlbC53YWxsYWNlQGVtcG93ZXJlZGRzLmNvbSIsImV4cCI6MTc1NjQ5NzIyNywiaWF0IjoxNzU2NDkzNjI3LCJpc3MiOiJjbGFyaXMuY29tIiwibm9uY2UiOiJCSk5NMlJKcDNnc1FqdnZ2NGdUWnRBJTNEJTNEIiwic3ViIjoiMzg3YzkwNzgtMmFiZS00ZWUzLTk5MTAtZjdkOTI3YWU4ODE5IiwidG9rZW5fdXNlIjoiaWQifQ.k1Sgi8FL-vjx-j8kFrmU1DHuM2yCQrUym9wn5-6kB1Mb1uthQvd9E9_NJYJJMODwmHAVW2DymgmulXmr2HeKud536SmNZjZ0LcVIx6IDPhHYcxH3phdLxsykNffp3Wi1Uc372AthIFUBXIxyc0gfVhcpQGvRvd3ec13LjoD_pr188gN2HT1wvW1Ysgrt9O9Va_2hTHMUIpa-8hgYh8HfIz6CRg-caNvhU8jd3mCzVbU01qF0d7ImLMWXWLuGP0lqqVbeBRHqTCEBewTRSTWwulU6JjbrK0RTxmNop56-Uuvzy75U3NSy57HnWyPxzDJ0eNbwC7ybzkLwgj5GIXXlDJMc0Gj-iUjaTet0uIhaM0o5put0EfOOEJtra1v9CFgm48La9wIv6tyEdeULb0yRjMz5f44elKM8uhCmxzuWmljBEYwiN4ScYBmtZrayzYM9t4NGgh44-5uNsmAqY0l1MgAjlzhqHGKKJBh3XKTYUuk7Ps3japjYzz0glwzGQns5VXiImorZLDhD3nBk5o2Y0wihwQsGpJ5g9ZIj5mCzW6W_5ETHrhL6uUuwZ41FsdBDkY2JVmFJgQ5gKoFIovTF9Mu-BLW8_biTaEPzFHYMmpFFofBkCrtWDnqWWjQ25mrOcDKY3qGuZFfJzzdkxExN3g3oMDraSUkU-VZG_s7KNtY\r"
+  },
+  "hasBody": false
+}
+Stack: @http://localhost:1234/src/index.js:904:27
+@http://localhost:1234/src/index.js:193:33
+@http://localhost:1234/src/index.js:192:26
+================================================================================
+[2025-08-29T19:42:36.128Z] INFO API: ← GET https://mcp.connect.claris.com/ctx/fr2t59cb2q0y7 [200]
+Data: {
+  "callId": "GET-1756496555710-q3exs",
+  "status": 200,
+  "statusText": "",
+  "duration": "417.00ms",
+  "ok": true,
+  "contentType": "application/json; charset=utf-8"
+}
+================================================================================
+[2025-08-29T19:42:36.129Z] INFO API: ← GET https://mcp.connect.claris.com/ctx/2ilzntplipt2d [200]
+Data: {
+  "callId": "GET-1756496555709-wae8a",
+  "status": 200,
+  "statusText": "",
+  "duration": "420.00ms",
+  "ok": true,
+  "contentType": "application/json; charset=utf-8"
+}
+================================================================================
+[2025-08-29T19:42:36.130Z] INFO API: ← GET https://mcp.connect.claris.com/ctx/8pzxwokhl3851 [200]
+Data: {
+  "callId": "GET-1756496555710-r75ef",
+  "status": 200,
+  "statusText": "",
+  "duration": "419.00ms",
+  "ok": true,
+  "contentType": "application/json; charset=utf-8"
+}
+================================================================================
+[2025-08-29T19:42:36.130Z] INFO PHASE: CLIENT_PHASE updated
+Data: {
+  "callId": "loadContextDetails-1756496555709-p3wiu",
+  "ctxId": "2ilzntplipt2d",
+  "previousPhase": "management",
+  "newPhase": "implementation",
+  "source": "loadContextDetails"
+}
+================================================================================
+[2025-08-29T19:42:36.130Z] DEBUG CALLS: → updateStatusBar
+Data: {
+  "callId": "updateStatusBar-1756496556130-jtzlx",
+  "args": {
+    "CLIENT_PHASE": "implementation",
+    "ORG_ID": "1252",
+    "CTX_ID": "2ilzntplipt2d"
+  },
+  "calledFrom": "@http://localhost:1234/src/index.js:1099:22"
+}
+Stack: updateStatusBar@http://localhost:1234/src/index.js:976:27
+@http://localhost:1234/src/index.js:1099:22
+================================================================================
+[2025-08-29T19:42:36.131Z] DEBUG PHASE: Status bar updated
+Data: {
+  "callId": "updateStatusBar-1756496556130-jtzlx",
+  "phase": "implementation",
+  "orgId": "1252",
+  "ctxId": "2ilzntplipt2d",
+  "text": "Phase: implementation | Org: 1252 | Context: 2ilzntplipt2d"
+}
+Stack: @http://localhost:1234/src/index.js:1099:22
+================================================================================
+[2025-08-29T19:42:36.131Z] DEBUG CALLS: ← updateStatusBar
+Data: {
+  "callId": "updateStatusBar-1756496556130-jtzlx",
+  "duration": "0.00ms",
+  "success": true
+}
+Stack: @http://localhost:1234/src/index.js:1099:22
+================================================================================
+[2025-08-29T19:42:36.131Z] DEBUG API: → GET https://mcp.connect.claris.com/ctx/8pzxwokhl3851/branch
+Data: {
+  "callId": "GET-1756496556131-w4d6q",
+  "headers": {
+    "Authorization": "Bearer eyJhbGciOiJSUzI1NiIsImtpZCI6IjJSMHV3NnBIZEVDZzlHQ0pTc0dCVncrSnJuWlJZNjEyeVlJVjhCbTFpc2siLCJ0eXAiOiJKV1QifQ.eyJhdF9oYXNoIjoiJTJCbXFvTk1xZWVuYXl0JTJCSE5EQWU5IiwiYXVkIjpbIjQzMmhib2tmcTltZ2Jzc2MzdHQ5NWs0NW51Il0sImN1c3RvbTptYWcudXNlcklkIjo2OTgsImVtYWlsIjoibWljaGFlbC53YWxsYWNlQGVtcG93ZXJlZGRzLmNvbSIsImV4cCI6MTc1NjQ5NzIyNywiaWF0IjoxNzU2NDkzNjI3LCJpc3MiOiJjbGFyaXMuY29tIiwibm9uY2UiOiJCSk5NMlJKcDNnc1FqdnZ2NGdUWnRBJTNEJTNEIiwic3ViIjoiMzg3YzkwNzgtMmFiZS00ZWUzLTk5MTAtZjdkOTI3YWU4ODE5IiwidG9rZW5fdXNlIjoiaWQifQ.k1Sgi8FL-vjx-j8kFrmU1DHuM2yCQrUym9wn5-6kB1Mb1uthQvd9E9_NJYJJMODwmHAVW2DymgmulXmr2HeKud536SmNZjZ0LcVIx6IDPhHYcxH3phdLxsykNffp3Wi1Uc372AthIFUBXIxyc0gfVhcpQGvRvd3ec13LjoD_pr188gN2HT1wvW1Ysgrt9O9Va_2hTHMUIpa-8hgYh8HfIz6CRg-caNvhU8jd3mCzVbU01qF0d7ImLMWXWLuGP0lqqVbeBRHqTCEBewTRSTWwulU6JjbrK0RTxmNop56-Uuvzy75U3NSy57HnWyPxzDJ0eNbwC7ybzkLwgj5GIXXlDJMc0Gj-iUjaTet0uIhaM0o5put0EfOOEJtra1v9CFgm48La9wIv6tyEdeULb0yRjMz5f44elKM8uhCmxzuWmljBEYwiN4ScYBmtZrayzYM9t4NGgh44-5uNsmAqY0l1MgAjlzhqHGKKJBh3XKTYUuk7Ps3japjYzz0glwzGQns5VXiImorZLDhD3nBk5o2Y0wihwQsGpJ5g9ZIj5mCzW6W_5ETHrhL6uUuwZ41FsdBDkY2JVmFJgQ5gKoFIovTF9Mu-BLW8_biTaEPzFHYMmpFFofBkCrtWDnqWWjQ25mrOcDKY3qGuZFfJzzdkxExN3g3oMDraSUkU-VZG_s7KNtY\r"
+  },
+  "hasBody": false
+}
+Stack: @http://localhost:1234/src/index.js:904:27
+@http://localhost:1234/src/index.js:193:33
+@http://localhost:1234/src/index.js:192:26
+================================================================================
+[2025-08-29T19:42:36.132Z] DEBUG API: DEDUP PENDING GET /ctx/2ilzntplipt2d/branch
+Stack: apiFetch@http://localhost:1234/src/index.js:159:25
+map@[native code]
+@http://localhost:1234/src/index.js:291:45
+================================================================================
+[2025-08-29T19:42:36.132Z] DEBUG API: → GET https://mcp.connect.claris.com/ctx/fr2t59cb2q0y7/branch
+Data: {
+  "callId": "GET-1756496556132-4bb4m",
+  "headers": {
+    "Authorization": "Bearer eyJhbGciOiJSUzI1NiIsImtpZCI6IjJSMHV3NnBIZEVDZzlHQ0pTc0dCVncrSnJuWlJZNjEyeVlJVjhCbTFpc2siLCJ0eXAiOiJKV1QifQ.eyJhdF9oYXNoIjoiJTJCbXFvTk1xZWVuYXl0JTJCSE5EQWU5IiwiYXVkIjpbIjQzMmhib2tmcTltZ2Jzc2MzdHQ5NWs0NW51Il0sImN1c3RvbTptYWcudXNlcklkIjo2OTgsImVtYWlsIjoibWljaGFlbC53YWxsYWNlQGVtcG93ZXJlZGRzLmNvbSIsImV4cCI6MTc1NjQ5NzIyNywiaWF0IjoxNzU2NDkzNjI3LCJpc3MiOiJjbGFyaXMuY29tIiwibm9uY2UiOiJCSk5NMlJKcDNnc1FqdnZ2NGdUWnRBJTNEJTNEIiwic3ViIjoiMzg3YzkwNzgtMmFiZS00ZWUzLTk5MTAtZjdkOTI3YWU4ODE5IiwidG9rZW5fdXNlIjoiaWQifQ.k1Sgi8FL-vjx-j8kFrmU1DHuM2yCQrUym9wn5-6kB1Mb1uthQvd9E9_NJYJJMODwmHAVW2DymgmulXmr2HeKud536SmNZjZ0LcVIx6IDPhHYcxH3phdLxsykNffp3Wi1Uc372AthIFUBXIxyc0gfVhcpQGvRvd3ec13LjoD_pr188gN2HT1wvW1Ysgrt9O9Va_2hTHMUIpa-8hgYh8HfIz6CRg-caNvhU8jd3mCzVbU01qF0d7ImLMWXWLuGP0lqqVbeBRHqTCEBewTRSTWwulU6JjbrK0RTxmNop56-Uuvzy75U3NSy57HnWyPxzDJ0eNbwC7ybzkLwgj5GIXXlDJMc0Gj-iUjaTet0uIhaM0o5put0EfOOEJtra1v9CFgm48La9wIv6tyEdeULb0yRjMz5f44elKM8uhCmxzuWmljBEYwiN4ScYBmtZrayzYM9t4NGgh44-5uNsmAqY0l1MgAjlzhqHGKKJBh3XKTYUuk7Ps3japjYzz0glwzGQns5VXiImorZLDhD3nBk5o2Y0wihwQsGpJ5g9ZIj5mCzW6W_5ETHrhL6uUuwZ41FsdBDkY2JVmFJgQ5gKoFIovTF9Mu-BLW8_biTaEPzFHYMmpFFofBkCrtWDnqWWjQ25mrOcDKY3qGuZFfJzzdkxExN3g3oMDraSUkU-VZG_s7KNtY\r"
+  },
+  "hasBody": false
+}
+Stack: @http://localhost:1234/src/index.js:904:27
+@http://localhost:1234/src/index.js:193:33
+@http://localhost:1234/src/index.js:192:26
+================================================================================
+[2025-08-29T19:42:36.132Z] INFO API: ← GET https://mcp.connect.claris.com/ctx/2ilzntplipt2d/branch [200]
+Data: {
+  "callId": "GET-1756496555710-8wci1",
+  "status": 200,
+  "statusText": "",
+  "duration": "422.00ms",
+  "ok": true,
+  "contentType": "application/json; charset=utf-8"
+}
+================================================================================
+[2025-08-29T19:42:36.133Z] INFO API: ← GET https://mcp.connect.claris.com/sse [200]
+Data: {
+  "callId": "GET-1756496555407-b7iec",
+  "status": 200,
+  "statusText": "",
+  "duration": "727.00ms",
+  "ok": true,
+  "contentType": "text/event-stream"
+}
+================================================================================
+[2025-08-29T19:42:36.133Z] INFO SSE: SSE connection established: https://mcp.connect.claris.com/sse
+Data: {
+  "callId": "GET-1756496555407-b7iec"
+}
+================================================================================
+[2025-08-29T19:42:36.382Z] DEBUG CALLS: → callGetToolsForComplete
+Data: {
+  "callId": "callGetToolsForComplete-1756496556382-bgx2i",
+  "args": {
+    "hasSessionId": true,
+    "completeInFlight": false
+  },
+  "calledFrom": "tryCall@http://localhost:1234/src/index.js:3042:36"
+}
+Stack: callGetToolsForComplete@http://localhost:1234/src/index.js:2936:27
+tryCall@http://localhost:1234/src/index.js:3042:36
+================================================================================
+[2025-08-29T19:42:36.382Z] INFO TOOLS: callGetToolsForComplete: requesting complete tools
+Data: {
+  "callId": "callGetToolsForComplete-1756496556382-bgx2i",
+  "url": "https://mcp.connect.claris.com/messages?sessionId=caa7db15-b290-4120-8b84-a69be5dd6d14",
+  "sessionId": "caa7db15-b290-4120-8b84-a69be5dd6d14",
+  "auth": "Bearer",
+  "CTX_ID": "2ilzntplipt2d",
+  "phase": "implementation",
+  "requestId": 1756496556382
+}
+Stack: tryCall@http://localhost:1234/src/index.js:3042:36
+================================================================================
+[2025-08-29T19:42:36.382Z] DEBUG API: → POST https://mcp.connect.claris.com/messages?sessionId=caa7db15-b290-4120-8b84-a69be5dd6d14
+Data: {
+  "callId": "POST-1756496556382-irj1m",
+  "headers": {
+    "Content-Type": "application/json",
+    "Authorization": "Bearer eyJhbGciOiJSUzI1NiIsImtpZCI6IjJSMHV3NnBIZEVDZzlHQ0pTc0dCVncrSnJuWlJZNjEyeVlJVjhCbTFpc2siLCJ0eXAiOiJKV1QifQ.eyJhdF9oYXNoIjoiJTJCbXFvTk1xZWVuYXl0JTJCSE5EQWU5IiwiYXVkIjpbIjQzMmhib2tmcTltZ2Jzc2MzdHQ5NWs0NW51Il0sImN1c3RvbTptYWcudXNlcklkIjo2OTgsImVtYWlsIjoibWljaGFlbC53YWxsYWNlQGVtcG93ZXJlZGRzLmNvbSIsImV4cCI6MTc1NjQ5NzIyNywiaWF0IjoxNzU2NDkzNjI3LCJpc3MiOiJjbGFyaXMuY29tIiwibm9uY2UiOiJCSk5NMlJKcDNnc1FqdnZ2NGdUWnRBJTNEJTNEIiwic3ViIjoiMzg3YzkwNzgtMmFiZS00ZWUzLTk5MTAtZjdkOTI3YWU4ODE5IiwidG9rZW5fdXNlIjoiaWQifQ.k1Sgi8FL-vjx-j8kFrmU1DHuM2yCQrUym9wn5-6kB1Mb1uthQvd9E9_NJYJJMODwmHAVW2DymgmulXmr2HeKud536SmNZjZ0LcVIx6IDPhHYcxH3phdLxsykNffp3Wi1Uc372AthIFUBXIxyc0gfVhcpQGvRvd3ec13LjoD_pr188gN2HT1wvW1Ysgrt9O9Va_2hTHMUIpa-8hgYh8HfIz6CRg-caNvhU8jd3mCzVbU01qF0d7ImLMWXWLuGP0lqqVbeBRHqTCEBewTRSTWwulU6JjbrK0RTxmNop56-Uuvzy75U3NSy57HnWyPxzDJ0eNbwC7ybzkLwgj5GIXXlDJMc0Gj-iUjaTet0uIhaM0o5put0EfOOEJtra1v9CFgm48La9wIv6tyEdeULb0yRjMz5f44elKM8uhCmxzuWmljBEYwiN4ScYBmtZrayzYM9t4NGgh44-5uNsmAqY0l1MgAjlzhqHGKKJBh3XKTYUuk7Ps3japjYzz0glwzGQns5VXiImorZLDhD3nBk5o2Y0wihwQsGpJ5g9ZIj5mCzW6W_5ETHrhL6uUuwZ41FsdBDkY2JVmFJgQ5gKoFIovTF9Mu-BLW8_biTaEPzFHYMmpFFofBkCrtWDnqWWjQ25mrOcDKY3qGuZFfJzzdkxExN3g3oMDraSUkU-VZG_s7KNtY\r",
+    "Accept": "application/json"
+  },
+  "hasBody": true,
+  "bodyPreview": "{\"jsonrpc\":\"2.0\",\"id\":1756496556382,\"method\":\"tools/call\",\"params\":{\"name\":\"get_connection_based_tools\",\"arguments\":{}}}"
+}
+Stack: @http://localhost:1234/src/index.js:904:27
+callGetToolsForComplete@http://localhost:1234/src/index.js:2997:8
+tryCall@http://localhost:1234/src/index.js:3042:36
+================================================================================
+[2025-08-29T19:42:36.408Z] DEBUG CALLS: → discoverTools
+Data: {
+  "callId": "discoverTools-1756496556407-dz89q",
+  "args": {
+    "isInitialized": true,
+    "hasMCP_SERVER": true,
+    "hasAUTH_TOKEN": true,
+    "currentSessionId": true,
+    "completeInFlight": true
+  },
+  "calledFrom": "@http://localhost:1234/src/index.js:1956:20"
+}
+Stack: discoverTools@http://localhost:1234/src/index.js:2827:27
+@http://localhost:1234/src/index.js:1956:20
+================================================================================
+[2025-08-29T19:42:36.408Z] DEBUG API: → POST https://mcp.connect.claris.com/messages?sessionId=caa7db15-b290-4120-8b84-a69be5dd6d14
+Data: {
+  "callId": "POST-1756496556408-jqyhl",
+  "headers": {
+    "Content-Type": "application/json",
+    "Authorization": "Bearer eyJhbGciOiJSUzI1NiIsImtpZCI6IjJSMHV3NnBIZEVDZzlHQ0pTc0dCVncrSnJuWlJZNjEyeVlJVjhCbTFpc2siLCJ0eXAiOiJKV1QifQ.eyJhdF9oYXNoIjoiJTJCbXFvTk1xZWVuYXl0JTJCSE5EQWU5IiwiYXVkIjpbIjQzMmhib2tmcTltZ2Jzc2MzdHQ5NWs0NW51Il0sImN1c3RvbTptYWcudXNlcklkIjo2OTgsImVtYWlsIjoibWljaGFlbC53YWxsYWNlQGVtcG93ZXJlZGRzLmNvbSIsImV4cCI6MTc1NjQ5NzIyNywiaWF0IjoxNzU2NDkzNjI3LCJpc3MiOiJjbGFyaXMuY29tIiwibm9uY2UiOiJCSk5NMlJKcDNnc1FqdnZ2NGdUWnRBJTNEJTNEIiwic3ViIjoiMzg3YzkwNzgtMmFiZS00ZWUzLTk5MTAtZjdkOTI3YWU4ODE5IiwidG9rZW5fdXNlIjoiaWQifQ.k1Sgi8FL-vjx-j8kFrmU1DHuM2yCQrUym9wn5-6kB1Mb1uthQvd9E9_NJYJJMODwmHAVW2DymgmulXmr2HeKud536SmNZjZ0LcVIx6IDPhHYcxH3phdLxsykNffp3Wi1Uc372AthIFUBXIxyc0gfVhcpQGvRvd3ec13LjoD_pr188gN2HT1wvW1Ysgrt9O9Va_2hTHMUIpa-8hgYh8HfIz6CRg-caNvhU8jd3mCzVbU01qF0d7ImLMWXWLuGP0lqqVbeBRHqTCEBewTRSTWwulU6JjbrK0RTxmNop56-Uuvzy75U3NSy57HnWyPxzDJ0eNbwC7ybzkLwgj5GIXXlDJMc0Gj-iUjaTet0uIhaM0o5put0EfOOEJtra1v9CFgm48La9wIv6tyEdeULb0yRjMz5f44elKM8uhCmxzuWmljBEYwiN4ScYBmtZrayzYM9t4NGgh44-5uNsmAqY0l1MgAjlzhqHGKKJBh3XKTYUuk7Ps3japjYzz0glwzGQns5VXiImorZLDhD3nBk5o2Y0wihwQsGpJ5g9ZIj5mCzW6W_5ETHrhL6uUuwZ41FsdBDkY2JVmFJgQ5gKoFIovTF9Mu-BLW8_biTaEPzFHYMmpFFofBkCrtWDnqWWjQ25mrOcDKY3qGuZFfJzzdkxExN3g3oMDraSUkU-VZG_s7KNtY\r",
+    "Accept": "application/json"
+  },
+  "hasBody": true,
+  "bodyPreview": "{\"jsonrpc\":\"2.0\",\"id\":1756496556408,\"method\":\"tools/list\",\"params\":{}}"
+}
+Stack: @http://localhost:1234/src/index.js:904:27
+discoverTools@http://localhost:1234/src/index.js:2880:8
+@http://localhost:1234/src/index.js:1956:20
+================================================================================
+[2025-08-29T19:42:36.426Z] INFO API: ← GET https://mcp.connect.claris.com/ctx/fr2t59cb2q0y7/branch [200]
+Data: {
+  "callId": "GET-1756496556132-4bb4m",
+  "status": 200,
+  "statusText": "",
+  "duration": "295.00ms",
+  "ok": true,
+  "contentType": "application/json; charset=utf-8"
+}
+================================================================================
+[2025-08-29T19:42:36.428Z] INFO API: ← GET https://mcp.connect.claris.com/ctx/8pzxwokhl3851/branch [200]
+Data: {
+  "callId": "GET-1756496556131-w4d6q",
+  "status": 200,
+  "statusText": "",
+  "duration": "297.00ms",
+  "ok": true,
+  "contentType": "application/json; charset=utf-8"
+}
+================================================================================
+[2025-08-29T19:42:36.429Z] DEBUG CALLS: → discoverTools
+Data: {
+  "callId": "discoverTools-1756496556429-szerj",
+  "args": {
+    "isInitialized": true,
+    "hasMCP_SERVER": true,
+    "hasAUTH_TOKEN": true,
+    "currentSessionId": true,
+    "completeInFlight": true
+  },
+  "calledFrom": "canDragBranch@http://localhost:1234/src/index.js:632:26"
+}
+Stack: discoverTools@http://localhost:1234/src/index.js:2827:27
+canDragBranch@http://localhost:1234/src/index.js:632:26
+@http://localhost:1234/src/index.js:364:46
+================================================================================
+[2025-08-29T19:42:36.429Z] DEBUG TOOLS: discoverTools: throttled
+Data: {
+  "callId": "discoverTools-1756496556429-szerj"
+}
+Stack: canDragBranch@http://localhost:1234/src/index.js:632:26
+@http://localhost:1234/src/index.js:364:46
+forEach@[native code]
+================================================================================
+[2025-08-29T19:42:36.429Z] DEBUG CALLS: ← discoverTools
+Data: {
+  "callId": "discoverTools-1756496556429-szerj",
+  "duration": "1.00ms",
+  "success": true
+}
+Stack: canDragBranch@http://localhost:1234/src/index.js:632:26
+@http://localhost:1234/src/index.js:364:46
+forEach@[native code]
+================================================================================
+[2025-08-29T19:42:36.432Z] DEBUG OVERVIEW: render complete
+Data: {
+  "rowCount": 2
+}
+================================================================================
+[2025-08-29T19:42:36.432Z] DEBUG CALLS: ← renderOverviewMatrix
+Data: {
+  "callId": "renderOverviewMatrix-1756496555405-0b43z",
+  "duration": "1027.00ms",
+  "success": true
+}
+================================================================================
+[2025-08-29T19:42:36.555Z] INFO API: ← POST https://mcp.connect.claris.com/messages?sessionId=caa7db15-b290-4120-8b84-a69be5dd6d14 [202]
+Data: {
+  "callId": "POST-1756496556382-irj1m",
+  "status": 202,
+  "statusText": "",
+  "duration": "172.00ms",
+  "ok": true,
+  "contentType": null
+}
+================================================================================
+[2025-08-29T19:42:36.556Z] INFO TOOLS: Tool result
+Data: {
+  "id": 1756496556382,
+  "toolName": "get_connection_based_tools",
+  "elapsedMs": null,
+  "hasError": false
+}
+Stack: @http://localhost:1234/src/index.js:2163:49
+================================================================================
+[2025-08-29T19:42:36.557Z] DEBUG CALLS: → processToolsResponse
+Data: {
+  "callId": "processToolsResponse-1756496556557-x3jm0",
+  "args": {
+    "hasResult": true,
+    "toolCount": 16,
+    "source": "list"
+  },
+  "calledFrom": "@http://localhost:1234/src/index.js:2159:41"
+}
+Stack: processToolsResponse@http://localhost:1234/src/index.js:2731:27
+@http://localhost:1234/src/index.js:2159:41
+================================================================================
+[2025-08-29T19:42:36.557Z] DEBUG TOOLS: processToolsResponse: processing
+Data: {
+  "callId": "processToolsResponse-1756496556557-x3jm0",
+  "source": "list",
+  "toolCount": 16,
+  "phase": "implementation"
+}
+Stack: @http://localhost:1234/src/index.js:2159:41
+================================================================================
+[2025-08-29T19:42:36.558Z] INFO TOOLS: tool set diff
+Data: {
+  "added": [
+    "get_user_profile",
+    "get_user_teams",
+    "get_context_details",
+    "update_context_team",
+    "list_hubs",
+    "add_connection",
+    "get_connections",
+    "remove_connection",
+    "update_persona",
+    "get_connection_based_tools",
+    "refresh_connection",
+    "preflight_connection",
+    "create_static_token",
+    "remove_static_token",
+    "update_connection_based_tool",
+    "transition_context"
+  ],
+  "removed": [],
+  "enabledFlips": []
+}
+Stack: @http://localhost:1234/src/index.js:2159:41
+================================================================================
+[2025-08-29T19:42:36.558Z] INFO API: ← POST https://mcp.connect.claris.com/messages?sessionId=caa7db15-b290-4120-8b84-a69be5dd6d14 [202]
+Data: {
+  "callId": "POST-1756496556408-jqyhl",
+  "status": 202,
+  "statusText": "",
+  "duration": "150.00ms",
+  "ok": true,
+  "contentType": null
+}
+================================================================================
+[2025-08-29T19:42:36.559Z] INFO TOOLS: discoverTools: tools/list accepted
+Data: {
+  "callId": "discoverTools-1756496556407-dz89q"
+}
+================================================================================
+[2025-08-29T19:42:36.559Z] DEBUG CALLS: ← discoverTools
+Data: {
+  "callId": "discoverTools-1756496556407-dz89q",
+  "duration": "151.00ms",
+  "success": true
+}
+Stack: @http://localhost:1234/src/index.js:2916:14
+================================================================================
+[2025-08-29T19:42:36.732Z] DEBUG CALLS: → callGetToolsForComplete
+Data: {
+  "callId": "callGetToolsForComplete-1756496556732-msa9z",
+  "args": {
+    "hasSessionId": true,
+    "completeInFlight": true
+  },
+  "calledFrom": "@http://localhost:1234/src/index.js:1106:57"
+}
+Stack: callGetToolsForComplete@http://localhost:1234/src/index.js:2936:27
+@http://localhost:1234/src/index.js:1106:57
+================================================================================
+[2025-08-29T19:42:36.732Z] DEBUG TOOLS: callGetToolsForComplete: skip (loaded or in-flight)
+Data: {
+  "callId": "callGetToolsForComplete-1756496556732-msa9z",
+  "completeLoaded": false,
+  "inFlight": true
+}
+Stack: @http://localhost:1234/src/index.js:1106:57
+================================================================================
+[2025-08-29T19:42:36.732Z] DEBUG CALLS: ← callGetToolsForComplete
+Data: {
+  "callId": "callGetToolsForComplete-1756496556732-msa9z",
+  "duration": "0.00ms",
+  "success": true
+}
+Stack: @http://localhost:1234/src/index.js:1106:57
+================================================================================
+[2025-08-29T19:42:37.560Z] DEBUG TOOLS: discoverTools: skipping complete fetch
+Data: {
+  "callId": "discoverTools-1756496556407-dz89q",
+  "completeLoaded": false,
+  "inFlight": true
+}
+================================================================================
+[2025-08-29T19:42:39.419Z] DEBUG CALLS: → openToolsDrawer
+Data: {
+  "callId": "openToolsDrawer-1756496559419-cpzl3",
+  "args": {
+    "ctxId": "fr2t59cb2q0y7"
+  },
+  "calledFrom": "openToolsDrawer@http://localhost:1234/src/index.js:5884:32"
+}
+Stack: @http://localhost:1234/src/index.js:5885:27
+openToolsDrawer@http://localhost:1234/src/index.js:5884:32
+@http://localhost:1234/src/index.js:2516:32
+================================================================================
+[2025-08-29T19:42:39.420Z] INFO DRAWER: Opening tools drawer
+Data: {
+  "callId": "openToolsDrawer-1756496559419-cpzl3",
+  "ctxId": "fr2t59cb2q0y7",
+  "currentCTX_ID": "2ilzntplipt2d",
+  "currentPhase": "implementation"
+}
+Stack: openToolsDrawer@http://localhost:1234/src/index.js:5884:32
+@http://localhost:1234/src/index.js:2516:32
+================================================================================
+[2025-08-29T19:42:39.420Z] INFO PHASE: CTX_ID changed
+Data: {
+  "previous": "2ilzntplipt2d",
+  "next": "fr2t59cb2q0y7",
+  "source": "drawer"
+}
+Stack: openToolsDrawer@http://localhost:1234/src/index.js:5884:32
+@http://localhost:1234/src/index.js:2516:32
+================================================================================
+[2025-08-29T19:42:39.420Z] DEBUG CALLS: → updateStatusBar
+Data: {
+  "callId": "updateStatusBar-1756496559420-wfpq5",
+  "args": {
+    "CLIENT_PHASE": "implementation",
+    "ORG_ID": "1252",
+    "CTX_ID": "fr2t59cb2q0y7"
+  },
+  "calledFrom": "updateContextUIIndicators@http://localhost:1234/src/index.js:997:18"
+}
+Stack: updateStatusBar@http://localhost:1234/src/index.js:976:27
+updateContextUIIndicators@http://localhost:1234/src/index.js:997:18
+@http://localhost:1234/src/index.js:5912:32
+================================================================================
+[2025-08-29T19:42:39.421Z] DEBUG PHASE: Status bar updated
+Data: {
+  "callId": "updateStatusBar-1756496559420-wfpq5",
+  "phase": "implementation",
+  "orgId": "1252",
+  "ctxId": "fr2t59cb2q0y7",
+  "text": "Phase: implementation | Org: 1252 | Context: fr2t59cb2q0y7"
+}
+Stack: updateContextUIIndicators@http://localhost:1234/src/index.js:997:18
+@http://localhost:1234/src/index.js:5912:32
+openToolsDrawer@http://localhost:1234/src/index.js:5884:32
+================================================================================
+[2025-08-29T19:42:39.421Z] DEBUG CALLS: ← updateStatusBar
+Data: {
+  "callId": "updateStatusBar-1756496559420-wfpq5",
+  "duration": "0.00ms",
+  "success": true
+}
+Stack: updateContextUIIndicators@http://localhost:1234/src/index.js:997:18
+@http://localhost:1234/src/index.js:5912:32
+openToolsDrawer@http://localhost:1234/src/index.js:5884:32
+================================================================================
+[2025-08-29T19:42:39.421Z] DEBUG API: → GET https://mcp.connect.claris.com/ctx/fr2t59cb2q0y7
+Data: {
+  "callId": "GET-1756496559421-rjci8",
+  "headers": {
+    "Authorization": "Bearer eyJhbGciOiJSUzI1NiIsImtpZCI6IjJSMHV3NnBIZEVDZzlHQ0pTc0dCVncrSnJuWlJZNjEyeVlJVjhCbTFpc2siLCJ0eXAiOiJKV1QifQ.eyJhdF9oYXNoIjoiJTJCbXFvTk1xZWVuYXl0JTJCSE5EQWU5IiwiYXVkIjpbIjQzMmhib2tmcTltZ2Jzc2MzdHQ5NWs0NW51Il0sImN1c3RvbTptYWcudXNlcklkIjo2OTgsImVtYWlsIjoibWljaGFlbC53YWxsYWNlQGVtcG93ZXJlZGRzLmNvbSIsImV4cCI6MTc1NjQ5NzIyNywiaWF0IjoxNzU2NDkzNjI3LCJpc3MiOiJjbGFyaXMuY29tIiwibm9uY2UiOiJCSk5NMlJKcDNnc1FqdnZ2NGdUWnRBJTNEJTNEIiwic3ViIjoiMzg3YzkwNzgtMmFiZS00ZWUzLTk5MTAtZjdkOTI3YWU4ODE5IiwidG9rZW5fdXNlIjoiaWQifQ.k1Sgi8FL-vjx-j8kFrmU1DHuM2yCQrUym9wn5-6kB1Mb1uthQvd9E9_NJYJJMODwmHAVW2DymgmulXmr2HeKud536SmNZjZ0LcVIx6IDPhHYcxH3phdLxsykNffp3Wi1Uc372AthIFUBXIxyc0gfVhcpQGvRvd3ec13LjoD_pr188gN2HT1wvW1Ysgrt9O9Va_2hTHMUIpa-8hgYh8HfIz6CRg-caNvhU8jd3mCzVbU01qF0d7ImLMWXWLuGP0lqqVbeBRHqTCEBewTRSTWwulU6JjbrK0RTxmNop56-Uuvzy75U3NSy57HnWyPxzDJ0eNbwC7ybzkLwgj5GIXXlDJMc0Gj-iUjaTet0uIhaM0o5put0EfOOEJtra1v9CFgm48La9wIv6tyEdeULb0yRjMz5f44elKM8uhCmxzuWmljBEYwiN4ScYBmtZrayzYM9t4NGgh44-5uNsmAqY0l1MgAjlzhqHGKKJBh3XKTYUuk7Ps3japjYzz0glwzGQns5VXiImorZLDhD3nBk5o2Y0wihwQsGpJ5g9ZIj5mCzW6W_5ETHrhL6uUuwZ41FsdBDkY2JVmFJgQ5gKoFIovTF9Mu-BLW8_biTaEPzFHYMmpFFofBkCrtWDnqWWjQ25mrOcDKY3qGuZFfJzzdkxExN3g3oMDraSUkU-VZG_s7KNtY\r"
+  },
+  "hasBody": false
+}
+Stack: @http://localhost:1234/src/index.js:904:27
+@http://localhost:1234/src/index.js:193:33
+@http://localhost:1234/src/index.js:192:26
+================================================================================
+[2025-08-29T19:42:39.669Z] INFO API: ← GET https://mcp.connect.claris.com/ctx/fr2t59cb2q0y7 [200]
+Data: {
+  "callId": "GET-1756496559421-rjci8",
+  "status": 200,
+  "statusText": "",
+  "duration": "248.00ms",
+  "ok": true,
+  "contentType": "application/json; charset=utf-8"
+}
+================================================================================
+[2025-08-29T19:42:39.670Z] DEBUG API: → GET https://mcp.connect.claris.com/ctx/fr2t59cb2q0y7/tool
+Data: {
+  "callId": "GET-1756496559670-84t7v",
+  "headers": {
+    "Authorization": "Bearer eyJhbGciOiJSUzI1NiIsImtpZCI6IjJSMHV3NnBIZEVDZzlHQ0pTc0dCVncrSnJuWlJZNjEyeVlJVjhCbTFpc2siLCJ0eXAiOiJKV1QifQ.eyJhdF9oYXNoIjoiJTJCbXFvTk1xZWVuYXl0JTJCSE5EQWU5IiwiYXVkIjpbIjQzMmhib2tmcTltZ2Jzc2MzdHQ5NWs0NW51Il0sImN1c3RvbTptYWcudXNlcklkIjo2OTgsImVtYWlsIjoibWljaGFlbC53YWxsYWNlQGVtcG93ZXJlZGRzLmNvbSIsImV4cCI6MTc1NjQ5NzIyNywiaWF0IjoxNzU2NDkzNjI3LCJpc3MiOiJjbGFyaXMuY29tIiwibm9uY2UiOiJCSk5NMlJKcDNnc1FqdnZ2NGdUWnRBJTNEJTNEIiwic3ViIjoiMzg3YzkwNzgtMmFiZS00ZWUzLTk5MTAtZjdkOTI3YWU4ODE5IiwidG9rZW5fdXNlIjoiaWQifQ.k1Sgi8FL-vjx-j8kFrmU1DHuM2yCQrUym9wn5-6kB1Mb1uthQvd9E9_NJYJJMODwmHAVW2DymgmulXmr2HeKud536SmNZjZ0LcVIx6IDPhHYcxH3phdLxsykNffp3Wi1Uc372AthIFUBXIxyc0gfVhcpQGvRvd3ec13LjoD_pr188gN2HT1wvW1Ysgrt9O9Va_2hTHMUIpa-8hgYh8HfIz6CRg-caNvhU8jd3mCzVbU01qF0d7ImLMWXWLuGP0lqqVbeBRHqTCEBewTRSTWwulU6JjbrK0RTxmNop56-Uuvzy75U3NSy57HnWyPxzDJ0eNbwC7ybzkLwgj5GIXXlDJMc0Gj-iUjaTet0uIhaM0o5put0EfOOEJtra1v9CFgm48La9wIv6tyEdeULb0yRjMz5f44elKM8uhCmxzuWmljBEYwiN4ScYBmtZrayzYM9t4NGgh44-5uNsmAqY0l1MgAjlzhqHGKKJBh3XKTYUuk7Ps3japjYzz0glwzGQns5VXiImorZLDhD3nBk5o2Y0wihwQsGpJ5g9ZIj5mCzW6W_5ETHrhL6uUuwZ41FsdBDkY2JVmFJgQ5gKoFIovTF9Mu-BLW8_biTaEPzFHYMmpFFofBkCrtWDnqWWjQ25mrOcDKY3qGuZFfJzzdkxExN3g3oMDraSUkU-VZG_s7KNtY\r"
+  },
+  "hasBody": false
+}
+Stack: @http://localhost:1234/src/index.js:904:27
+@http://localhost:1234/src/index.js:193:33
+@http://localhost:1234/src/index.js:192:26
+================================================================================
+[2025-08-29T19:42:39.921Z] INFO API: ← GET https://mcp.connect.claris.com/ctx/fr2t59cb2q0y7/tool [200]
+Data: {
+  "callId": "GET-1756496559670-84t7v",
+  "status": 200,
+  "statusText": "",
+  "duration": "251.00ms",
+  "ok": true,
+  "contentType": "application/json; charset=utf-8"
+}
+================================================================================
+[2025-08-29T19:42:39.924Z] DEBUG CALLS: → renderToolsListsInDrawer
+Data: {
+  "callId": "renderToolsListsInDrawer-1756496559924-121ch",
+  "args": {
+    "CLIENT_PHASE": "implementation",
+    "CTX_ID": "fr2t59cb2q0y7",
+    "drawerToolsCount": 18,
+    "globalToolsCount": 16,
+    "drawerCompleteLoaded": true
+  },
+  "calledFrom": "@http://localhost:1234/src/index.js:5990:29"
+}
+Stack: renderToolsListsInDrawer@http://localhost:1234/src/index.js:6026:27
+@http://localhost:1234/src/index.js:5990:29
+================================================================================
+[2025-08-29T19:42:39.924Z] DEBUG DRAWER: renderToolsListsInDrawer: starting render
+Data: {
+  "callId": "renderToolsListsInDrawer-1756496559924-121ch",
+  "CLIENT_PHASE": "implementation",
+  "phaseLower": "implementation",
+  "CTX_ID": "fr2t59cb2q0y7",
+  "drawerToolsCount": 18,
+  "globalToolsCount": 16
+}
+Stack: @http://localhost:1234/src/index.js:5990:29
+================================================================================
+[2025-08-29T19:42:40.425Z] DEBUG CALLS: → callGetToolsForComplete
+Data: {
+  "callId": "callGetToolsForComplete-1756496560425-6t33o",
+  "args": {
+    "hasSessionId": true,
+    "completeInFlight": true
+  },
+  "calledFrom": "@http://localhost:1234/src/index.js:6000:55"
+}
+Stack: callGetToolsForComplete@http://localhost:1234/src/index.js:2936:27
+@http://localhost:1234/src/index.js:6000:55
+================================================================================
+[2025-08-29T19:42:40.426Z] DEBUG TOOLS: callGetToolsForComplete: skip (loaded or in-flight)
+Data: {
+  "callId": "callGetToolsForComplete-1756496560425-6t33o",
+  "completeLoaded": false,
+  "inFlight": true
+}
+Stack: @http://localhost:1234/src/index.js:6000:55
+================================================================================
+[2025-08-29T19:42:40.426Z] DEBUG CALLS: ← callGetToolsForComplete
+Data: {
+  "callId": "callGetToolsForComplete-1756496560425-6t33o",
+  "duration": "0.00ms",
+  "success": true
+}
+Stack: @http://localhost:1234/src/index.js:6000:55
+================================================================================
+[2025-08-29T19:42:40.426Z] DEBUG CALLS: → renderToolsListsInDrawer
+Data: {
+  "callId": "renderToolsListsInDrawer-1756496560426-i5srv",
+  "args": {
+    "CLIENT_PHASE": "implementation",
+    "CTX_ID": "fr2t59cb2q0y7",
+    "drawerToolsCount": 18,
+    "globalToolsCount": 16,
+    "drawerCompleteLoaded": true
+  },
+  "calledFrom": "@http://localhost:1234/src/index.js:6001:105"
+}
+Stack: renderToolsListsInDrawer@http://localhost:1234/src/index.js:6026:27
+@http://localhost:1234/src/index.js:6001:105
+================================================================================
+[2025-08-29T19:42:40.426Z] DEBUG DRAWER: renderToolsListsInDrawer: starting render
+Data: {
+  "callId": "renderToolsListsInDrawer-1756496560426-i5srv",
+  "CLIENT_PHASE": "implementation",
+  "phaseLower": "implementation",
+  "CTX_ID": "fr2t59cb2q0y7",
+  "drawerToolsCount": 18,
+  "globalToolsCount": 16
+}
+Stack: @http://localhost:1234/src/index.js:6001:105
+================================================================================
+[2025-08-29T19:42:44.022Z] DEBUG API: → POST https://mcp.connect.claris.com/messages?sessionId=caa7db15-b290-4120-8b84-a69be5dd6d14
+Data: {
+  "callId": "POST-1756496564022-x5v5l",
+  "headers": {
+    "Content-Type": "application/json",
+    "Authorization": "Bearer eyJhbGciOiJSUzI1NiIsImtpZCI6IjJSMHV3NnBIZEVDZzlHQ0pTc0dCVncrSnJuWlJZNjEyeVlJVjhCbTFpc2siLCJ0eXAiOiJKV1QifQ.eyJhdF9oYXNoIjoiJTJCbXFvTk1xZWVuYXl0JTJCSE5EQWU5IiwiYXVkIjpbIjQzMmhib2tmcTltZ2Jzc2MzdHQ5NWs0NW51Il0sImN1c3RvbTptYWcudXNlcklkIjo2OTgsImVtYWlsIjoibWljaGFlbC53YWxsYWNlQGVtcG93ZXJlZGRzLmNvbSIsImV4cCI6MTc1NjQ5NzIyNywiaWF0IjoxNzU2NDkzNjI3LCJpc3MiOiJjbGFyaXMuY29tIiwibm9uY2UiOiJCSk5NMlJKcDNnc1FqdnZ2NGdUWnRBJTNEJTNEIiwic3ViIjoiMzg3YzkwNzgtMmFiZS00ZWUzLTk5MTAtZjdkOTI3YWU4ODE5IiwidG9rZW5fdXNlIjoiaWQifQ.k1Sgi8FL-vjx-j8kFrmU1DHuM2yCQrUym9wn5-6kB1Mb1uthQvd9E9_NJYJJMODwmHAVW2DymgmulXmr2HeKud536SmNZjZ0LcVIx6IDPhHYcxH3phdLxsykNffp3Wi1Uc372AthIFUBXIxyc0gfVhcpQGvRvd3ec13LjoD_pr188gN2HT1wvW1Ysgrt9O9Va_2hTHMUIpa-8hgYh8HfIz6CRg-caNvhU8jd3mCzVbU01qF0d7ImLMWXWLuGP0lqqVbeBRHqTCEBewTRSTWwulU6JjbrK0RTxmNop56-Uuvzy75U3NSy57HnWyPxzDJ0eNbwC7ybzkLwgj5GIXXlDJMc0Gj-iUjaTet0uIhaM0o5put0EfOOEJtra1v9CFgm48La9wIv6tyEdeULb0yRjMz5f44elKM8uhCmxzuWmljBEYwiN4ScYBmtZrayzYM9t4NGgh44-5uNsmAqY0l1MgAjlzhqHGKKJBh3XKTYUuk7Ps3japjYzz0glwzGQns5VXiImorZLDhD3nBk5o2Y0wihwQsGpJ5g9ZIj5mCzW6W_5ETHrhL6uUuwZ41FsdBDkY2JVmFJgQ5gKoFIovTF9Mu-BLW8_biTaEPzFHYMmpFFofBkCrtWDnqWWjQ25mrOcDKY3qGuZFfJzzdkxExN3g3oMDraSUkU-VZG_s7KNtY\r",
+    "Accept": "application/json"
+  },
+  "hasBody": true,
+  "bodyPreview": "{\"jsonrpc\":\"2.0\",\"id\":1756496564021,\"method\":\"tools/call\",\"params\":{\"name\":\"get_connection_based_tools\",\"arguments\":{}}}"
+}
+Stack: @http://localhost:1234/src/index.js:904:27
+callToolInternal@http://localhost:1234/src/index.js:3486:8
+loadConnectionToolsForUpdate@http://localhost:1234/src/index.js:5502:19
+================================================================================
+[2025-08-29T19:42:44.148Z] INFO TOOLS: Tool result
+Data: {
+  "id": 1756496564021,
+  "toolName": "get_connection_based_tools",
+  "elapsedMs": "126.00",
+  "hasError": false
+}
+Stack: @http://localhost:1234/src/index.js:2163:49
+================================================================================
+[2025-08-29T19:42:44.148Z] INFO API: ← POST https://mcp.connect.claris.com/messages?sessionId=caa7db15-b290-4120-8b84-a69be5dd6d14 [202]
+Data: {
+  "callId": "POST-1756496564022-x5v5l",
+  "status": 202,
+  "statusText": "",
+  "duration": "127.00ms",
+  "ok": true,
+  "contentType": null
+}
+================================================================================
+[2025-08-29T19:42:57.080Z] DEBUG CALLS: → openToolsDrawer
+Data: {
+  "callId": "openToolsDrawer-1756496577080-94pgo",
+  "args": {
+    "ctxId": "fr2t59cb2q0y7"
+  },
+  "calledFrom": "openToolsDrawer@http://localhost:1234/src/index.js:5884:32"
+}
+Stack: @http://localhost:1234/src/index.js:5885:27
+openToolsDrawer@http://localhost:1234/src/index.js:5884:32
+@http://localhost:1234/src/index.js:2516:32
+================================================================================
+[2025-08-29T19:42:57.080Z] INFO DRAWER: Opening tools drawer
+Data: {
+  "callId": "openToolsDrawer-1756496577080-94pgo",
+  "ctxId": "fr2t59cb2q0y7",
+  "currentCTX_ID": "fr2t59cb2q0y7",
+  "currentPhase": "implementation"
+}
+Stack: openToolsDrawer@http://localhost:1234/src/index.js:5884:32
+@http://localhost:1234/src/index.js:2516:32
+================================================================================
+[2025-08-29T19:42:57.080Z] INFO PHASE: CTX_ID changed
+Data: {
+  "previous": "fr2t59cb2q0y7",
+  "next": "fr2t59cb2q0y7",
+  "source": "drawer"
+}
+Stack: openToolsDrawer@http://localhost:1234/src/index.js:5884:32
+@http://localhost:1234/src/index.js:2516:32
+================================================================================
+[2025-08-29T19:42:57.081Z] DEBUG CALLS: → updateStatusBar
+Data: {
+  "callId": "updateStatusBar-1756496577081-37ooa",
+  "args": {
+    "CLIENT_PHASE": "implementation",
+    "ORG_ID": "1252",
+    "CTX_ID": "fr2t59cb2q0y7"
+  },
+  "calledFrom": "updateContextUIIndicators@http://localhost:1234/src/index.js:997:18"
+}
+Stack: updateStatusBar@http://localhost:1234/src/index.js:976:27
+updateContextUIIndicators@http://localhost:1234/src/index.js:997:18
+@http://localhost:1234/src/index.js:5912:32
+================================================================================
+[2025-08-29T19:42:57.081Z] DEBUG PHASE: Status bar updated
+Data: {
+  "callId": "updateStatusBar-1756496577081-37ooa",
+  "phase": "implementation",
+  "orgId": "1252",
+  "ctxId": "fr2t59cb2q0y7",
+  "text": "Phase: implementation | Org: 1252 | Context: fr2t59cb2q0y7"
+}
+Stack: updateContextUIIndicators@http://localhost:1234/src/index.js:997:18
+@http://localhost:1234/src/index.js:5912:32
+openToolsDrawer@http://localhost:1234/src/index.js:5884:32
+================================================================================
+[2025-08-29T19:42:57.081Z] DEBUG CALLS: ← updateStatusBar
+Data: {
+  "callId": "updateStatusBar-1756496577081-37ooa",
+  "duration": "0.00ms",
+  "success": true
+}
+Stack: updateContextUIIndicators@http://localhost:1234/src/index.js:997:18
+@http://localhost:1234/src/index.js:5912:32
+openToolsDrawer@http://localhost:1234/src/index.js:5884:32
+================================================================================
+[2025-08-29T19:42:57.081Z] DEBUG API: → GET https://mcp.connect.claris.com/ctx/fr2t59cb2q0y7
+Data: {
+  "callId": "GET-1756496577081-atg0l",
+  "headers": {
+    "Authorization": "Bearer eyJhbGciOiJSUzI1NiIsImtpZCI6IjJSMHV3NnBIZEVDZzlHQ0pTc0dCVncrSnJuWlJZNjEyeVlJVjhCbTFpc2siLCJ0eXAiOiJKV1QifQ.eyJhdF9oYXNoIjoiJTJCbXFvTk1xZWVuYXl0JTJCSE5EQWU5IiwiYXVkIjpbIjQzMmhib2tmcTltZ2Jzc2MzdHQ5NWs0NW51Il0sImN1c3RvbTptYWcudXNlcklkIjo2OTgsImVtYWlsIjoibWljaGFlbC53YWxsYWNlQGVtcG93ZXJlZGRzLmNvbSIsImV4cCI6MTc1NjQ5NzIyNywiaWF0IjoxNzU2NDkzNjI3LCJpc3MiOiJjbGFyaXMuY29tIiwibm9uY2UiOiJCSk5NMlJKcDNnc1FqdnZ2NGdUWnRBJTNEJTNEIiwic3ViIjoiMzg3YzkwNzgtMmFiZS00ZWUzLTk5MTAtZjdkOTI3YWU4ODE5IiwidG9rZW5fdXNlIjoiaWQifQ.k1Sgi8FL-vjx-j8kFrmU1DHuM2yCQrUym9wn5-6kB1Mb1uthQvd9E9_NJYJJMODwmHAVW2DymgmulXmr2HeKud536SmNZjZ0LcVIx6IDPhHYcxH3phdLxsykNffp3Wi1Uc372AthIFUBXIxyc0gfVhcpQGvRvd3ec13LjoD_pr188gN2HT1wvW1Ysgrt9O9Va_2hTHMUIpa-8hgYh8HfIz6CRg-caNvhU8jd3mCzVbU01qF0d7ImLMWXWLuGP0lqqVbeBRHqTCEBewTRSTWwulU6JjbrK0RTxmNop56-Uuvzy75U3NSy57HnWyPxzDJ0eNbwC7ybzkLwgj5GIXXlDJMc0Gj-iUjaTet0uIhaM0o5put0EfOOEJtra1v9CFgm48La9wIv6tyEdeULb0yRjMz5f44elKM8uhCmxzuWmljBEYwiN4ScYBmtZrayzYM9t4NGgh44-5uNsmAqY0l1MgAjlzhqHGKKJBh3XKTYUuk7Ps3japjYzz0glwzGQns5VXiImorZLDhD3nBk5o2Y0wihwQsGpJ5g9ZIj5mCzW6W_5ETHrhL6uUuwZ41FsdBDkY2JVmFJgQ5gKoFIovTF9Mu-BLW8_biTaEPzFHYMmpFFofBkCrtWDnqWWjQ25mrOcDKY3qGuZFfJzzdkxExN3g3oMDraSUkU-VZG_s7KNtY\r"
+  },
+  "hasBody": false
+}
+Stack: @http://localhost:1234/src/index.js:904:27
+@http://localhost:1234/src/index.js:193:33
+@http://localhost:1234/src/index.js:192:26
+================================================================================
+[2025-08-29T19:42:57.383Z] INFO API: ← GET https://mcp.connect.claris.com/ctx/fr2t59cb2q0y7 [200]
+Data: {
+  "callId": "GET-1756496577081-atg0l",
+  "status": 200,
+  "statusText": "",
+  "duration": "303.00ms",
+  "ok": true,
+  "contentType": "application/json; charset=utf-8"
+}
+================================================================================
+[2025-08-29T19:42:57.384Z] DEBUG API: → GET https://mcp.connect.claris.com/ctx/fr2t59cb2q0y7/tool
+Data: {
+  "callId": "GET-1756496577384-a9798",
+  "headers": {
+    "Authorization": "Bearer eyJhbGciOiJSUzI1NiIsImtpZCI6IjJSMHV3NnBIZEVDZzlHQ0pTc0dCVncrSnJuWlJZNjEyeVlJVjhCbTFpc2siLCJ0eXAiOiJKV1QifQ.eyJhdF9oYXNoIjoiJTJCbXFvTk1xZWVuYXl0JTJCSE5EQWU5IiwiYXVkIjpbIjQzMmhib2tmcTltZ2Jzc2MzdHQ5NWs0NW51Il0sImN1c3RvbTptYWcudXNlcklkIjo2OTgsImVtYWlsIjoibWljaGFlbC53YWxsYWNlQGVtcG93ZXJlZGRzLmNvbSIsImV4cCI6MTc1NjQ5NzIyNywiaWF0IjoxNzU2NDkzNjI3LCJpc3MiOiJjbGFyaXMuY29tIiwibm9uY2UiOiJCSk5NMlJKcDNnc1FqdnZ2NGdUWnRBJTNEJTNEIiwic3ViIjoiMzg3YzkwNzgtMmFiZS00ZWUzLTk5MTAtZjdkOTI3YWU4ODE5IiwidG9rZW5fdXNlIjoiaWQifQ.k1Sgi8FL-vjx-j8kFrmU1DHuM2yCQrUym9wn5-6kB1Mb1uthQvd9E9_NJYJJMODwmHAVW2DymgmulXmr2HeKud536SmNZjZ0LcVIx6IDPhHYcxH3phdLxsykNffp3Wi1Uc372AthIFUBXIxyc0gfVhcpQGvRvd3ec13LjoD_pr188gN2HT1wvW1Ysgrt9O9Va_2hTHMUIpa-8hgYh8HfIz6CRg-caNvhU8jd3mCzVbU01qF0d7ImLMWXWLuGP0lqqVbeBRHqTCEBewTRSTWwulU6JjbrK0RTxmNop56-Uuvzy75U3NSy57HnWyPxzDJ0eNbwC7ybzkLwgj5GIXXlDJMc0Gj-iUjaTet0uIhaM0o5put0EfOOEJtra1v9CFgm48La9wIv6tyEdeULb0yRjMz5f44elKM8uhCmxzuWmljBEYwiN4ScYBmtZrayzYM9t4NGgh44-5uNsmAqY0l1MgAjlzhqHGKKJBh3XKTYUuk7Ps3japjYzz0glwzGQns5VXiImorZLDhD3nBk5o2Y0wihwQsGpJ5g9ZIj5mCzW6W_5ETHrhL6uUuwZ41FsdBDkY2JVmFJgQ5gKoFIovTF9Mu-BLW8_biTaEPzFHYMmpFFofBkCrtWDnqWWjQ25mrOcDKY3qGuZFfJzzdkxExN3g3oMDraSUkU-VZG_s7KNtY\r"
+  },
+  "hasBody": false
+}
+Stack: @http://localhost:1234/src/index.js:904:27
+@http://localhost:1234/src/index.js:193:33
+@http://localhost:1234/src/index.js:192:26
+================================================================================
+[2025-08-29T19:42:57.630Z] INFO API: ← GET https://mcp.connect.claris.com/ctx/fr2t59cb2q0y7/tool [200]
+Data: {
+  "callId": "GET-1756496577384-a9798",
+  "status": 200,
+  "statusText": "",
+  "duration": "245.00ms",
+  "ok": true,
+  "contentType": "application/json; charset=utf-8"
+}
+================================================================================
+[2025-08-29T19:42:57.632Z] DEBUG CALLS: → renderToolsListsInDrawer
+Data: {
+  "callId": "renderToolsListsInDrawer-1756496577632-6ttmf",
+  "args": {
+    "CLIENT_PHASE": "implementation",
+    "CTX_ID": "fr2t59cb2q0y7",
+    "drawerToolsCount": 18,
+    "globalToolsCount": 16,
+    "drawerCompleteLoaded": true
+  },
+  "calledFrom": "@http://localhost:1234/src/index.js:5990:29"
+}
+Stack: renderToolsListsInDrawer@http://localhost:1234/src/index.js:6026:27
+@http://localhost:1234/src/index.js:5990:29
+================================================================================
+[2025-08-29T19:42:57.632Z] DEBUG DRAWER: renderToolsListsInDrawer: starting render
+Data: {
+  "callId": "renderToolsListsInDrawer-1756496577632-6ttmf",
+  "CLIENT_PHASE": "implementation",
+  "phaseLower": "implementation",
+  "CTX_ID": "fr2t59cb2q0y7",
+  "drawerToolsCount": 18,
+  "globalToolsCount": 16
+}
+Stack: @http://localhost:1234/src/index.js:5990:29
+================================================================================
+[2025-08-29T19:42:58.133Z] DEBUG CALLS: → callGetToolsForComplete
+Data: {
+  "callId": "callGetToolsForComplete-1756496578133-1ib39",
+  "args": {
+    "hasSessionId": true,
+    "completeInFlight": true
+  },
+  "calledFrom": "@http://localhost:1234/src/index.js:6000:55"
+}
+Stack: callGetToolsForComplete@http://localhost:1234/src/index.js:2936:27
+@http://localhost:1234/src/index.js:6000:55
+================================================================================
+[2025-08-29T19:42:58.133Z] DEBUG TOOLS: callGetToolsForComplete: skip (loaded or in-flight)
+Data: {
+  "callId": "callGetToolsForComplete-1756496578133-1ib39",
+  "completeLoaded": false,
+  "inFlight": true
+}
+Stack: @http://localhost:1234/src/index.js:6000:55
+================================================================================
+[2025-08-29T19:42:58.133Z] DEBUG CALLS: ← callGetToolsForComplete
+Data: {
+  "callId": "callGetToolsForComplete-1756496578133-1ib39",
+  "duration": "0.00ms",
+  "success": true
+}
+Stack: @http://localhost:1234/src/index.js:6000:55
+================================================================================
+[2025-08-29T19:42:58.133Z] DEBUG CALLS: → renderToolsListsInDrawer
+Data: {
+  "callId": "renderToolsListsInDrawer-1756496578133-bth0d",
+  "args": {
+    "CLIENT_PHASE": "implementation",
+    "CTX_ID": "fr2t59cb2q0y7",
+    "drawerToolsCount": 18,
+    "globalToolsCount": 16,
+    "drawerCompleteLoaded": true
+  },
+  "calledFrom": "@http://localhost:1234/src/index.js:6001:105"
+}
+Stack: renderToolsListsInDrawer@http://localhost:1234/src/index.js:6026:27
+@http://localhost:1234/src/index.js:6001:105
+================================================================================
+[2025-08-29T19:42:58.133Z] DEBUG DRAWER: renderToolsListsInDrawer: starting render
+Data: {
+  "callId": "renderToolsListsInDrawer-1756496578133-bth0d",
+  "CLIENT_PHASE": "implementation",
+  "phaseLower": "implementation",
+  "CTX_ID": "fr2t59cb2q0y7",
+  "drawerToolsCount": 18,
+  "globalToolsCount": 16
+}
+Stack: @http://localhost:1234/src/index.js:6001:105
+================================================================================
+[2025-08-29T19:43:02.713Z] DEBUG API: → POST https://mcp.connect.claris.com/messages?sessionId=caa7db15-b290-4120-8b84-a69be5dd6d14
+Data: {
+  "callId": "POST-1756496582713-y2cod",
+  "headers": {
+    "Content-Type": "application/json",
+    "Authorization": "Bearer eyJhbGciOiJSUzI1NiIsImtpZCI6IjJSMHV3NnBIZEVDZzlHQ0pTc0dCVncrSnJuWlJZNjEyeVlJVjhCbTFpc2siLCJ0eXAiOiJKV1QifQ.eyJhdF9oYXNoIjoiJTJCbXFvTk1xZWVuYXl0JTJCSE5EQWU5IiwiYXVkIjpbIjQzMmhib2tmcTltZ2Jzc2MzdHQ5NWs0NW51Il0sImN1c3RvbTptYWcudXNlcklkIjo2OTgsImVtYWlsIjoibWljaGFlbC53YWxsYWNlQGVtcG93ZXJlZGRzLmNvbSIsImV4cCI6MTc1NjQ5NzIyNywiaWF0IjoxNzU2NDkzNjI3LCJpc3MiOiJjbGFyaXMuY29tIiwibm9uY2UiOiJCSk5NMlJKcDNnc1FqdnZ2NGdUWnRBJTNEJTNEIiwic3ViIjoiMzg3YzkwNzgtMmFiZS00ZWUzLTk5MTAtZjdkOTI3YWU4ODE5IiwidG9rZW5fdXNlIjoiaWQifQ.k1Sgi8FL-vjx-j8kFrmU1DHuM2yCQrUym9wn5-6kB1Mb1uthQvd9E9_NJYJJMODwmHAVW2DymgmulXmr2HeKud536SmNZjZ0LcVIx6IDPhHYcxH3phdLxsykNffp3Wi1Uc372AthIFUBXIxyc0gfVhcpQGvRvd3ec13LjoD_pr188gN2HT1wvW1Ysgrt9O9Va_2hTHMUIpa-8hgYh8HfIz6CRg-caNvhU8jd3mCzVbU01qF0d7ImLMWXWLuGP0lqqVbeBRHqTCEBewTRSTWwulU6JjbrK0RTxmNop56-Uuvzy75U3NSy57HnWyPxzDJ0eNbwC7ybzkLwgj5GIXXlDJMc0Gj-iUjaTet0uIhaM0o5put0EfOOEJtra1v9CFgm48La9wIv6tyEdeULb0yRjMz5f44elKM8uhCmxzuWmljBEYwiN4ScYBmtZrayzYM9t4NGgh44-5uNsmAqY0l1MgAjlzhqHGKKJBh3XKTYUuk7Ps3japjYzz0glwzGQns5VXiImorZLDhD3nBk5o2Y0wihwQsGpJ5g9ZIj5mCzW6W_5ETHrhL6uUuwZ41FsdBDkY2JVmFJgQ5gKoFIovTF9Mu-BLW8_biTaEPzFHYMmpFFofBkCrtWDnqWWjQ25mrOcDKY3qGuZFfJzzdkxExN3g3oMDraSUkU-VZG_s7KNtY\r",
+    "Accept": "application/json"
+  },
+  "hasBody": true,
+  "bodyPreview": "{\"jsonrpc\":\"2.0\",\"id\":1756496582713,\"method\":\"tools/call\",\"params\":{\"name\":\"get_connection_based_tools\",\"arguments\":{}}}"
+}
+Stack: @http://localhost:1234/src/index.js:904:27
+callToolInternal@http://localhost:1234/src/index.js:3486:8
+loadConnectionToolsForUpdate@http://localhost:1234/src/index.js:5502:19
+================================================================================
+[2025-08-29T19:43:02.840Z] INFO API: ← POST https://mcp.connect.claris.com/messages?sessionId=caa7db15-b290-4120-8b84-a69be5dd6d14 [202]
+Data: {
+  "callId": "POST-1756496582713-y2cod",
+  "status": 202,
+  "statusText": "",
+  "duration": "126.00ms",
+  "ok": true,
+  "contentType": null
+}
+================================================================================
+[2025-08-29T19:43:02.841Z] INFO TOOLS: Tool result
+Data: {
+  "id": 1756496582713,
+  "toolName": "get_connection_based_tools",
+  "elapsedMs": "127.00",
+  "hasError": false
+}
+Stack: @http://localhost:1234/src/index.js:2163:49
+================================================================================
+[2025-08-29T19:43:06.300Z] DEBUG CALLS: → exportLogs
+Data: {
+  "callId": "exportLogs-1756496586300-9u9vv",
+  "args": {
+    "filterCategory": null,
+    "filterLevel": null
+  },
+  "calledFrom": "onclick@http://localhost:1234/:1:11"
+}
+Stack: exportLogs@http://localhost:1234/src/index.js:1391:27
+onclick@http://localhost:1234/:1:11
