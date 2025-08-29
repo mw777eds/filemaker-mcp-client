@@ -4459,6 +4459,8 @@ function waitForElement(selector, timeout = 2000, interval = 50) {
   });
 }
 
+function filterAvailableTools() {}
+function clearAvailableToolsSearch() {}
 window.filterAvailableTools = filterAvailableTools;
 window.clearAvailableToolsSearch = clearAvailableToolsSearch;
 window.clearToolListSearch = clearToolListSearch;
