@@ -5287,13 +5287,25 @@ async function openToolsDrawer(ctxId) {
         const phase = (extractPhaseFromObject(ctxDetails) || 'unknown').toLowerCase();
         const name = ctxDetails?.Name || 'MCP Context';
         summary = `${name} (ID: ${ctxId}) • Phase: ${phase}`;
+        
+        // DEBUG: Log phase detection for Bug 01
+        console.log('DEBUG Bug01: openToolsDrawer phase detection', {
+          ctxId: ctxId,
+          rawContextDetails: ctxDetails,
+          extractedPhase: phase,
+          previousCLIENT_PHASE: CLIENT_PHASE,
+          willUpdatePhase: phase && phase !== (CLIENT_PHASE || '').toLowerCase()
+        });
+        
         // Sync global CLIENT_PHASE so Implementation shows disabled tools
         if (phase && phase !== (CLIENT_PHASE || '').toLowerCase()) {
           CLIENT_PHASE = phase;
           updateStatusBar();
+          console.log('DEBUG Bug01: Updated CLIENT_PHASE from', (CLIENT_PHASE || '').toLowerCase(), 'to', phase);
         }
         drawerPhase = phase;
-      } catch {
+      } catch (e) {
+        console.log('DEBUG Bug01: Error loading context details', e);
         summary = `MCP Context (ID: ${ctxId})`;
       }
     }
@@ -5360,6 +5372,14 @@ function renderToolsListsInDrawer() {
   if (!devEl || !conEl) return;
 
   const phaseLower = (CLIENT_PHASE || '').toLowerCase();
+  
+  // DEBUG: Log phase information for Bug 01
+  console.log('DEBUG Bug01: renderToolsListsInDrawer called', {
+    CLIENT_PHASE: CLIENT_PHASE,
+    phaseLower: phaseLower,
+    CTX_ID: CTX_ID,
+    timestamp: new Date().toISOString()
+  });
 
   // Prefer the most complete dataset available for rendering drawer pills
   const globalAll = Array.isArray(discoveredTools) ? discoveredTools : [];
@@ -5412,8 +5432,13 @@ function renderToolsListsInDrawer() {
   };
 
   if ((CLIENT_PHASE || '').toLowerCase() === 'deployment') {
+    console.log('DEBUG Bug01: Hiding developer tools because CLIENT_PHASE is deployment');
     devEl.innerHTML = '<div class="no-tools" style="padding:6px 0;">Developer tools are hidden in deployment</div>';
   } else {
+    console.log('DEBUG Bug01: Showing developer tools because CLIENT_PHASE is not deployment', {
+      developerToolsCount: developerTools.length,
+      developerToolNames: developerTools.map(t => t.name || t.Name)
+    });
     devEl.innerHTML = developerTools.map(t => pill(t, 'dev')).join('') || '<div class="no-tools" style="padding:6px 0;">No developer tools</div>';
   }
   conEl.innerHTML = connectionTools.map(t => pill(t, 'conn')).join('') || '<div class="no-tools" style="padding:6px 0;">No connection tools</div>';
