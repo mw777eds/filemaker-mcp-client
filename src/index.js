@@ -1515,13 +1515,11 @@ function initializeUI() {
       debugLog('ERROR: content-area element not found');
       return;
     }
-    // New Overview Matrix UI or Tools panel (mode switcher removed)
+    // Legacy management panel removed: always render Overview
     // ensureModeSwitcher();
-    if (APP_VIEW !== 'tools') {
-      renderApp();
-      updateContextUIIndicators();
-      return;
-    }
+    renderApp();
+    updateContextUIIndicators();
+    return;
     contentArea.innerHTML = `
       <div class="management-panel" id="management-panel">
         <div class="tools-section">
